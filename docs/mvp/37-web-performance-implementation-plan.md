@@ -6,6 +6,19 @@
 
 ## Evidencia y resultado
 
+### Contraste local del Plan 125, 25 de diciembre de 2026
+
+La matriz editorial comparó 408 navegaciones directas y 24 auditorías
+Lighthouse de Inicio con ruta comprobada. En escritorio se alcanzó
+la meta de puntuación. En móvil, la base y el candidato quedaron
+bajo 90 y con LCP de más de 5 s. El TBT de Inicio móvil con sesión
+pasó de 195 a 262 ms en el candidato. El ensayo de reutilización del
+tema no dio una mejora repetible. El trabajo continúa en la medición
+y atribución del arranque común. Esta ronda utiliza sesiones y
+respuestas sintéticas. [Medición y trazas](../evidence/nodia-client-editorial-closure-20261225.md#rendimiento).
+
+### Evaluación inicial
+
 Los informes corresponden a **Inicio autenticado**, `http://localhost:5174/`, en build productivo, Lighthouse13.4.1/Chrome154. En ambos, `/api/v1/auth/me` y `/api/v1/authorization/context` responden200; la URL final permanece en Inicio. `disableStorageReset=true` conserva la sesión. No son informes de Reservas, Negocios o IA.
 
 Resumen versionado con hashes de los originales, métricas y atribución por origen: [auditorías autenticadas](../evidence/web-performance/authenticated-home-2026-10-10.json). Los originales permanecen en los adjuntos de esta conversación; no se incorporan sus capturas, cookies o datos completos al repositorio.
@@ -214,6 +227,37 @@ Referencia privada del usuario, anterior a esta separación: Lighthouse13.4.1, 2
 
 DESIGN10.7/AGENTS documentan el límite de catálogo. Medición posterior privada, tres ejecuciones limpias comparables, móvil90/presupuesto400KiB, otros límites compartidos y aceptación VPS siguen pendientes. No declarar rendimiento privado mejorado por la reducción estática.
 
+## Cuarta entrega — Inicio separado por modo (2026-12-26)
+
+**WP-02B.** Inicio elige la entrada dinámica de demo o de sesión dentro
+del guard. Ambas conservan la presentación compartida. El catálogo
+autenticado evita las dependencias del panel local de la demo. El catálogo
+y el dock reutilizan la respuesta de autorización que ya observan para
+sus propios estados de carga, error y revalidación. La proyección de
+destinos sigue limitada a la sesión y consulta vigentes.
+
+**Medición.** El verificador del cierre editorial introducía trabajo de
+layout en la traza. La comparación fresca usa un marcador pasivo,
+lecturas HTTP de la misma navegación y comprobaciones visuales
+posteriores. La transferencia móvil con sesión cae de 682.306 a
+654.614 bytes de JS. En el build final, el LCP móvil con sesión baja
+de 5,75 a 5,60 s. El TBT mediano es de 236 ms frente a los 233 ms de
+R2. En demo, el TBT móvil pasa de 102,5 a 107 ms y el LCP de 5,61 a
+5,77 s. La mejora de TBT observada en la primera matriz no se repite.
+El presupuesto móvil continúa abierto. El recibo
+distingue la referencia histórica, la matriz comparable y los ensayos
+descartados. [Evidencia de Inicio](../evidence/web-performance/home-session-2026-12-26.md).
+
+## Quinta entrega — montaje autenticado de Inicio (2026-12-26)
+
+El corte posterior de Inicio mueve el primer montaje autenticado fuera
+de la actualización síncrona de sesión. La validación, la identidad y
+la recuperación de foco conservan su orden. En el candidato exacto, el
+TBT móvil con sesión baja de 278 a 169 ms de mediana frente al control
+alternado. El LCP simulado baja de 5,61 a 5,29 s. Quedan abiertas las
+metas móviles de puntuación, FCP, LCP y transferencia.
+[Recibo del montaje diferido](../evidence/web-performance/home-session-admission-2026-12-26.md).
+
 ## Histórico y checklist
 
 Baseline público anterior: [resumen](../evidence/web-performance/baseline-2026-10-10.json), Lighthouse13.5.0, móvil70/70/71 (mediana LCP5,33s/TBT44,5ms), desktop96 en una ejecución. Es otra versión/sesión/entorno; no usar64 frente a70 como prueba causal de deterioro por autenticación.
@@ -228,6 +272,8 @@ Browser Use verificó adicionalmente Reservas con propiedad ID1/agenda real y pe
 - [x] WP-02A: Google limitado a Login, pruebas y comparación pública verificadas; aceptación Lighthouse autenticada pendiente.
 - [x] WP-02B: editor de accesos/BaseModal por intención, recuperación local y ahorro inicial verificados; aceptación Lighthouse privada/primera interacción con throttling pendientes.
 - [x] WP-02B: metadatos de iconos administrativos fuera de Inicio; equivalencia y ahorro estático verificados, medición privada posterior pendiente.
+- [x] WP-02B: Inicio por modo y suscripciones de autorización compartidas dentro de catálogo y dock. Ahorro de arranque verificado en laboratorio.
+- [x] WP-03: montaje autenticado de Inicio agendado fuera de la actualización síncrona de sesión. Mediana de TBT móvil con sesión ≤200 ms en el candidato del 26 de diciembre.
 - [ ] WP-02B: otros límites de entrada compartida y presupuesto inicial; experimento health descartado.
 - [x] WP-03: correcciones de listas, nombre accesible ES/EN y encabezado del vacío verificadas.
 - [ ] WP-03: causa/corrección de CLS autenticado y revalidación visual completa.

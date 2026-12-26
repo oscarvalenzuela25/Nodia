@@ -9,7 +9,8 @@ export const getProduct = async (id: string): Promise<ProductEntity> => (await m
 export const getProductByBarcode = async (businessId: string, barcode: string): Promise<ProductEntity> =>
   (await mainInstance.get<ProductEntity>(apiPath("/products/by-barcode"), { params: { business_id: businessId, barcode } })).data;
 export const getSales = async (businessId: string, params: SalesParams): Promise<SalesResponse> => salesResponseSchema.parse((await mainInstance.get<unknown>(`${base(businessId)}/sales`, { params })).data);
-export const getSale = async (businessId: string, id: string): Promise<Sale> => saleSchema.parse((await mainInstance.get<unknown>(`${base(businessId)}/sales/${encodeURIComponent(id)}`)).data);
+export const getSale = async (businessId: string, id: string, signal?: AbortSignal): Promise<Sale> =>
+  saleSchema.parse((await mainInstance.get<unknown>(`${base(businessId)}/sales/${encodeURIComponent(id)}`, signal ? { signal } : undefined)).data);
 export const mutateSale = async (businessId: string, mutation: SaleMutation): Promise<Sale> => {
   if (mutation.operation === "checkout") return saleSchema.parse((await mainInstance.post<unknown>(`${base(businessId)}/sales/checkout`, mutation.command)).data);
   const url = `${base(businessId)}/sales${mutation.saleId ? `/${encodeURIComponent(mutation.saleId)}` : ""}`;

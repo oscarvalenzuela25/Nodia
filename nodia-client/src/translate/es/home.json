@@ -2,9 +2,17 @@
   "welcome": "Nodia reúne tu negocio, tus finanzas y tu aprendizaje",
   "products": "Productos",
   "general_settings": "Ajustes generales",
+  "module_catalog": "Catálogo de módulos",
+  "loading_modules": "Actualizando módulos",
+  "demo_destination": {
+    "preview": "Vista previa",
+    "study_preview": "Estudio y vista previa",
+    "sign_in_required": "Requiere iniciar sesión"
+  },
   "demo_workspace": {
     "title": "Acceso rápido de la demo",
     "storage_scope": "Los datos de la demo se guardan en este navegador y quedan separados de tu cuenta.",
+    "saved_destination": "Destino guardado",
     "open_shortcut": "Abrir {{destination}}",
     "destination": "Sección del acceso rápido",
     "loading": "Cargando datos de la demo",

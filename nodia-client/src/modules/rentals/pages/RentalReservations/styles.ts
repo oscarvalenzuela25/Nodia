@@ -1,45 +1,34 @@
 import { Box, Typography } from "@mui/material";
-import { alpha, styled } from "@mui/material/styles";
+import { styled } from "@mui/material/styles";
+import { clientEditorialTypography } from "../../../../theme/editorialTypography";
 export const PageStack = styled(Box)(({ theme }) => ({
-  display: "flex",
-  flexDirection: "column",
+  ...clientEditorialTypography,
+  containerName: "rental-page",
+  containerType: "inline-size",
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
   gap: theme.spacing(3),
   minWidth: 0,
 }));
 export const PageHeader = styled(Box)(({ theme }) => ({
-  display: "flex",
-  flexDirection: "column",
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
   gap: theme.spacing(2),
   paddingBlockEnd: theme.spacing(2),
   borderBlockEnd: `1px solid ${theme.palette.divider}`,
-  [theme.breakpoints.up("lg")]: {
-    flexDirection: "row",
-    alignItems: "center",
-    flexWrap: "wrap",
+  "@container rental-page (min-width: 62rem)": {
+    gridTemplateColumns: "minmax(0, 1fr) minmax(25rem, auto)",
+    alignItems: "end",
   },
 }));
-export const PagePropertyTools = styled("div")(({ theme }) => ({
-  minWidth: 0,
-  [theme.breakpoints.up("lg")]: { flex: "1 1 25rem" },
-}));
-export const PageTitle = styled(Typography)(({ theme }) => ({
-  ...theme.typography.h4,
-  fontWeight: 700,
-  display: "flex",
-  alignItems: "center",
-  gap: theme.spacing(1.5),
+export const PagePropertyTools = styled("div")({ minWidth: 0 });
+export const PageTitle = styled(Typography)({
+  "&&": {
+    fontFamily: "var(--nodia-editorial-display)",
+    fontSize: "clamp(2rem, 1.35rem + 2vw, 3.5rem)",
+    fontWeight: 600,
+    lineHeight: 1.08,
+  },
   minWidth: 0,
   overflowWrap: "anywhere",
-  fontSize: "1.5rem",
-  [theme.breakpoints.up("sm")]: { fontSize: "1.875rem" },
-  [theme.breakpoints.up("md")]: { fontSize: "2.125rem" },
-  "& > .MuiSvgIcon-root": {
-    boxSizing: "border-box",
-    width: 44,
-    height: 44,
-    flexShrink: 0,
-    padding: theme.spacing(1.25),
-    borderRadius: 12,
-    backgroundColor: alpha(theme.palette.primary.main, 0.10),
-  },
-}));
+});

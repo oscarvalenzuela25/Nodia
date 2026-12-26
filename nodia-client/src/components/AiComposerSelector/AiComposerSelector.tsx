@@ -20,7 +20,7 @@ function SelectionEditor<Connection extends NodiaAiConnection>({
   connections, selection, onSelectionChange, onDirtyChange,
   eligibility, eligibilityBusy, eligibilityError, onRetryEligibility,
   isLoading, isFetching, isSaving, readOnly, locked = false, error, onRetry,
-  hasMore, onLoadMore, onApply, summaryRef, labels, unavailableMode,
+  hasMore, onLoadMore, onApply, summaryRef, labels, unavailableMode, closeOnCancel,
 }: AiComposerSelectorProps<Connection> & { summaryRef: RefObject<HTMLButtonElement | null> }) {
   const { t } = useTranslation("nodiaAi");
   const [connectionId, setConnectionId] = useState(selection?.connection_id ?? null);
@@ -48,7 +48,7 @@ function SelectionEditor<Connection extends NodiaAiConnection>({
 
   const busy = isLoading || isFetching || isSaving || applying || eligibilityBusy;
   const disabled = busy || readOnly || locked;
-  const missing = connectionId !== null && (!connection || (mode !== null && !modeConfig)
+  const missing = !isLoading && connectionId !== null && (!connection || (mode !== null && !modeConfig)
     || (modelId !== null && !model) || (effortId !== null && !model?.efforts.some(item => item.effort_id === effortId)));
   const configurationDisabled = connectionInactive || modeConfig?.configuration === "disabled";
   const modeBlock = connection && mode ? unavailableMode?.(connection, mode) : null;
@@ -168,7 +168,7 @@ function SelectionEditor<Connection extends NodiaAiConnection>({
       {labels.unavailableReason(exactEligibility.reason)}
     </SelectionActionAlert>}
   </>;
-  const actions = dirty && <DraftActions>
+  const actions = (close: () => void) => dirty && <DraftActions>
     <Typography variant="caption" color="text.secondary" sx={{ flex: 1 }}>
       {eligibilityBusy ? t("configuration.checking") : labels.scope}
     </Typography>
@@ -177,6 +177,7 @@ function SelectionEditor<Connection extends NodiaAiConnection>({
       setMode(selection?.mode ?? null);
       setModelId(selection?.model_id ?? null);
       setEffortId(selection?.effort_id ?? null);
+      if (closeOnCancel) close();
     }}>{t("configuration.cancel")}</Button>
     <Button type="button" size="small" variant="contained" startIcon={<CheckOutlined />}
       disabled={!canApply} loading={isSaving || applying} onClick={() => void apply()}>{t("configuration.apply")}</Button>

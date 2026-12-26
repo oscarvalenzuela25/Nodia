@@ -1,6 +1,6 @@
 import { webcrypto } from "node:crypto";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import NotificationSettings from "../../../../../modules/notifications/pages/NotificationSettings";
@@ -17,9 +17,9 @@ vi.mock("../../../../../pwa/pushRegistration", () => ({
 vi.mock("../../../../../modules/notifications/infrastructure/services", { spy: true });
 
 const disabledConfig = { enabled: false, public_key: null, key_id: null };
+let client: QueryClient;
 
 function renderSettings() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
       <NotificationSettings />
@@ -29,6 +29,7 @@ function renderSettings() {
 
 describe("notification settings device status", () => {
   beforeEach(() => {
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     vi.resetAllMocks();
     vi.stubGlobal("Notification", { permission: "default" });
     vi.stubGlobal("crypto", webcrypto);
@@ -42,7 +43,10 @@ describe("notification settings device status", () => {
     vi.mocked(readPushConfig).mockResolvedValue(disabledConfig);
   });
 
-  afterEach(() => {
+  afterEach(async () => {
+    cleanup();
+    await client.cancelQueries();
+    client.clear();
     useAuthStore.getState().logout();
     vi.unstubAllGlobals();
   });
@@ -70,6 +74,20 @@ describe("notification settings device status", () => {
     await user.click(screen.getByRole("button", { name: "Reintentar" }));
     expect(await screen.findByText("Servicio deshabilitado")).toBeVisible();
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
+  it("returns keyboard focus to the device heading if recovery removes the focused action", async () => {
+    vi.mocked(readPushConfig).mockRejectedValueOnce(new Error("Synthetic failure"));
+    const user = userEvent.setup();
+    renderSettings();
+    const retry = await screen.findByRole("button", { name: "Reintentar" });
+
+    vi.mocked(supportsPushRegistration).mockReturnValue(false);
+    retry.focus();
+    await user.keyboard("{Enter}");
+
+    expect(await screen.findByText("No compatible")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Este dispositivo" })).toHaveFocus();
   });
 
   it("treats a missing enabled flag as a lookup error", async () => {

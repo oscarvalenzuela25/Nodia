@@ -22,6 +22,7 @@ import {
   MetricCard,
   MetricGrid,
   MetricItem,
+  MetricsPlaceholder,
   OverviewStack,
   PeriodFilters,
 } from "./styles";
@@ -43,11 +44,13 @@ export type RentalOverviewProps = {
 
 function MoneyMetrics({
   metrics,
+  loading,
 }: {
   metrics: { label: string; amount?: string | null }[];
+  loading: boolean;
 }) {
   const { t, i18n } = useTranslation();
-  return (
+  const grid = (
     <MetricGrid>
       {metrics.map(({ label, amount }) => (
         <MetricItem
@@ -67,6 +70,11 @@ function MoneyMetrics({
         </MetricItem>
       ))}
     </MetricGrid>
+  );
+  return (
+    <Skeleton loading={loading} fallback={<MetricsPlaceholder aria-hidden="true">{grid}</MetricsPlaceholder>}>
+      {grid}
+    </Skeleton>
   );
 }
 
@@ -155,23 +163,44 @@ function Overview({
             </Typography>
           )}
           {showMetrics && (
-            <Skeleton loading={overview.isLoading && !data}>
-              <MoneyMetrics
-                metrics={[
-                  { label: "cash_net", amount: data?.cash.net_amount },
-                  { label: "cash_received", amount: data?.cash.received_amount },
-                  { label: "cash_refunded", amount: data?.cash.refunded_amount },
-                  {
-                    label: "cash_paid_expenses",
-                    amount: data?.cash.paid_expenses_amount,
-                  },
-                ]}
-              />
-            </Skeleton>
+            <MoneyMetrics
+              loading={overview.isLoading && !data}
+              metrics={[
+                { label: "cash_net", amount: data?.cash.net_amount },
+                { label: "cash_received", amount: data?.cash.received_amount },
+                { label: "cash_refunded", amount: data?.cash.refunded_amount },
+                {
+                  label: "cash_paid_expenses",
+                  amount: data?.cash.paid_expenses_amount,
+                },
+              ]}
+            />
           )}
           <Typography variant="body2" color="text.secondary">
             {t("rental:overview_cash_hint")}
           </Typography>
+          {(onViewPayments || onViewExpenses) && (
+            <MetricActions>
+              {onViewPayments && (
+                <Button
+                  variant="outlined"
+                  disabled={busy}
+                  onClick={onViewPayments}
+                >
+                  {t("rental:view_payments")}
+                </Button>
+              )}
+              {onViewExpenses && (
+                <Button
+                  variant="outlined"
+                  disabled={busy}
+                  onClick={onViewExpenses}
+                >
+                  {t("rental:view_expenses")}
+                </Button>
+              )}
+            </MetricActions>
+          )}
           <PeriodFilters
             onSubmit={(event) => {
               event.preventDefault();
@@ -208,28 +237,6 @@ function Overview({
               {t("rental:cash_apply_period")}
             </Button>
           </PeriodFilters>
-          {(onViewPayments || onViewExpenses) && (
-            <MetricActions>
-              {onViewPayments && (
-                <Button
-                  variant="outlined"
-                  disabled={busy}
-                  onClick={onViewPayments}
-                >
-                  {t("rental:view_payments")}
-                </Button>
-              )}
-              {onViewExpenses && (
-                <Button
-                  variant="outlined"
-                  disabled={busy}
-                  onClick={onViewExpenses}
-                >
-                  {t("rental:view_expenses")}
-                </Button>
-              )}
-            </MetricActions>
-          )}
         </DashboardPanel>
         <DashboardPanel aria-labelledby={pendingHeading}>
           <div>
@@ -241,19 +248,18 @@ function Overview({
             </Typography>
           </div>
           {showMetrics && (
-            <Skeleton loading={overview.isLoading && !data}>
-              <MoneyMetrics
-                metrics={[
-                  {
-                    label: "pending_reservation_balance",
-                    amount: data?.pending.reservation_balance_amount,
-                  },
-                  { label: "pending_refunds", amount: data?.pending.refund_amount },
-                  { label: "pending_expenses", amount: data?.pending.expense_amount },
-                  { label: "draft_received", amount: data?.pending.draft_received_amount },
-                ]}
-              />
-            </Skeleton>
+            <MoneyMetrics
+              loading={overview.isLoading && !data}
+              metrics={[
+                {
+                  label: "pending_reservation_balance",
+                  amount: data?.pending.reservation_balance_amount,
+                },
+                { label: "pending_refunds", amount: data?.pending.refund_amount },
+                { label: "pending_expenses", amount: data?.pending.expense_amount },
+                { label: "draft_received", amount: data?.pending.draft_received_amount },
+              ]}
+            />
           )}
           {data && (
             <Typography variant="body2" color="text.secondary">

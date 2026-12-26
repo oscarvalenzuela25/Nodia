@@ -14,7 +14,7 @@ import RentalTable from "../RentalTable";
 import MobileRecordCard from "../../../../components/MobileRecordCard";
 import RentalFilters from "../RentalFilters";
 import { auditFieldLabel, formatAuditValue } from "./formatChanges";
-import { DetailFields } from "./styles";
+import { AuditChanges } from "./styles";
 export type RentalAuditProps = { property: RentalProperty };
 function Audit({ property }: RentalAuditProps) {
   const { t, i18n } = useTranslation();
@@ -73,11 +73,6 @@ function Audit({ property }: RentalAuditProps) {
         rows={list.data?.data ?? []}
         columns={[
           {
-            key: "actor",
-            label: t("rental:actor"),
-            render: (row) => row.actor_id,
-          },
-          {
             key: "date",
             label: t("rental:created_at"),
             render: (row) =>
@@ -92,6 +87,11 @@ function Audit({ property }: RentalAuditProps) {
             label: t("rental:action"),
             render: (row) =>
               t(`rental:audit_actions.${row.action.replaceAll(".", "_")}`),
+          },
+          {
+            key: "actor",
+            label: t("rental:actor"),
+            render: (row) => row.actor_id,
           },
           {
             key: "resource",
@@ -126,18 +126,16 @@ function Audit({ property }: RentalAuditProps) {
         title={t("rental:view_changes")}
         onClose={() => setDetail(undefined)}
       >
-        <DetailFields>
-          {detail && Object.keys(detail.changes).length === 0 && (
-            <Typography>{t("rental:empty_changes")}</Typography>
-          )}
-          {detail &&
-            Object.keys(detail.changes).map((key) => (
-              <Typography key={key}>
-                {auditFieldLabel(key, t)}:{" "}
-                {formatAuditValue(detail.changes[key], t)}
-              </Typography>
+        {detail && (Object.keys(detail.changes).length ? (
+          <AuditChanges>
+            {Object.entries(detail.changes).map(([key, value]) => (
+              <div key={key}>
+                <dt>{auditFieldLabel(key, t)}</dt>
+                <dd>{formatAuditValue(value, t)}</dd>
+              </div>
             ))}
-        </DetailFields>
+          </AuditChanges>
+        ) : <Typography>{t("rental:empty_changes")}</Typography>)}
       </BaseModal>
     </>
   );

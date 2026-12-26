@@ -7,6 +7,7 @@ import Guard from "./Guard";
 import GuardStrict from "./GuardStrict";
 import DemoRoute from "./DemoRoute";
 import DemoMarketRoute from "./DemoMarketRoute";
+import HomeRoute from "./HomeRoute";
 import RouteError from "../modules/core/pages/RouteError";
 import RouteContent from "./RouteContent";
 import { lazyWithRetry } from "./lazyRoute";
@@ -21,9 +22,9 @@ import { ADMIN_ROUTES, LEGACY_MODULE_DESTINATIONS } from "./moduleDestinations";
 import LegacyModuleRedirect from "./LegacyModuleRedirect";
 import SessionRouteLayout from "./SessionRouteLayout";
 import { NOTIFICATIONS_ROUTE } from "../modules/notifications/constants/routes";
+import EditorialThemeProvider from "../providers/EditorialThemeProvider";
 
 // Lazy-loaded route pages (Code Splitting per route)
-const Home = lazyWithRetry(() => import("../modules/home/pages/Home"));
 const NotificationSettings = lazyWithRetry(
   () => import("../modules/notifications/pages/NotificationSettings/NotificationSettings"),
 );
@@ -94,7 +95,7 @@ const router = createBrowserRouter([
   {
     path: "/",
     element: <SessionRouteLayout />,
-    errorElement: <PublicLayout standalone><RouteError /></PublicLayout>,
+    errorElement: <PublicLayout standalone editorial><RouteError /></PublicLayout>,
     children: [
       {
         path: NOTIFICATIONS_ROUTE,
@@ -110,15 +111,15 @@ const router = createBrowserRouter([
       },
       ...[NODIA_TEACHER_ROUTE, TEACHER_SESSION_ROUTE].map(path => ({
         path,
-        element: renderModule(NODIA_TEACHER_ROUTE, <Teacher />),
+        element: renderModule(NODIA_TEACHER_ROUTE, <EditorialThemeProvider><Teacher /></EditorialThemeProvider>),
       })),
       {
         path: TEACHER_NEW_ROUTE,
-        element: renderModule(NODIA_TEACHER_ROUTE, <TeacherNew />),
+        element: renderModule(NODIA_TEACHER_ROUTE, <EditorialThemeProvider><TeacherNew /></EditorialThemeProvider>),
       },
       {
         path: NODIA_CV_ROUTE,
-        element: renderModule(NODIA_CV_ROUTE, <NodiaCv />),
+        element: renderModule(NODIA_CV_ROUTE, <EditorialThemeProvider><NodiaCv /></EditorialThemeProvider>),
       },
       {
         path: NODIA_AI_ROUTE,
@@ -135,8 +136,8 @@ const router = createBrowserRouter([
       {
         index: true,
         element: (
-          <BaseLayout>
-            <Guard>{renderLazyPage(<Home />)}</Guard>
+          <BaseLayout editorial>
+            <Guard><HomeRoute /></Guard>
           </BaseLayout>
         ),
       },
@@ -184,19 +185,19 @@ const router = createBrowserRouter([
         path: "login",
         element: (
           <NoGuard>
-            <PublicLayout>{renderLazyPublic(<Login />)}</PublicLayout>
+            <PublicLayout editorial><Login /></PublicLayout>
           </NoGuard>
         ),
       },
       {
         path: "maintenance",
         element: (
-          <PublicLayout>{renderLazyPublic(<Maintenance />)}</PublicLayout>
+          <PublicLayout editorial><Maintenance /></PublicLayout>
         ),
       },
       {
         path: "404",
-        element: <PublicLayout>{renderLazyPublic(<NotFound />)}</PublicLayout>,
+        element: <PublicLayout editorial><NotFound /></PublicLayout>,
       },
       {
         path: "*",
@@ -207,7 +208,7 @@ const router = createBrowserRouter([
   {
     path: PUBLIC_CV_ROUTE,
     element: renderLazyPublic(<PublicCv />),
-    errorElement: <PublicLayout standalone><RouteError /></PublicLayout>,
+    errorElement: <PublicLayout standalone editorial><RouteError /></PublicLayout>,
   },
 ]);
 

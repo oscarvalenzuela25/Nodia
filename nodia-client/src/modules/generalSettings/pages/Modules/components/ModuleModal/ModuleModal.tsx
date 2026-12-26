@@ -1,317 +1,210 @@
-import type { FC, FormEvent } from "react";
-import { useState, useMemo } from "react";
-import { useTranslation } from "react-i18next";
+import { zodResolver } from "@hookform/resolvers/zod";
 import { Button } from "@mui/material";
+import { useId, useState } from "react";
+import { Controller, useForm, useWatch } from "react-hook-form";
+import { useTranslation } from "react-i18next";
+import { z } from "zod";
 import BaseModal from "../../../../../../components/BaseModal";
-import SelectSingleInput from "../../../../../../components/inputs/SelectSingleInput";
 import TranslationInput from "../../../../../../components/inputs/TranslationInput";
 import IconSelect from "../../../../../../components/inputs/IconSelect";
 import { getDefaultModuleIconKey } from "../../../../../../store/generalSettings/moduleIcons";
-import { useModuleGroups, useModules } from "../../infrastructure/useServices";
-import { APP_AVAILABLE_ROUTES } from "../../constants/routes";
 import { canonicalModuleDestination } from "../../../../../../routes/moduleDestinations";
-import type { ModuleModalProps, ModuleFormData } from "./types";
-import {
-  FormContainer,
-  SwitchWrapper,
-  StyledFormControlLabel,
-  StyledSwitch,
-  ModalActionsContainer,
-} from "./styles";
+import { APP_AVAILABLE_ROUTES } from "../../constants/routes";
+import { useModuleGroups, useModules } from "../../infrastructure/useServices";
+import CatalogueField from "./CatalogueField";
+import { editorTranslations, moduleEditorSchema } from "./editorSchema";
+import { useEditorSubmission } from "./useEditorSubmission";
+import type { ModuleModalProps } from "./types";
+import { FormContainer, StyledFormControlLabel, StyledSwitch, SwitchWrapper } from "./styles";
 
-const ModuleModalInner: FC<ModuleModalProps> = ({
-  open,
-  onClose,
-  onSubmit,
-  initialData,
-  isSubmitting = false,
-}) => {
+type ModuleEditorValues = z.input<typeof moduleEditorSchema>;
+
+function destinationIdentity(link: string) {
+  return canonicalModuleDestination(link).split(/[?#]/u, 1)[0].toLowerCase();
+}
+
+function ModuleModalInner({ open, onClose, onExited, onSubmit, initialData, isSubmitting = false }: ModuleModalProps) {
   const { t, i18n } = useTranslation(["modules", "core"]);
+  const formId = useId();
   const isEditing = Boolean(initialData?.id);
+  const currentLink = initialData?.link ? canonicalModuleDestination(initialData.link) : "";
+  const routes = useModules({ all: true, includes: false }, { enabled: open });
+  const groups = useModuleGroups({ all: true }, { enabled: open });
+  const routesLoading = Boolean(routes.isLoading || routes.isFetching);
+  const groupsLoading = Boolean(groups.isLoading || groups.isFetching);
+  const routesUnavailable = routesLoading || routes.isError || !routes.data;
+  const groupsUnavailable = groupsLoading || groups.isError || !groups.data;
+  const { control, formState, handleSubmit, setValue } = useForm<ModuleEditorValues>({
+    resolver: zodResolver(moduleEditorSchema),
+    mode: "onChange",
+    defaultValues: {
+      key: initialData?.key ?? "",
+      isActive: initialData?.isActive ?? true,
+      icon: initialData?.icon ?? null,
+      link: currentLink,
+      module_group_id: initialData?.module_group_id ?? "",
+      nameTranslations: { es: initialData?.nameTranslations?.es ?? "", en: initialData?.nameTranslations?.en ?? "" },
+    },
+  });
+  const moduleKey = useWatch({ control, name: "key" });
+  const link = useWatch({ control, name: "link" });
+  const groupId = useWatch({ control, name: "module_group_id" });
+  const translations = useWatch({ control, name: "nameTranslations" });
+  const saving = isSubmitting || formState.isSubmitting;
+  const { submitButton, handleClose, runSubmit } = useEditorSubmission(open, saving, onClose);
 
-  const domain =
-    typeof window !== "undefined" && window.location?.origin
-      ? window.location.origin
-      : "http://localhost:5173";
-
-  const { data: groupsResponse, isLoading: isLoadingGroups } = useModuleGroups({
-    all: true,
+  const lang = i18n.language?.startsWith("en") ? "en" : "es";
+  const altLang = lang === "en" ? "es" : "en";
+  const groupOptions = (groups.data?.data ?? []).map((group) => {
+    const name = group.translates?.find(({ key }) => key === "key");
+    const label = name?.[lang] || name?.[altLang];
+    return { value: group.id, label: label && label !== group.key ? label + " (" + group.key + ")" : group.key };
   });
 
-  const { data: modulesResponse, isLoading: isLoadingModules } = useModules({
-    all: true,
+  const occupied = new Set(
+    (routes.data?.data ?? []).flatMap(({ id, link }) =>
+      id === initialData?.id || !link?.trim() ? [] : [destinationIdentity(link)],
+    ),
+  );
+  const routeOptions = APP_AVAILABLE_ROUTES.flatMap((route) => {
+    if (route.value !== currentLink && occupied.has(destinationIdentity(route.value))) return [];
+    const label = t(route.labelKey, route.defaultLabel);
+    return [{ value: route.value, label: label.includes("(" + route.value + ")") ? label : label + " (" + route.value + ")" }];
   });
+  if (currentLink && !routeOptions.some(route => route.value === currentLink)) {
+    routeOptions.unshift({ value: currentLink, label: currentLink + " (" + t("modules:routes.current") + ")" });
+  }
 
-  const [isActive, setIsActive] = useState<boolean>(
-    initialData?.isActive ?? true,
+  const selectionOccupied = !routesUnavailable && Boolean(link) && link !== currentLink && occupied.has(destinationIdentity(link));
+  const missingGroup = !groupsUnavailable && Boolean(groupId) && !groupOptions.some(group => group.value === groupId);
+  const canSave = Boolean(
+    moduleKey.trim() && link && groupId && !routesUnavailable && !groupsUnavailable &&
+    !selectionOccupied && !missingGroup && routeOptions.some(option => option.value === link),
   );
-  const [moduleKey, setModuleKey] = useState<string>(initialData?.key ?? "");
-  const [link, setLink] = useState<string>(initialData?.link ? canonicalModuleDestination(initialData.link) : "");
-  const [icon, setIcon] = useState<string | null>(initialData?.icon ?? null);
-  const [moduleGroupId, setModuleGroupId] = useState<string | null>(
-    initialData?.module_group_id ?? null,
-  );
-  const [nameTranslations, setNameTranslations] = useState<
-    Record<string, string>
-  >(initialData?.nameTranslations ?? { es: "", en: "" });
-
-  const groupsData = groupsResponse?.data;
-  const groupOptions = useMemo(() => {
-    if (!groupsData) return [];
-    const lang = i18n.language?.startsWith("en") ? "en" : "es";
-    const altLang = lang === "en" ? "es" : "en";
-
-    return groupsData.map((group) => {
-      const trans = group.translates?.find((tr) => tr.key === "key");
-      const translatedName = trans?.[lang] || trans?.[altLang];
-      const label =
-        translatedName && translatedName !== group.key
-          ? `${translatedName} (${group.key})`
-          : group.key;
-
-      return {
-        value: group.id,
-        label,
-      };
-    });
-  }, [groupsData, i18n.language]);
-
-  const occupiedLinks = useMemo(() => {
-    const list = modulesResponse?.data ?? [];
-    const set = new Set<string>();
-    for (const mod of list) {
-      if (isEditing && String(mod.id) === String(initialData?.id)) {
-        continue;
-      }
-      if (mod.link) {
-        set.add(canonicalModuleDestination(mod.link.trim()));
-      }
-    }
-    return set;
-  }, [modulesResponse?.data, isEditing, initialData?.id]);
-
-  const routeOptions = useMemo(() => {
-    const currentLink = initialData?.link ? canonicalModuleDestination(initialData.link) : null;
-
-    const available = APP_AVAILABLE_ROUTES.filter(
-      (r) => !occupiedLinks.has(r.value) || r.value === currentLink,
-    ).map((r) => {
-      const translatedName = t(r.labelKey, r.defaultLabel);
-      const label = translatedName.includes(`(${r.value})`)
-        ? translatedName
-        : `${translatedName} (${r.value})`;
-
-      return {
-        value: r.value,
-        label,
-      };
-    });
-
-    if (currentLink && !available.some((opt) => opt.value === currentLink)) {
-      available.unshift({
-        value: currentLink,
-        label: `${currentLink} (${t("modules:routes.current", "Actual")})`,
-      });
-    }
-
-    return available;
-  }, [occupiedLinks, initialData, t]);
-
-  const isFormValid =
-    moduleKey.trim().length > 0 &&
-    Boolean(moduleGroupId) &&
-    link.trim().length > 0;
-
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!isFormValid || !moduleGroupId || isSubmitting) return;
-
-    const translates = [
-      {
-        key: "key",
-        es: nameTranslations.es?.trim() || moduleKey.trim(),
-        en: nameTranslations.en?.trim() || moduleKey.trim(),
-      },
-    ];
-
-    const normalizedLink = link.trim().startsWith("/")
-      ? link.trim()
-      : `/${link.trim()}`;
-
-    const payload: ModuleFormData = {
+  const submit = handleSubmit(async (values) => {
+    await onSubmit({
       ...(initialData?.id ? { id: initialData.id } : {}),
-      isActive,
-      key: moduleKey.trim().toLowerCase(),
-      module_group_id: moduleGroupId,
-      link: normalizedLink,
-      icon: icon || null,
-      nameTranslations,
-      translates,
-    };
-
-    onSubmit(payload);
-  };
-
-  const modalTitle = isEditing
-    ? t("modules:edit_modal_title", "Actualizar Módulo")
-    : t("modules:create_modal_title", "Nuevo Módulo");
-
-  const submitButtonText = isEditing
-    ? t("modules:update_module_button", "Actualizar Módulo")
-    : t("modules:create_module_button", "Crear Módulo");
-
-  const modalActions = (
-    <ModalActionsContainer>
-      <Button
-        variant="contained"
-        color="error"
-        onClick={onClose}
-        disabled={isSubmitting}
-        sx={(theme) => ({
-          color: theme.palette.error.contrastText,
-          borderRadius: 2,
-          px: 2.5,
-        })}
-      >
-        {t("core:cancel", "Cancelar")}
-      </Button>
-      <Button
-        type="submit"
-        form="module-form"
-        variant="contained"
-        color="primary"
-        disabled={!isFormValid || isSubmitting}
-        sx={(theme) => ({
-          color: theme.palette.primary.contrastText,
-          borderRadius: 2,
-          px: 2.5,
-        })}
-      >
-        {submitButtonText}
-      </Button>
-    </ModalActionsContainer>
-  );
+      ...values,
+      key: initialData?.id ? initialData.key : values.key.toLowerCase(),
+      icon: values.icon || null,
+      translates: editorTranslations(values),
+    });
+  });
+  const routeHelp = selectionOccupied ? t("modules:form.route_occupied")
+    : link ? t("modules:form.link_preview") + " · " + (typeof window === "undefined" ? "" : window.location.origin) + link
+    : !routesUnavailable && routeOptions.length === 0 ? t("modules:form.route_empty") : t("modules:form.link_helper");
+  const groupHelp = missingGroup ? t("modules:form.group_unavailable")
+    : !groupsUnavailable && groupOptions.length === 0 ? t("modules:form.group_empty") : undefined;
 
   return (
     <BaseModal
       open={open}
-      onClose={onClose}
-      title={modalTitle}
+      onClose={handleClose}
+      onExited={onExited}
+      closeDisabled={saving}
+      title={t(isEditing ? "modules:edit_modal_title" : "modules:create_modal_title")}
       size="md"
-      actions={modalActions}
+      actions={(
+        <>
+          <Button variant="outlined" color="inherit" onClick={handleClose} disabled={saving} sx={{ minHeight: 44 }}>
+            {t("core:cancel")}
+          </Button>
+          <Button ref={submitButton} type="submit" form={formId} variant="contained" loading={saving} disabled={!canSave} sx={{ minHeight: 44 }}>
+            {t(isEditing ? "modules:update_module_button" : "modules:create_module_button")}
+          </Button>
+        </>
+      )}
     >
-      <FormContainer id="module-form" onSubmit={handleSubmit}>
-        <SwitchWrapper>
-          <StyledFormControlLabel
-            control={
-              <StyledSwitch
-                checked={isActive}
-                onChange={(e) => setIsActive(e.target.checked)}
-                name="isActive"
-                disabled={isSubmitting}
-              />
-            }
-            label={t("modules:form.active", "Activo")}
-            labelPlacement="start"
+      <FormContainer id={formId} noValidate onSubmit={event => runSubmit(event, submit, !canSave)} aria-busy={saving}>
+        <Controller name="isActive" control={control} render={({ field }) => (
+          <SwitchWrapper>
+            <StyledFormControlLabel
+              control={<StyledSwitch name={field.name} checked={field.value} onChange={(_, checked) => field.onChange(checked)} disabled={saving} slotProps={{ input: { role: "switch" } }} />}
+              label={t("modules:form.active")}
+              labelPlacement="start"
+            />
+          </SwitchWrapper>
+        )} />
+        <Controller name="key" control={control} render={({ field, fieldState }) => (
+          <TranslationInput
+            label={t("modules:form.key")}
+            name={field.name}
+            value={field.value}
+            onChangeKey={field.onChange}
+            keyReadOnly={isEditing}
+            keyHelperText={isEditing ? t("modules:immutable_key") : undefined}
+            placeholder={t("modules:form.key_placeholder")}
+            translations={translations}
+            onChangeTranslations={next => setValue("nameTranslations", { es: next.es ?? "", en: next.en ?? "" })}
+            sectionTitle={t("modules:form.translations_title")}
+            sectionSubtitle={t("modules:form.translations_subtitle")}
+            helperText={fieldState.error ? t("modules:form.key_required") : undefined}
+            error={Boolean(fieldState.error)}
+            required
+            autoFocus={!isEditing}
+            disabled={saving}
           />
-        </SwitchWrapper>
-
-        <TranslationInput
-          label={t("modules:form.key", "Identificador")}
-          value={moduleKey}
-          onChangeKey={setModuleKey}
-          keyReadOnly={isEditing}
-          placeholder={t(
-            "modules:form.key_placeholder",
-            "ej: users, roles, settings",
-          )}
-          translations={nameTranslations}
-          onChangeTranslations={setNameTranslations}
-          sectionTitle={t(
-            "modules:form.translations_title",
-            "Traducciones del Identificador",
-          )}
-          sectionSubtitle={t(
-            "modules:form.translations_subtitle",
-            "Define cómo se mostrará el nombre del módulo en cada idioma.",
-          )}
-          required
-          autoFocus={!isEditing}
-          disabled={isSubmitting}
-        />
-
-        <SelectSingleInput
-          label={t("modules:form.link", "Ruta")}
-          options={routeOptions}
-          value={link ? (link.startsWith("/") ? link : `/${link}`) : null}
-          onChange={(val) => setLink(val ?? "")}
-          placeholder={t(
-            "modules:form.link_select_placeholder",
-            "Seleccionar ruta disponible...",
-          )}
-          searchPlaceholder={t(
-            "modules:form.link_search_placeholder",
-            "Buscar ruta...",
-          )}
-          helperText={
-            link.trim()
-              ? `${t("modules:form.link_preview", "URL completa")}: ${domain}${
-                  link.trim().startsWith("/") ? link.trim() : `/${link.trim()}`
-                }`
-              : t(
-                  "modules:form.link_helper",
-                  "Ruta relativa del módulo en la aplicación.",
-                )
-          }
-          required
-          disabled={isSubmitting || isLoadingModules}
-          dataTestId="module-link-select"
-        />
-
-        <IconSelect
-          label={t("modules:form.icon", "Ícono")}
-          value={icon}
-          onChange={setIcon}
-          defaultIconKey={getDefaultModuleIconKey(moduleKey)}
-          placeholder={t(
-            "modules:form.icon_placeholder",
-            "Por defecto (automático)",
-          )}
-          helperText={t(
-            "modules:form.icon_helper",
-            "Selecciona un ícono representativo de Material-UI para este elemento.",
-          )}
-          disabled={isSubmitting}
-          data-testid="module-icon-select"
-        />
-
-        <SelectSingleInput
-          label={t("modules:form.group", "Grupo")}
-          options={groupOptions}
-          value={moduleGroupId}
-          onChange={setModuleGroupId}
-          placeholder={t(
-            "modules:form.group_placeholder",
-            "Seleccionar grupo...",
-          )}
-          required
-          disabled={isSubmitting || isLoadingGroups}
-        />
+        )} />
+        <Controller name="link" control={control} render={({ field, fieldState }) => (
+          <CatalogueField
+            catalogue={{ refetch: routes.refetch, isError: Boolean(routes.isError), isLoading: routesLoading }}
+            messages={{ loading: t("modules:form.route_loading"), error: t("modules:form.route_error"), retry: t("modules:form.route_retry") }}
+            label={t("modules:form.link")}
+            options={routeOptions}
+            value={field.value || null}
+            onChange={value => field.onChange(value ?? "")}
+            placeholder={t("modules:form.link_select_placeholder")}
+            searchPlaceholder={t("modules:form.link_search_placeholder")}
+            helperText={fieldState.error ? t("modules:form.route_required") : routeHelp}
+            error={selectionOccupied || Boolean(fieldState.error)}
+            required
+            disabled={saving}
+            dataTestId="module-link-select"
+          />
+        )} />
+        <Controller name="icon" control={control} render={({ field }) => (
+          <IconSelect
+            label={t("modules:form.icon")}
+            value={field.value}
+            onChange={field.onChange}
+            defaultIconKey={getDefaultModuleIconKey(moduleKey)}
+            placeholder={t("modules:form.icon_placeholder")}
+            helperText={t("modules:form.icon_helper")}
+            disabled={saving}
+            data-testid="module-icon-select"
+          />
+        )} />
+        <Controller name="module_group_id" control={control} render={({ field, fieldState }) => (
+          <CatalogueField
+            catalogue={{ refetch: groups.refetch, isError: Boolean(groups.isError), isLoading: groupsLoading }}
+            messages={{ loading: t("modules:form.group_loading"), error: t("modules:form.group_error"), retry: t("modules:form.group_retry") }}
+            label={t("modules:form.group")}
+            options={groupOptions}
+            value={field.value || null}
+            onChange={value => field.onChange(value ?? "")}
+            placeholder={t("modules:form.group_placeholder")}
+            helperText={fieldState.error ? t("modules:form.group_required") : groupHelp}
+            error={missingGroup || Boolean(fieldState.error)}
+            required
+            disabled={saving}
+          />
+        )} />
       </FormContainer>
     </BaseModal>
   );
-};
+}
 
-const ModuleModal: FC<ModuleModalProps> = (props) => {
-  const { open, initialData } = props;
-  if (!open) return null;
+export default function ModuleModal(props: ModuleModalProps) {
+  const { open, initialData, onExited } = props;
+  const [hasExited, setHasExited] = useState(!open);
+  if (open && hasExited) setHasExited(false);
+  if (!open && hasExited) return null;
 
   return (
     <ModuleModalInner
-      key={initialData?.id ?? initialData?.key ?? "create-new-module"}
+      key={initialData?.id ?? "create-new-module"}
       {...props}
+      onExited={() => { setHasExited(true); onExited?.(); }}
     />
   );
-};
-
-export default ModuleModal;
+}

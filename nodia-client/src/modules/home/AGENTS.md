@@ -9,8 +9,10 @@ Este modulo contiene la experiencia principal de inicio (`/`) para visitantes en
 ## Archivos clave
 
 - `src/modules/home/pages/Home/Home.tsx`
+- `src/modules/home/pages/Home/DemoHome.tsx`
+- `src/modules/home/pages/Home/HomeView.tsx`
 - `src/modules/home/pages/Home/styles.ts`
-- `src/routes/index.tsx`
+- `src/routes/HomeRoute.tsx`
 
 ## Reglas del modulo
 
@@ -24,6 +26,7 @@ Este modulo contiene la experiencia principal de inicio (`/`) para visitantes en
 4. El selector de idioma debe seguir usando `i18n.changeLanguage(...)`.
 5. Si incorporas datos remotos, preferir React Query + `mainInstance`.
 6. Mantener accesibilidad minima en elementos interactivos (labels, alt, contraste, focus).
+7. Mantener entradas lazy independientes para demo y sesión tras el guard. Compartir la presentación en `HomeView`. El catálogo autenticado deriva los módulos de la misma consulta que controla carga, error y revalidación.
 
 ## Skill obligatoria para componentes
 

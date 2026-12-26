@@ -158,7 +158,9 @@ function CvSavedAiEdit({ version, language, sessionVersion, onUpdated, onClose, 
 
   return (
     <Stack component={Paper} variant="outlined" role="region" aria-label={t("ai_edit.open")}
-      spacing={2} sx={{ p: { xs: 2, sm: 2.5 }, minWidth: 0 }}>
+      spacing={2} sx={theme => theme.editorial
+        ? { pt: 2, minWidth: 0, border: 0, borderTop: 1, borderColor: "divider", borderRadius: 0, bgcolor: "transparent" }
+        : { p: { xs: 2, sm: 2.5 }, minWidth: 0 }}>
       <Typography component="h3" variant="h6">{t("ai_edit.open")}</Typography>
       <Typography variant="body2" color="text.secondary">{t("version_actions.ai_scope")}</Typography>
       <CvModelSelector connections={connections} selection={model} onSelectionChange={setCandidate}

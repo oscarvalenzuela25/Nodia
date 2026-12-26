@@ -1,6 +1,6 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Box, Button, Typography } from "@mui/material";
+import { Alert, Box, Button, Typography, useTheme } from "@mui/material";
 import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
 import BaseModal from "../../../../../../../../components/BaseModal";
@@ -12,6 +12,7 @@ import type { ProductEntity } from "../../../../../../infrastructure/types";
 import { getProduct } from "../../../../../../infrastructure/salesServices";
 import ProductImageDraft from "../ProductModal/ProductImageDraft";
 import { useDeferredProductSave } from "../ProductModal/hooks/useDeferredProductSave";
+import { useProductCommandFocus } from "../ProductModal/hooks/useProductCommandFocus";
 import type { ProductImageChange } from "../ProductModal/hooks/useDeferredProductSave";
 import { validVersion } from "../ProductModal/hooks/productSaveRecovery";
 import { Actions, ProductName, ReviewImage, ReviewImages } from "./styles";
@@ -22,17 +23,22 @@ const matches = (product: ProductEntity, businessId: string, id: string) => prod
 
 function ImageEditor({ open, businessId, product, onClose }: Props) {
   const { t } = useTranslation(["business", "core"]);
+  const editorial = Boolean(useTheme().editorial);
   const client = useQueryClient();
   const saving = useDeferredProductSave({ businessId, initialProduct: product });
   const [change, setChange] = useState<ProductImageChange>({ kind: "keep" });
   const [imageFetching, setImageFetching] = useState(false);
   const [reviewBusy, setReviewBusy] = useState(false);
   const [review, setReview] = useState<Review | null>(null);
+  const reviewTrigger = useRef<HTMLButtonElement>(null);
+  const saveTrigger = useRef<HTMLButtonElement>(null);
   const busy = saving.busy || imageFetching || reviewBusy;
+  const rememberFocus = useProductCommandFocus(busy, editorial);
   const pending = Boolean(saving.pendingIntent || saving.phase === "image_pending" || saving.phase === "image_conflict");
   const close = () => { if (!busy) { saving.cancel(); onClose(); } };
   const submit = async () => {
     if (busy || saving.phase === "fields_unknown") return;
+    rememberFocus();
     try { await saving.saveImage(change); onClose(); } catch { /* The hook reports the error; keep the draft. */ }
   };
   const inspect = async () => {
@@ -47,18 +53,24 @@ function ImageEditor({ open, businessId, product, onClose }: Props) {
       setReview({ product: current, image });
     } catch (error) { notifyHttpError(error); } finally { setReviewBusy(false); }
   };
-  return <BaseModal open={open} onClose={close} size="lg" title={t("business:pos.image_preview_title")} actions={<Actions>
-    <Button disabled={busy} onClick={close}>{t("core:close")}</Button>
-    <Button variant="contained" disabled={busy || saving.phase === "fields_unknown" || (change.kind === "keep" && !pending)} onClick={() => void submit()}>{t("business:pos.image_save_changes")}</Button>
+  return <BaseModal open={open} onClose={close} size="lg" title={t("business:pos.image_preview_title")}
+    disableEscapeKeyDown={editorial && busy} showCloseButton={!editorial || !busy} actions={<Actions>
+    <Button variant={editorial ? "outlined" : "text"} disabled={busy} onClick={close}>{t("core:close")}</Button>
+    <Button ref={saveTrigger} variant="contained" loading={editorial && saving.busy}
+      disabled={busy || saving.phase === "fields_unknown" || (change.kind === "keep" && !pending)} onClick={() => void submit()}>
+      {t("business:pos.image_save_changes")}
+    </Button>
   </Actions>}>
     <Box sx={{ display: "grid", gap: 2, minWidth: 0 }}>
       <ProductName>{(saving.savedProduct ?? product).name}</ProductName>
       {saving.phase === "fields_unknown" && <Alert severity="warning">{t("business:pos.product_save_unknown")}</Alert>}
       {pending && <Alert severity="warning" action={<Button disabled={busy} onClick={() => void saving.reconcile().catch(() => undefined)}>{t("business:pos.reconcile")}</Button>}>{t(saving.phase === "image_conflict" ? "business:pos.image_review_before_retry" : "business:pos.image_pending")}</Alert>}
       <ProductImageDraft businessId={businessId} productId={product.id} value={change} onChange={setChange} disabled={saving.busy || reviewBusy} onBusyChange={setImageFetching} variant="viewer" />
-      {saving.phase === "image_conflict" && <Button disabled={busy} onClick={() => void inspect()}>{t("business:pos.inspect_product")}</Button>}
+      {saving.phase === "image_conflict" && <Button ref={reviewTrigger} disabled={busy} onClick={() => void inspect()}>{t("business:pos.inspect_product")}</Button>}
     </Box>
     <ConfirmDialog open={Boolean(review)} size="lg" title={t("business:pos.image_apply_review")} message={t("business:pos.image_only_review")} isLoading={busy}
+      autoFocusCancel={editorial} closeOnEscape={editorial}
+      onExited={editorial ? () => (reviewTrigger.current ?? saveTrigger.current)?.focus({ preventScroll: true }) : undefined}
       onClose={() => { if (!busy) setReview(null); }} onConfirm={() => {
         if (!review || busy) return;
         try { saving.adoptReviewed(review.product); setReview(null); } catch (error) { notifyHttpError(error); }
@@ -67,7 +79,7 @@ function ImageEditor({ open, businessId, product, onClose }: Props) {
         <Typography sx={{ overflowWrap: "anywhere", fontWeight: 600 }}>{review.product.name}</Typography>
         <ReviewImages>
           <Box><Typography sx={{ mb: 1 }}>{t("business:pos.saved_value")}</Typography><ReviewImage>{review.image?.url ? <img src={review.image.url} alt={t("business:pos.image_current")} /> : <Typography>{t("business:pos.no_image")}</Typography>}</ReviewImage></Box>
-          <Box><Typography sx={{ mb: 1 }}>{t("business:pos.my_changes")}</Typography><ProductImageDraft businessId={businessId} productId={product.id} value={change} onChange={() => undefined} disabled /></Box>
+          <Box><Typography sx={{ mb: 1 }}>{t("business:pos.my_changes")}</Typography><ProductImageDraft businessId={businessId} productId={product.id} value={change} onChange={() => undefined} disabled readOnly={editorial} /></Box>
         </ReviewImages>
       </Box>}
     </ConfirmDialog>

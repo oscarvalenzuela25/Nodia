@@ -6,7 +6,7 @@ import AddOutlined from "@mui/icons-material/AddOutlined";
 import RemoveOutlined from "@mui/icons-material/RemoveOutlined";
 import { visuallyHidden } from "@mui/utils";
 import { Skeleton } from "boneyard-js/react";
-import { useLayoutEffect, useRef } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { CartLine } from "../../../../../infrastructure/salesTypes";
 import type { ProductEntity } from "../../../../../infrastructure/types";
@@ -41,6 +41,7 @@ interface Props {
 }
 export default function SaleLineList({ lines, images, disabled, imageLoading, imageError, imageFetching, retryImages, quantityDrafts, onStep, onQuantity, onReview, reviewDisabled = disabled, onRemove, fontScale = 100, onFontScale, editingScope, scrollToTopVersion, onPrice, editingProductId, priceDisabled, onPriceEditingChange }: Props) {
   const { t, i18n } = useTranslation(["business", "core"]);
+  const lineListId = useId();
   const listRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (listRef.current) listRef.current.scrollTop = 0;
@@ -62,6 +63,7 @@ export default function SaleLineList({ lines, images, disabled, imageLoading, im
           {lines.map((line) => {
             const requested = quantityFromInput(quantityDrafts[line.product_id] ?? String(line.quantity));
             const insufficient = requested !== null && exceedsObservedStock(line, requested);
+            const stockErrorId = insufficient ? `${lineListId}-stock-${line.product_id}` : undefined;
             const stockThousandths = quantityThousandths(line.stock_available);
             const currentQuantity = quantityThousandths(line.quantity);
             const subtotal = formatClp(lineSubtotal(cartLinePrice(line), line.quantity), i18n.language);
@@ -71,7 +73,7 @@ export default function SaleLineList({ lines, images, disabled, imageLoading, im
               <LineIdentity>
                 <ProductDetails>
                   <Typography sx={{ fontSize: "calc(1rem * var(--sale-font-scale, 1))", fontWeight: 700 }}>{line.name}</Typography>
-                  {line.stock_available !== undefined && <Typography variant="body2" color={insufficient ? "error" : "text.secondary"}>
+                  {line.stock_available !== undefined && <Typography id={stockErrorId} variant="body2" color={insufficient ? "error" : "text.secondary"}>
                     {t(insufficient ? "business:stock_tracking.insufficient" : "business:stock_tracking.available_balance", { stock: formatQuantity(line.stock_available, i18n.language) })}
                   </Typography>}
                   {line.quantity === 0 && !disabled && <Typography variant="body2" color="warning.main">{t("business:pos.zero_quantity_help")}</Typography>}
@@ -81,7 +83,7 @@ export default function SaleLineList({ lines, images, disabled, imageLoading, im
               </LineIdentity>
             </Copy>
             <LineControls>
-              <QuantityStepper name={line.name} quantity={line.quantity} inputValue={quantityDrafts[line.product_id]} disabled={disabled}
+              <QuantityStepper name={line.name} quantity={line.quantity} inputValue={quantityDrafts[line.product_id]} disabled={disabled} stockErrorId={stockErrorId}
                 incrementDisabled={line.allow_zero_stock_sales !== true && stockThousandths !== null && currentQuantity !== null && currentQuantity + 1000n > stockThousandths}
                 onIncrement={() => onStep(line.product_id, 1)} onDecrement={() => onStep(line.product_id, -1)} onInputChange={(raw) => onQuantity(line.product_id, raw)} />
               <LineTotal variant="body2">

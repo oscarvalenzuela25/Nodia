@@ -9,7 +9,7 @@ import InputSearch from "../../../../../../../../components/inputs/InputSearch";
 import TextInput from "../../../../../../../../components/inputs/TextInput";
 import type { InvoiceDraftMeta } from "./invoiceDrafts";
 import { INVOICE_DRAFT_PAGE_SIZE } from "./invoiceDrafts";
-import { FormContainer, ModalActionsContainer } from "./styles";
+import { ReviewDialogActions } from "./invoiceReviewDialogStyles";
 
 type DraftListProps = {
   items: InvoiceDraftMeta[];
@@ -45,24 +45,28 @@ export function InvoiceDraftList({
         </Alert>}
         <Skeleton loading={loading}>
           {loading ? <Box sx={{ minHeight: 120 }} /> : items.length > 0 ? (
-            <Box component="ul" sx={{ listStyle: "none", display: "grid", gap: 1, m: 0, p: 0 }}>
+            <Box component="ul" sx={{ listStyle: "none", borderBottom: 1, borderColor: "divider", m: 0, p: 0 }}>
               {items.map(draft => (
                 <Box key={draft.id} component="li" sx={{
-                  display: "flex", gap: 1, flexDirection: { xs: "column", sm: "row" },
-                  alignItems: { xs: "stretch", sm: "center" }, justifyContent: "space-between",
-                  border: 1, borderColor: "divider", borderRadius: 2, p: 1.5, minWidth: 0,
+                  display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "minmax(0, 1fr) auto" },
+                  gap: { xs: 1, sm: 2 }, alignItems: { sm: "center" },
+                  borderTop: 1, borderColor: "divider", py: 1.5, minWidth: 0,
                 }}>
                   <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
                     <Typography variant="subtitle2">{draft.name}</Typography>
                     {draft.provider_name && <Typography variant="body2" color="text.secondary">
                       {draft.provider_name}
                     </Typography>}
-                    <Typography variant="caption" color="text.secondary">
+                    <Typography variant="caption" color="text.secondary" sx={{ fontVariantNumeric: "tabular-nums" }}>
                       {t("business:invoice_manual_draft.updated_at", { date: dateTime.format(new Date(draft.updated_at)) })}
                       {" · "}{t("business:invoice_items_count", { count: draft.product_count })}
                     </Typography>
                   </Box>
-                  <Box sx={{ display: "flex", gap: 1, flexShrink: 0, "& button": { flex: { xs: 1, sm: "initial" }, minHeight: 44 } }}>
+                  <Box sx={{
+                    display: "grid", gap: 1,
+                    gridTemplateColumns: { xs: "repeat(2, minmax(0, 1fr))", sm: "repeat(2, auto)" },
+                    "& button": { minWidth: 0, minHeight: 44, overflowWrap: "anywhere" },
+                  }}>
                     <Button variant="outlined" disabled={fetching || busy} onClick={() => onLoad(draft)}
                       aria-label={t("business:invoice_manual_draft.load_named", { name: draft.name })}>
                       {t("business:invoice_manual_draft.load_action")}
@@ -83,7 +87,8 @@ export function InvoiceDraftList({
           rowsPerPage={INVOICE_DRAFT_PAGE_SIZE} rowsPerPageOptions={[]}
           labelDisplayedRows={({ from, to, count }) => t("core:displayed_rows", { from, to, count })}
           getItemAriaLabel={type => t(`core:pagination.page_${type}`)}
-          onPageChange={(_, next) => onPage(next)} disabled={fetching || busy} />}
+          onPageChange={(_, next) => onPage(next)} disabled={fetching || busy}
+          sx={{ "& .MuiTablePagination-toolbar": { px: 0, flexWrap: "wrap" } }} />}
       </Box>
     </BaseModal>
   );
@@ -102,17 +107,17 @@ export function InvoiceDraftNameDialog({ name, busy, onChange, onClose, onSave }
   const valid = length > 0 && length <= 100;
   return <BaseModal open onClose={onClose} title={t("business:invoice_manual_draft.save")} size="xs"
     disableEscapeKeyDown={busy} showCloseButton={!busy}
-    actions={<ModalActionsContainer>
+    actions={<ReviewDialogActions>
       <Button variant="outlined" disabled={busy} onClick={onClose}>{t("core:cancel")}</Button>
       <Button type="submit" form={formId} variant="contained" loading={busy} disabled={!valid}>
         {t("business:invoice_manual_draft.save")}
       </Button>
-    </ModalActionsContainer>}>
-    <FormContainer id={formId} onSubmit={event => { event.preventDefault(); if (valid && !busy) onSave(); }}>
+    </ReviewDialogActions>}>
+    <Box component="form" id={formId} onSubmit={event => { event.preventDefault(); if (valid && !busy) onSave(); }}>
       <TextInput autoFocus required disabled={busy} value={name} label={t("business:invoice_manual_draft.name")}
         onChange={event => onChange(event.target.value)} error={length > 100}
         helperText={length > 100 ? t("business:invoice_manual_draft.name_too_long") : undefined} />
-    </FormContainer>
+    </Box>
   </BaseModal>;
 }
 

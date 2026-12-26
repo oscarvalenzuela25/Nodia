@@ -32,8 +32,8 @@ function openPage() {
 }
 async function fillRequired() {
   const user = userEvent.setup();
-  await user.type(screen.getByRole("textbox", { name: "Tema*" }), " Redes ");
-  await user.type(screen.getByRole("textbox", { name: "¿Qué es lo que quieres aprender?*" }), " Comprender DNS ");
+  await user.type(screen.getByRole("textbox", { name: "Tema" }), " Redes ");
+  await user.type(screen.getByRole("textbox", { name: "¿Qué es lo que quieres aprender?" }), " Comprender DNS ");
   return user;
 }
 async function goToReview(user: ReturnType<typeof userEvent.setup>) {
@@ -59,7 +59,7 @@ describe("new Teacher study", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Continuar" }));
     expect(screen.getByRole("heading", { name: "Qué quieres aprender" })).toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Tema*" })).toHaveFocus();
+    expect(screen.getByRole("textbox", { name: "Tema" })).toHaveFocus();
     expect(mocks.execute).not.toHaveBeenCalled();
     expect(mocks.selectorMounts).toBe(0);
     await fillRequired();
@@ -92,7 +92,7 @@ describe("new Teacher study", () => {
     await user.clear(effort);
     await user.type(effort, "fixture-chosen-effort");
     await user.click(screen.getByRole("button", { name: "Editar objetivo" }));
-    expect(screen.getByRole("textbox", { name: "Tema*" })).toHaveValue(" Redes ");
+    expect(screen.getByRole("textbox", { name: "Tema" })).toHaveValue(" Redes ");
     expect(screen.getByRole("textbox", { name: "Título del plan de estudio (opcional)" })).toHaveValue("Mi estudio");
     await goToReview(user);
     expect(screen.getByRole("textbox", { name: "Fixture AI effort" })).toHaveValue("fixture-chosen-effort");
@@ -116,8 +116,8 @@ describe("new Teacher study", () => {
     await act(async () => finish(null));
     await waitFor(() => expect(screen.getByRole("button", { name: "Crear propuesta" })).toBeEnabled());
     await user.click(screen.getByRole("button", { name: "Editar objetivo" }));
-    expect(screen.getByRole("textbox", { name: "Tema*" })).toHaveValue(" Redes ");
-    expect(screen.getByRole("textbox", { name: "¿Qué es lo que quieres aprender?*" })).toHaveValue(" Comprender DNS ");
+    expect(screen.getByRole("textbox", { name: "Tema" })).toHaveValue(" Redes ");
+    expect(screen.getByRole("textbox", { name: "¿Qué es lo que quieres aprender?" })).toHaveValue(" Comprender DNS ");
     expect(screen.queryByText("Created session")).not.toBeInTheDocument();
   });
 
@@ -151,13 +151,15 @@ describe("new Teacher study", () => {
   it("protects an incomplete form on SPA exit and preserves editing when leaving is cancelled", async () => {
     openPage();
     const user = userEvent.setup();
-    await user.type(screen.getByRole("textbox", { name: "Tema*" }), " Redes ");
+    await user.type(screen.getByRole("textbox", { name: "Tema" }), " Redes ");
     await user.click(screen.getByRole("link", { name: /Mis planes/ }));
     const dialog = await screen.findByRole("dialog", { name: "Tu estudio aún no está guardado" });
     expect(within(dialog).queryByRole("button", { name: "Guardar borrador y salir" })).not.toBeInTheDocument();
-    await user.click(within(dialog).getByRole("button", { name: "Seguir editando" }));
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Seguir editando" })).toHaveFocus());
+    await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-    expect(screen.getByRole("textbox", { name: "Tema*" })).toHaveValue(" Redes ");
+    expect(screen.getByRole("link", { name: /Mis planes/ })).toHaveFocus();
+    expect(screen.getByRole("textbox", { name: "Tema" })).toHaveValue(" Redes ");
     expect(mocks.execute).not.toHaveBeenCalled();
     await user.click(screen.getByRole("link", { name: /Mis planes/ }));
     await user.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Salir sin guardar" }));

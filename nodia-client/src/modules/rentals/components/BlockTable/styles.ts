@@ -4,6 +4,7 @@ export const Wrapper = styled("section")(({ theme }) => ({
   display: "grid",
   gridTemplateColumns: "minmax(0,1fr)",
   gap: theme.spacing(3),
+  "& time": { fontVariantNumeric: "tabular-nums" },
 }));
 export const Filters = styled("div")(({ theme }) => ({
   display: "grid",

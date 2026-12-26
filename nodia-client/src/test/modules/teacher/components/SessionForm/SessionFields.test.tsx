@@ -50,10 +50,10 @@ describe("Teacher session fields", () => {
     const save = vi.fn();
     const view = render(<Form save={save} />);
     const user = userEvent.setup();
-    await user.type(screen.getByRole("textbox", { name: "Tema*" }), " y DNS");
+    await user.type(screen.getByRole("textbox", { name: "Tema" }), " y DNS");
     view.rerender(<Form save={save} busy />);
-    expect(screen.getByRole("textbox", { name: "Tema*" })).toHaveValue("Redes y DNS");
-    expect(screen.getByRole("textbox", { name: "Tema*" })).toBeDisabled();
+    expect(screen.getByRole("textbox", { name: "Tema" })).toHaveValue("Redes y DNS");
+    expect(screen.getByRole("textbox", { name: "Tema" })).toBeDisabled();
     const selector = screen.getByRole("button", { name: "Idioma de explicación" });
     expect(selector).toHaveAttribute("aria-disabled", "true");
     await user.click(selector);

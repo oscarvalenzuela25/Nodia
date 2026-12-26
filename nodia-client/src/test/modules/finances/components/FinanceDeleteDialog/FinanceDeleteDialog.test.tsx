@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import FinanceDeleteDialog from "../../../../../modules/finances/components/FinanceDeleteDialog";
 const mocks = vi.hoisted(() => ({
+  deleteOptions: vi.fn(),
   remove: vi.fn(),
   review: vi.fn(),
   busy: false,
@@ -10,13 +11,16 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("../../../../../modules/finances/infrastructure/useServices", () => ({
   useFinanceBusy: () => mocks.busy,
-  useFinanceDelete: () => ({
-    mutateAsync: mocks.remove,
-    reviewResult: mocks.review,
-    isPending: false,
-    isReviewing: false,
-    isUncertain: mocks.uncertain,
-  }),
+  useFinanceDelete: (...args: unknown[]) => {
+    mocks.deleteOptions(...args);
+    return {
+      mutateAsync: mocks.remove,
+      reviewResult: mocks.review,
+      isPending: false,
+      isReviewing: false,
+      isUncertain: mocks.uncertain,
+    };
+  },
 }));
 beforeEach(() => {
   vi.clearAllMocks();
@@ -25,6 +29,45 @@ beforeEach(() => {
 });
 const record = { id: "9007199254740993", name: "Préstamo personal" };
 describe("FinanceDeleteDialog", () => {
+  it.each([true, false])(
+    "requests the upper toast position only on mobile (mobile=%s)",
+    (mobile) => {
+      const matchMedia = window.matchMedia.bind(window);
+      const viewport = vi.spyOn(window, "matchMedia").mockImplementation((query) =>
+        Object.defineProperty(matchMedia(query), "matches", { value: mobile }),
+      );
+      try {
+        render(
+          <FinanceDeleteDialog resource="obligations" record={record} onClose={vi.fn()} onDeleted={vi.fn()} />,
+        );
+        expect(mocks.deleteOptions).toHaveBeenLastCalledWith(
+          "obligations",
+          undefined,
+          mobile ? "top-center" : undefined,
+        );
+      } finally {
+        viewport.mockRestore();
+      }
+    },
+  );
+
+  it("focuses the safe action and cancels with Escape", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    render(
+      <FinanceDeleteDialog
+        resource="categories"
+        record={record}
+        onClose={onClose}
+        onDeleted={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cancelar" })).toHaveFocus());
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(mocks.remove).not.toHaveBeenCalled();
+  });
+
   it("requires confirmation, preserves target on conflict and closes only after a successful retry", async () => {
     const user = userEvent.setup(),
       onDeleted = vi.fn(),

@@ -23,20 +23,23 @@ export const Dates = styled("dl")(({ theme }) => ({
 }));
 export const Step = styled("article")(({ theme }) => ({
   display: "flex", flexDirection: "column", gap: theme.spacing(2), minWidth: 0,
-  border: `1px solid ${theme.palette.divider}`, borderRadius: 12,
+  border: `1px solid ${theme.palette.divider}`, borderRadius: theme.editorial ? 0 : 12,
   padding: theme.spacing(2), backgroundColor: alpha(theme.palette.background.default, 0.2),
 }));
 export const StepHeader = styled("div")(({ theme }) => ({
   display: "flex", alignItems: "flex-start", gap: theme.spacing(1.5), minWidth: 0,
+  ...(theme.editorial && {
+    "& h5": { fontFamily: `var(--nodia-editorial-display, ${theme.typography.fontFamily})`, fontSize: "1.25rem", lineHeight: 1.2 },
+  }),
 }));
 export const StepNumber = styled("span")(({ theme }) => ({
-  width: 32, height: 32, display: "grid", placeItems: "center", flexShrink: 0, borderRadius: 10,
+  width: 32, height: 32, display: "grid", placeItems: "center", flexShrink: 0, borderRadius: theme.editorial ? 0 : 10,
   ...theme.typography.body2, fontWeight: 700, color: theme.palette.primary.main,
   backgroundColor: alpha(theme.palette.primary.main, 0.12),
 }));
 export const Context = styled("div")(({ theme }) => ({
   display: "flex", flexDirection: "column", gap: theme.spacing(0.75), minWidth: 0,
-  padding: theme.spacing(1.5), borderRadius: 8, backgroundColor: theme.palette.action.hover,
+  padding: theme.spacing(1.5), borderRadius: theme.editorial ? 0 : 8, backgroundColor: theme.palette.action.hover,
   "& p": { margin: 0 },
 }));
 export const ChangeField = styled("div")(({ theme }) => ({
@@ -51,7 +54,7 @@ export const Change = styled("div")(({ theme }) => ({
   },
 }));
 export const ChangeValue = styled("div")(({ theme }) => ({
-  padding: theme.spacing(1.5), minWidth: 0, borderRadius: 8,
+  padding: theme.spacing(1.5), minWidth: 0, borderRadius: theme.editorial ? 0 : 8,
   backgroundColor: theme.palette.action.hover,
   "&[data-side=after]": {
     backgroundColor: alpha(theme.palette.primary.main, 0.07),
@@ -81,7 +84,7 @@ export const TechnicalDetails = styled("details")(({ theme }) => ({
     ...theme.typography.body2, color: theme.palette.text.secondary, fontWeight: 600,
     listStyle: "none", "&::-webkit-details-marker": { display: "none" },
     "&::after": { content: '"+"', marginLeft: "auto", fontSize: 20 },
-    "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 3, borderRadius: 4 },
+    "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 3, borderRadius: theme.editorial ? 0 : 4 },
   },
   "&[open] > summary::after": { content: '"−"' },
   "& > div": { display: "flex", flexDirection: "column", gap: theme.spacing(1), padding: theme.spacing(1, 0) },

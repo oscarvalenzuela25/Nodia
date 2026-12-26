@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi } from "vitest";
 import ConfirmDialog from "../../../../src/components/ConfirmDialog";
@@ -174,6 +174,25 @@ describe("ConfirmDialog", () => {
     expect(closeBtn).toBeDisabled();
     expect(handleConfirm).not.toHaveBeenCalled();
     expect(handleClose).not.toHaveBeenCalled();
+  });
+
+  it("focuses the safe action after an initial read enables it", async () => {
+    const onClose = vi.fn();
+    const onConfirm = vi.fn();
+    const user = userEvent.setup();
+    const view = (isLoading: boolean) => (
+      <ConfirmDialog open autoFocusCancel closeOnEscape isLoading={isLoading}
+        onClose={onClose} onConfirm={onConfirm} title="Check in" />
+    );
+    const rendered = render(view(true));
+    const cancel = screen.getByRole("button", { name: /cancel/i });
+    expect(cancel).toBeDisabled();
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    rendered.rerender(view(false));
+    await waitFor(() => expect(cancel).toHaveFocus());
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledOnce();
+    expect(onConfirm).not.toHaveBeenCalled();
   });
 
   it("renders custom confirmText and cancelText", () => {

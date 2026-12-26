@@ -50,7 +50,8 @@ export default function PublicCvTopbar({
         <div className="CvPublic-switches">
           {languageSwitch && (
             <button type="button" className="CvPublic-action CvPublic-language" role="switch"
-              aria-label={t("language")} aria-checked={language === "en"} onClick={languageSwitch} disabled={busy}>
+              aria-label={t("language")} aria-checked={language === "en"} aria-disabled={busy || undefined}
+              onClick={() => { if (!busy) languageSwitch(); }}>
               <span data-active={language === "es" || undefined}>ES</span>
               <span data-active={language === "en" || undefined}>EN</span>
             </button>
@@ -110,8 +111,9 @@ export default function PublicCvTopbar({
             </div>
             <button type="button" className="CvPublic-action CvPublic-download" aria-haspopup="menu"
               aria-controls={menuAnchor ? menuId : undefined} aria-expanded={Boolean(menuAnchor)}
-              onClick={(event) => setMenuAnchor(event.currentTarget)} disabled={busy}>
-              <FileDownloadOutlined aria-hidden="true" />{t("download")}<KeyboardArrowDownOutlined aria-hidden="true" />
+              aria-disabled={busy || undefined}
+              onClick={(event) => { if (!busy) setMenuAnchor(event.currentTarget); }}>
+              <FileDownloadOutlined aria-hidden="true" /><span>{t("download")}</span><KeyboardArrowDownOutlined aria-hidden="true" />
             </button>
             <Menu anchorEl={menuAnchor} open={Boolean(menuAnchor)} onClose={() => setMenuAnchor(null)}
               container={popoverContainer}

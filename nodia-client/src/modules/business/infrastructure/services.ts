@@ -264,10 +264,12 @@ export const updateInvoice = async (
 };
 
 export const getInvoiceViewUrl = async (
-  id: string
+  id: string,
+  options?: { signal: AbortSignal; expectedAuthSessionVersion: number },
 ): Promise<{ url: string; path_storage: string }> => {
   const { data } = await mainInstance.get<{ url: string; path_storage: string }>(
-    apiPath(`/invoices/${id}/view-url`)
+    apiPath(`/invoices/${id}/view-url`),
+    options,
   );
   return data;
 };

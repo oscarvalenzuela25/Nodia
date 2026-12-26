@@ -1,5 +1,7 @@
 import { alpha, styled } from "@mui/material/styles";
 import { Alert, Button, Popover } from "@mui/material";
+import { editorialBorderRadius } from "@nodia/ui-preferences/theme";
+import { clientEditorialTypography } from "../../theme/editorialTypography";
 
 export const SelectionPanel = styled("div")(({ theme }) => ({
   display: "flex", flexDirection: "column", gap: theme.spacing(1), width: "100%", minWidth: 0,
@@ -12,6 +14,7 @@ export const SelectionSummary = styled(Button)(({ theme }) => ({
   color: theme.palette.text.primary, textTransform: "none",
   "& .MuiButton-endIcon": { flexShrink: 0 },
   "&.Mui-focusVisible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 2 },
+  ...(theme.editorial && { paddingInline: theme.spacing(1), borderRadius: editorialBorderRadius }),
 }));
 
 export const SelectionPopover = styled(Popover)(({ theme }) => {
@@ -27,6 +30,13 @@ export const SelectionPopover = styled(Popover)(({ theme }) => {
       "&::-webkit-scrollbar-button": { display: "none !important", width: 0, height: 0 },
       "&::-webkit-scrollbar-thumb": { background: thumb, borderRadius: 9999, border: 0,
         "&:hover": { background: alpha(theme.palette.mode === "dark" ? "#ffffff" : "#000000", 0.35) } },
+      ...(theme.editorial && {
+        ...clientEditorialTypography,
+        containerType: "inline-size",
+        maxHeight: "min(65dvh, 30rem)",
+        borderRadius: editorialBorderRadius,
+        overflowX: "hidden",
+      }),
     },
   };
 });
@@ -46,6 +56,16 @@ export const SelectionBar = styled("div")(({ theme }) => ({
   minWidth: 0,
   flex: "1 1 32rem",
   "& > .MuiAlert-root": { flexBasis: "100%", minWidth: 0 },
+  ...(theme.editorial && {
+    display: "grid",
+    gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+    gap: theme.spacing(1),
+    alignItems: "start",
+    "& > :not([data-selection-field])": { gridColumn: "1 / -1" },
+    "@container (max-width: 29rem)": {
+      gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+    },
+  }),
 }));
 
 export const SelectionActionAlert = styled(Alert)(({ theme }) => ({
@@ -69,7 +89,7 @@ export const Selector = styled("div")(({ theme }) => ({
   maxWidth: "16rem",
   minWidth: 0,
   position: "relative",
-  "& label": {
+  ...(!theme.editorial && { "& label": {
     position: "absolute",
     width: 1,
     height: 1,
@@ -79,13 +99,13 @@ export const Selector = styled("div")(({ theme }) => ({
     clipPath: "inset(50%)",
     whiteSpace: "nowrap",
     border: 0,
-  },
+  } }),
   "& [aria-haspopup='listbox']": {
     minHeight: 44,
-    borderRadius: 999,
+    borderRadius: theme.editorial ? editorialBorderRadius : 999,
     borderWidth: 1,
-    borderColor: "transparent",
-    background: alpha(theme.palette.text.primary, 0.035),
+    borderColor: theme.editorial ? theme.palette.text.secondary : "transparent",
+    background: theme.editorial ? theme.palette.background.paper : alpha(theme.palette.text.primary, 0.035),
     padding: theme.spacing(0.75, 1.25),
     "&:hover, &:focus-visible": {
       borderColor: alpha(theme.palette.primary.main, 0.35),
@@ -107,6 +127,7 @@ export const DraftActions = styled("div")(({ theme }) => ({
   gap: theme.spacing(1),
   flexBasis: "100%",
   "& button": { minHeight: 44 },
+  ...(theme.editorial && { borderTop: `1px solid ${theme.palette.divider}`, paddingTop: theme.spacing(1) }),
   [theme.breakpoints.down("sm")]: {
     "& button": { flex: 1 },
     "& .MuiTypography-root": { flexBasis: "100%" },

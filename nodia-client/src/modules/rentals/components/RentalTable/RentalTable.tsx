@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -25,8 +25,10 @@ import InputSearch from "../../../../components/inputs/InputSearch";
 import type { RentalPageMeta } from "../../types";
 import {
   CreateButton,
+  RowActionsCell,
   ResponsivePagination,
   ScrollContainer,
+  TableHeading,
   TablePanel,
   TableTopBar,
 } from "./styles";
@@ -61,7 +63,8 @@ export type RentalTableProps<T extends { id: string }> = {
   search?: string;
   onSearchChange?: (search: string) => void;
   onCreate?: () => void;
-  actions?: (row: T) => RentalRowAction[];
+  actions?: (row: T, cardLayout: boolean) => RentalRowAction[];
+  rowActionName?: (row: T) => string;
   busy?: boolean;
   children?: ReactNode;
   title?: string;
@@ -71,6 +74,7 @@ export type RentalTableProps<T extends { id: string }> = {
     row: T,
     busy: boolean,
     actions: RentalRowAction[],
+    trigger?: ReactNode,
   ) => ReactNode;
   renderCardRow?: (row: T, busy: boolean) => ReactNode;
 };
@@ -106,6 +110,7 @@ export default function RentalTable<T extends { id: string }>({
   onSearchChange,
   onCreate,
   actions,
+  rowActionName,
   busy: externalBusy,
   children,
   title,
@@ -116,6 +121,7 @@ export default function RentalTable<T extends { id: string }>({
 }: RentalTableProps<T>) {
   const { t } = useTranslation();
   const menuId = useId();
+  const results = useRef<HTMLDivElement>(null);
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
   const showCards =
@@ -123,7 +129,9 @@ export default function RentalTable<T extends { id: string }>({
   const [menu, setMenu] = useState<{
     anchor: HTMLButtonElement;
     id: string;
+    cards: boolean;
   } | null>(null);
+  const [returnAction, setReturnAction] = useState<string | null>(null);
   const busy = Boolean(externalBusy || query.isLoading || query.isFetching);
   useEffect(() => {
     if (!meta || query.isLoading || query.isFetching || query.isError) return;
@@ -145,13 +153,47 @@ export default function RentalTable<T extends { id: string }>({
     onPageChange,
   ]);
   const row = menu ? rows.find((item) => item.id === menu.id) : undefined;
+  const actionId = (id: string) => `${menuId}-actions-${id}`;
+  if (menu && (menu.cards !== showCards || !row)) {
+    setMenu(null);
+    setReturnAction(actionId(menu.id));
+  }
+  const restoreMenuFocus = () => {
+    const fallback = results.current;
+    if (!returnAction || !fallback) return;
+    const doc = fallback.ownerDocument;
+    const focused = doc.activeElement;
+    if (focused === doc.body || focused?.closest('[role="menu"]')) {
+      const action = doc.getElementById(returnAction);
+      (action instanceof HTMLButtonElement && !action.disabled ? action : fallback).focus();
+    }
+    setReturnAction(null);
+  };
+  const renderActionsTrigger = (item: T) => (
+    <IconButton
+      id={actionId(item.id)}
+      sx={{ width: 44, height: 44 }}
+      aria-label={showCards && rowActionName
+        ? t("layout:mobile_cards.actions", { name: rowActionName(item) })
+        : t("rental:row_actions", { id: item.id })}
+      aria-haspopup="menu"
+      aria-expanded={menu?.id === item.id ? true : undefined}
+      aria-controls={menu?.id === item.id ? menuId : undefined}
+      disabled={busy}
+      onClick={(event) => setMenu({
+        anchor: event.currentTarget,
+        id: item.id,
+        cards: showCards,
+      })}
+    >
+      <MoreVertOutlined />
+    </IconButton>
+  );
   const colspan = columns.length + (actions ? 1 : 0);
   return (
     <Box>
       {title && !hideTitle && (
-        <Typography variant="h6" sx={{ mb: 2 }}>
-          {title}
-        </Typography>
+        <TableHeading>{title}</TableHeading>
       )}
       {(onSearchChange || onCreate) && (
         <TableTopBar>
@@ -211,17 +253,23 @@ export default function RentalTable<T extends { id: string }>({
         <Skeleton
           loading={query.isLoading}
           initialBones={showCards ? mobileRecordBones : undefined}
+          fallback={!showCards ? (
+            <Box aria-hidden sx={{ minHeight: 144, bgcolor: "action.hover" }} />
+          ) : undefined}
           color={
             showCards ? theme.palette.action.disabledBackground : undefined
           }
         >
           {showCards ? (
             <Box
+              ref={results}
               role="list"
               aria-label={title ?? t("rental:records")}
+              tabIndex={-1}
               sx={{
                 display: "grid",
                 gap: 2,
+                "&:focus-visible": { outline: "2px solid", outlineColor: "primary.main", outlineOffset: 2 },
                 gridTemplateColumns: renderCardRow
                   ? { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" }
                   : undefined,
@@ -232,7 +280,12 @@ export default function RentalTable<T extends { id: string }>({
                 <Box role="listitem" key={item.id} sx={{ minWidth: 0 }}>
                   {renderCardRow
                     ? renderCardRow(item, busy)
-                    : renderMobileRow?.(item, busy, actions?.(item) ?? [])}
+                    : renderMobileRow?.(
+                        item,
+                        busy,
+                        actions?.(item, true) ?? [],
+                        rowActionName && actions ? renderActionsTrigger(item) : undefined,
+                      )}
                 </Box>
               ))}
               {!query.isLoading && !rows.length && (
@@ -243,12 +296,13 @@ export default function RentalTable<T extends { id: string }>({
             </Box>
           ) : (
             <ScrollContainer
+              ref={results}
               tabIndex={0}
               role="region"
               aria-label={title ?? t("rental:records")}
             >
               <Table
-                sx={{ minWidth: 650 }}
+                sx={{ minWidth: 650, fontVariantNumeric: "tabular-nums" }}
                 aria-label={title ?? t("rental:records")}
               >
                 <TableHead>
@@ -259,7 +313,7 @@ export default function RentalTable<T extends { id: string }>({
                       </TableCell>
                     ))}
                     {actions && (
-                      <TableCell align="right">{t("rental:actions")}</TableCell>
+                      <RowActionsCell align="right">{t("rental:actions")}</RowActionsCell>
                     )}
                   </TableRow>
                 </TableHead>
@@ -272,28 +326,9 @@ export default function RentalTable<T extends { id: string }>({
                         </TableCell>
                       ))}
                       {actions && (
-                        <TableCell align="right">
-                          <IconButton
-                            sx={{ width: 44, height: 44 }}
-                            aria-label={t("rental:row_actions", {
-                              id: item.id,
-                            })}
-                            aria-haspopup="menu"
-                            aria-expanded={menu?.id === item.id ? true : undefined}
-                            aria-controls={
-                              menu?.id === item.id ? menuId : undefined
-                            }
-                            disabled={busy}
-                            onClick={(event) =>
-                              setMenu({
-                                anchor: event.currentTarget,
-                                id: item.id,
-                              })
-                            }
-                          >
-                            <MoreVertOutlined />
-                          </IconButton>
-                        </TableCell>
+                        <RowActionsCell align="right">
+                          {renderActionsTrigger(item)}
+                        </RowActionsCell>
                       )}
                     </TableRow>
                   ))}
@@ -319,7 +354,7 @@ export default function RentalTable<T extends { id: string }>({
         <ResponsivePagination
           sx={
             showCards
-              ? { mt: 2, bgcolor: "background.paper", borderRadius: 2 }
+              ? { mt: 2, bgcolor: theme.editorial ? "transparent" : "background.paper", borderRadius: theme.editorial ? 0 : 2 }
               : undefined
           }
           component="div"
@@ -356,9 +391,10 @@ export default function RentalTable<T extends { id: string }>({
         anchorEl={menu?.anchor}
         open={Boolean(menu && row)}
         onClose={() => setMenu(null)}
+        slotProps={{ transition: { onExited: restoreMenuFocus } }}
       >
         {row &&
-          actions?.(row).map((action) => (
+          actions?.(row, showCards).map((action) => (
             <MenuItem
               sx={{ minHeight: 44 }}
               key={action.key}

@@ -1,5 +1,6 @@
-import { Avatar, Box, ButtonBase } from "@mui/material";
+import { Avatar, Box, ButtonBase, Typography } from "@mui/material";
 import { alpha, styled, type Theme } from "@mui/material/styles";
+import { clientEditorialTypography } from "../../../../../../../theme/editorialTypography";
 
 export const catalogueScrollbars = (theme: Theme) => {
   const ink = theme.palette.mode === "dark" ? "#ffffff" : "#000000";
@@ -26,10 +27,52 @@ export const ProductRowButton = styled(ButtonBase)(({ theme }) => ({
   "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: -2 },
   "&.Mui-disabled": { opacity: 0.6 },
 }));
-export const ProductContent = styled(Box)(({ theme }) => ({ display: "grid", gridTemplateColumns: "80px minmax(0, 1fr)", gap: theme.spacing(1.5), alignItems: "center", minWidth: 0, width: "100%" }));
-export const ProductPicture = styled(Avatar)(({ theme }) => ({ width: 80, height: 80, flexShrink: 0, borderRadius: theme.spacing(1), backgroundColor: theme.palette.action.hover, color: theme.palette.text.secondary }));
+export const catalogPopupPaper = (theme: Theme) => theme.editorial ? {
+  ...clientEditorialTypography,
+  border: `1px solid ${theme.palette.divider}`,
+  boxShadow: "none",
+} : {};
+
+export const ProductContent = styled(Box)(({ theme }) => ({
+  display: "grid",
+  gridTemplateColumns: "80px minmax(0, 1fr)",
+  gap: theme.spacing(1.5),
+  alignItems: "center",
+  minWidth: 0,
+  width: "100%",
+  ...(theme.editorial && {
+    [theme.breakpoints.down("sm")]: {
+      gridTemplateColumns: "48px minmax(0, 1fr)",
+      gap: theme.spacing(1),
+    },
+  }),
+}));
+export const ProductPicture = styled(Avatar)(({ theme }) => ({
+  width: "100%",
+  height: "auto",
+  aspectRatio: "1 / 1",
+  borderRadius: theme.editorial ? 0 : theme.spacing(1),
+  backgroundColor: theme.palette.action.hover,
+  color: theme.palette.text.secondary,
+}));
+export const ProductName = styled(Typography)(({ theme }) => ({
+  fontWeight: 600,
+  fontSize: theme.editorial ? "0.875rem" : "1rem",
+  lineHeight: 1.3,
+  [theme.breakpoints.up("sm")]: { fontSize: theme.editorial ? "1rem" : "1.125rem" },
+}));
 export const ProductCopy = styled(Box)(({ theme }) => ({ display: "grid", gap: theme.spacing(0.5), minWidth: 0, overflowWrap: "anywhere" }));
 export const OptionItem = styled("li")(({ theme }) => ({
-  minWidth: 0, width: "100%", boxSizing: "border-box", padding: `${theme.spacing(1.5)} !important`,
+  minWidth: 0,
+  width: "100%",
+  boxSizing: "border-box",
+  padding: `${theme.spacing(1.5)} !important`,
   "& + &": { borderTop: `1px solid ${theme.palette.divider}` },
+  ...(theme.editorial && {
+    "&.Mui-focusVisible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: -2 },
+    [theme.breakpoints.down("sm")]: {
+      "--pos-item-font-size": "1rem",
+      padding: `${theme.spacing(1)} !important`,
+    },
+  }),
 }));

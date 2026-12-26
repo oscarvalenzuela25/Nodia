@@ -28,4 +28,10 @@ describe("shopping list draft", () => {
     expect(listClipboardText(detail, "es-CL")).toBe("Arroz integral × 999999999,999\nHarina × 0,125");
     expect(listClipboardText(detail, "en")).toBe("Arroz integral × 999999999.999\nHarina × 0.125");
   });
+
+  it("omits trailing zeros from historical decimal quantities when copying", () => {
+    const padded = { ...detail, items: detail.items.map((item, index) => ({ ...item, quantity: index === 0 ? "2.250" : "1.000" })) };
+    expect(listClipboardText(padded, "es-CL")).toBe("Arroz integral × 2,25\nHarina × 1");
+    expect(listClipboardText(padded, "en")).toBe("Arroz integral × 2.25\nHarina × 1");
+  });
 });

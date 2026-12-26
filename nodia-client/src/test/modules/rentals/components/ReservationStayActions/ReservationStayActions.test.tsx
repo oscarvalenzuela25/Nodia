@@ -64,3 +64,24 @@ it("explains the scheduled checkout when it is too early to complete the stay", 
   expect(screen.getByRole("button", { name: i18n.t("rental:complete_stay") })).toBeDisabled();
   expect(ui.execute).not.toHaveBeenCalled();
 });
+
+it("allows Escape from a blocked idle stay confirmation without writing", async () => {
+  const onClose = vi.fn();
+  const user = userEvent.setup();
+  render(
+    <ReservationStayActions
+      open
+      property={property}
+      reservation={{
+        ...reservation,
+        status: "in_progress",
+        check_out_at: "2099-01-01T18:00:00Z",
+      }}
+      command="complete"
+      onClose={onClose}
+    />,
+  );
+  await user.keyboard("{Escape}");
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(ui.execute).not.toHaveBeenCalled();
+});

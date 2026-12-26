@@ -21,3 +21,12 @@ it("keeps the detail readable during a rejected revalidation and blocks dependen
   expect(screen.getByText(reservation.guest_name)).toBeInTheDocument();
   expect(screen.getByRole("button", { name: i18n.t("rental:calendar_full_detail") })).toBeDisabled();
 });
+
+it("can dismiss a pending preview read without waiting on the network", async () => {
+  ui.record.mockReturnValue({ ...result(), isFetching: true, isLoading: true });
+  const close = vi.fn();
+  render(<ReservationPreview property={property} id={reservation.id} onClose={close} onOpen={vi.fn()} onTurnover={vi.fn()} />);
+  expect(screen.getByRole("button", { name: i18n.t("rental:close") })).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  expect(close).toHaveBeenCalledOnce();
+});

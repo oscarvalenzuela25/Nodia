@@ -1,9 +1,8 @@
 import { useMediaQuery, useTheme } from "@mui/material";
-import { visuallyHidden } from "@mui/utils";
-import type { FC, SyntheticEvent } from "react";
+import type { SyntheticEvent } from "react";
 import { BUSINESS_ROUTE, DEMO_MARKET_ROUTE } from "../../constants/routes";
-import { useEffect, useId, useState } from "react";
-import { Navigate, useParams, useNavigate, useSearchParams } from "react-router";
+import { useEffect, useId, useRef, useState } from "react";
+import { Navigate, useLocation, useNavigationType, useParams, useNavigate, useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -11,10 +10,7 @@ import {
   Box,
   Button,
   Chip,
-  Collapse,
-  IconButton,
   LinearProgress,
-  Tooltip,
   Typography,
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
@@ -31,8 +27,6 @@ import PeopleOutlinedIcon from "@mui/icons-material/PeopleOutlined";
 import DashboardOutlinedIcon from "@mui/icons-material/DashboardOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import GroupAddOutlinedIcon from "@mui/icons-material/GroupAddOutlined";
-import KeyboardArrowUpOutlinedIcon from "@mui/icons-material/KeyboardArrowUpOutlined";
-import KeyboardArrowDownOutlinedIcon from "@mui/icons-material/KeyboardArrowDownOutlined";
 import { Skeleton } from "boneyard-js/react";
 import { useIsMutating, useQuery } from "@tanstack/react-query";
 
@@ -41,6 +35,9 @@ import useAuthStore from "../../../../store/authStore";
 import useGeneralSettingsStore from "../../../../store/generalSettings/generalSettingsStore";
 import { HeaderCardSkeleton } from "../../../../components/skeletons";
 import QueryErrorAlert from "../../../../components/QueryErrorAlert";
+import EditorialThemeProvider from "../../../../providers/EditorialThemeProvider";
+import { CatalogSurface } from "../../../generalSettings/catalogStyles";
+import BusinessDetailHeading, { BusinessDetailDisclosure } from "../../components/BusinessDetailHeading";
 import BusinessModal from "../Business/components/BusinessModal";
 import BusinessCollaboratorModal from "../Business/components/BusinessCollaboratorModal";
 import {
@@ -65,20 +62,11 @@ import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
 
 import {
   DetailContainer,
-  HeaderCard,
-  HeaderTopSection,
-  BusinessAvatarBox,
-  HeaderInfoContainer,
-  HeaderTitleRow,
-  HeaderMetaRow,
-  HeaderActions,
-  TabsWrapper,
   StyledTabs,
   StyledTab,
   MarketTabs,
-  StatusPill,
-  StatusDot,
 } from "./styles";
+import { BusinessDetailNavigation, DetailHeaderMeta } from "./editorialStyles";
 
 const sections = [
   { value: "overview", label: "business:tab_overview", icon: DashboardOutlinedIcon },
@@ -98,6 +86,9 @@ const marketSections = [
 ] as const;
 
 type BusinessTab = (typeof sections | typeof marketSections)[number];
+type QuickCreateSection = "providers" | "products" | "invoices";
+type QuickCreateIntent = { businessId: string; section: QuickCreateSection };
+type HeaderDialog = "edit" | "collaborator";
 
 function CashSectionEntry(scope: CashScope) {
   const { t } = useTranslation("business");
@@ -117,7 +108,7 @@ function CashSectionEntry(scope: CashScope) {
     );
   }
   const CashSection = section.data.default;
-  return <CashSection {...scope} />;
+  return <CashSection {...scope} editorial />;
 }
 
 function ListsSectionEntry(scope: CashScope) {
@@ -170,11 +161,18 @@ function EcommerceSectionEntry({ businessName, ownerControls, ...scope }: Ecomme
   return <EcommerceTab {...scope} businessName={businessName} ownerControls={ownerControls} />;
 }
 
-const BusinessDetail: FC = () => {
-  const { id } = useParams<{ id: string }>();
+function BusinessDetail({
+  id, sessionVersion, headerExpanded, onToggleHeader,
+}: {
+  id?: string;
+  sessionVersion: number;
+  headerExpanded: boolean;
+  onToggleHeader: () => void;
+}) {
   const navigate = useNavigate();
+  const location = useLocation();
+  const navigationType = useNavigationType();
   const { user, isSessionActive, isSessionValid } = useAuth();
-  const sessionVersion = useAuthStore((state) => state.sessionVersion);
   const authorizationLoaded = useGeneralSettingsStore((state) => state.isLoaded);
   const isSuperAdmin = useGeneralSettingsStore((state) => state.roles.includes("super_admin"));
   const { t } = useTranslation(["business", "core"]);
@@ -182,8 +180,11 @@ const BusinessDetail: FC = () => {
 
   const [sectionParams, setSectionParams] = useSearchParams();
   const activeSection = sectionParams.get("section") ?? "overview";
-  const { data: business, isLoading, isFetching, isError, refetch } = useBusiness(id);
+  const query = useBusiness(id);
+  const { isLoading, isFetching, refetch } = query;
   const routeBusinessId = id?.toLowerCase();
+  const business = query.data?.id === routeBusinessId ? query.data : undefined;
+  const isError = query.isError || (query.isSuccess && !business);
   const ecommerceOwnerControls = Boolean(user?.id && (business?.owner_id === user.id || isSuperAdmin));
   const marketBusiness = isSessionValid && business?.id === routeBusinessId && !isError ? business : undefined;
   const ecommerceDemo = isSessionActive && marketBusiness?.ecommerce_access === "demo";
@@ -194,12 +195,16 @@ const BusinessDetail: FC = () => {
       : undefined;
   const canOpenEcommerce = ecommerceDemo || Boolean(ecommerceScope);
   const visibleMarketSections = canOpenEcommerce ? marketSections : marketSections.filter(({ value }) => value !== "ecommerce");
-  const selectedMarketSection = activeSection === "ecommerce" && !canOpenEcommerce
+  const selectedMarketSection = activeSection === "market" || (activeSection === "ecommerce" && !canOpenEcommerce)
     ? "products"
     : visibleMarketSections.find(section => section.value === activeSection)?.value;
   const selectedSection = selectedMarketSection ?? sections.find(section => section.value === activeSection && section.value !== "market")?.value ?? "overview";
   const selectedTab = selectedMarketSection ? "market" : selectedSection;
   const saleSection: SaleSection | null = selectedSection === "pos" || selectedSection === "sales" ? selectedSection : null;
+  const routeState = location.state as { businessQuickCreate?: QuickCreateIntent } | null;
+  const intent = routeState?.businessQuickCreate;
+  const quickCreate = navigationType === "PUSH" && business && intent?.businessId === business.id &&
+    intent.section === selectedSection ? intent.section : undefined;
 
   useEffect(() => {
     if (activeSection !== "ecommerce" || canOpenEcommerce || !isSessionActive ||
@@ -211,49 +216,83 @@ const BusinessDetail: FC = () => {
     }, { replace: true });
   }, [activeSection, canOpenEcommerce, isSessionActive, authorizationLoaded, business?.id, routeBusinessId, isFetching, isError, setSectionParams]);
 
-  const selectSection = (value: unknown) => {
+  const selectSection = (value: unknown, quick?: QuickCreateSection) => {
     const target = value === "market" ? selectedMarketSection ?? "products" : value;
     const section = [...sections, ...visibleMarketSections].find(candidate => candidate.value === target);
-    if (!section) return;
-    setSectionParams((params) => {
-      params.set("section", section.value);
-      return params;
+    if (!section || (quick && (!business || quick !== section.value))) return;
+    const params = new URLSearchParams(sectionParams);
+    params.set("section", section.value);
+    navigate({ pathname: location.pathname, search: params.toString(), hash: location.hash }, {
+      preventScrollReset: true,
+      state: quick && business ? { businessQuickCreate: { businessId: business.id, section: quick } } : null,
     });
   };
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  const [isCollaboratorModalOpen, setIsCollaboratorModalOpen] = useState(false);
-  const [collapsedHeaders, setCollapsedHeaders] = useState<Record<string, boolean>>({});
+  const [headerDialog, setHeaderDialog] = useState<HeaderDialog>();
+  const [headerDialogOpen, setHeaderDialogOpen] = useState(false);
   const headerId = useId();
-  const ecommerceTabId = `${headerId}-ecommerce-tab`;
-  const ecommercePanelId = `${headerId}-ecommerce-panel`;
-  const headerExpanded = collapsedHeaders[id ?? ""] === false;
-  const headerToggleLabel = t(headerExpanded ? "business:detail_header_collapse" : "business:detail_header_expand");
-
-  // Direct modal trigger states (from quick action buttons)
-  const [directNewProductOpen, setDirectNewProductOpen] = useState(false);
-  const [directNewProviderOpen, setDirectNewProviderOpen] = useState(false);
-  const [directNewInvoiceOpen, setDirectNewInvoiceOpen] = useState(false);
+  const tabId = (value: string) => `${headerId}-tab-${value}`;
+  const panelId = (value: string) => `${headerId}-panel-${value}`;
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const disclosureRef = useRef<HTMLButtonElement>(null);
+  const navigationRef = useRef<HTMLElement>(null);
+  const headerDialogOrigin = useRef<HTMLElement | null>(null);
+  const restoreNavigationFocus = useRef(false);
 
   const updateMutation = useUpdateBusiness();
   const canManageBusiness = business?.user_role === "owner" || (!!user && business?.owner_id === user.id);
   const productNavigation = useProductCatalogueNavigation(id, !isError && business?.user_role === "owner", isFetching);
 
   // Badge counts (products, providers and collaborators are already available in business entity)
-  const { data: invoicesData } = useInvoices(
+  const invoicesCount = useInvoices(
     { q: { business_id_eq: id }, limit: 1 },
     { enabled: Boolean(business) && !isError },
   );
 
-  const totalProducts = business?.products_count ?? 0;
-  const totalProviders = business?.total_providers_count ?? 0;
-  const totalInvoices = invoicesData?.meta?.total_items ?? 0;
-  const totalCollaborators = business?.collaborators?.length ?? business?.collaborators_count ?? 0;
   const sectionCounts: Partial<Record<BusinessTab["value"], number>> = {
-    providers: totalProviders, products: totalProducts, invoices: totalInvoices, collaborators: totalCollaborators,
+    providers: business?.total_providers_count,
+    products: business?.products_count,
+    invoices: invoicesCount.isError ? undefined : invoicesCount.data?.meta?.total_items,
+    collaborators: business?.collaborators?.length ?? business?.collaborators_count,
   };
 
   const isMutating = useIsMutating() > 0;
   const isBusy = isLoading || isFetching || isMutating;
+
+  useEffect(() => {
+    if (!restoreNavigationFocus.current || isBusy || isError) return;
+    const nav = navigationRef.current;
+    if (!nav) return;
+    restoreNavigationFocus.current = false;
+    const { activeElement, body } = nav.ownerDocument;
+    if (activeElement !== body) return;
+    const currentTab = mobile
+      ? nav.querySelectorAll<HTMLElement>('[role="button"][aria-haspopup="listbox"]')[selectedMarketSection ? 1 : 0]
+      : nav.ownerDocument.getElementById(`${headerId}-tab-${selectedSection}`);
+    (currentTab ?? disclosureRef.current)?.focus({ preventScroll: true });
+  }, [headerId, isBusy, isError, location.key, mobile, selectedMarketSection, selectedSection]);
+
+  const closeQuickCreate = () => {
+    if (!quickCreate) return;
+    restoreNavigationFocus.current = true;
+    navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, {
+      replace: true, state: null, preventScrollReset: true,
+    });
+  };
+
+  const openHeaderDialog = (kind: HeaderDialog) => {
+    if (!canManageBusiness || isBusy) return;
+    const active = headingRef.current?.ownerDocument.activeElement;
+    headerDialogOrigin.current = active instanceof HTMLElement ? active : null;
+    setHeaderDialog(kind);
+    setHeaderDialogOpen(true);
+  };
+
+  const finishHeaderDialog = () => {
+    const origin = headerDialogOrigin.current;
+    headerDialogOrigin.current = null;
+    setHeaderDialog(undefined);
+    (origin?.isConnected && !origin.matches(":disabled") ? origin : disclosureRef.current)?.focus({ preventScroll: true });
+  };
 
   const sectionLabel = (value: BusinessTab["value"], label: BusinessTab["label"]) =>
     t(value === "ecommerce" && ecommerceDemo ? "business:ecommerce.demo_tab" : label);
@@ -264,8 +303,8 @@ const BusinessDetail: FC = () => {
     return <StyledTab
       key={value}
       value={value}
-      id={value === "ecommerce" ? ecommerceTabId : undefined}
-      aria-controls={value === "ecommerce" && selectedSection === value ? ecommercePanelId : undefined}
+      id={tabId(value)}
+      aria-controls={value === selectedSection || value === selectedTab ? panelId(value) : undefined}
       icon={<Icon sx={{ fontSize: 18 }} />}
       iconPosition="start"
       disabled={isBusy}
@@ -283,17 +322,17 @@ const BusinessDetail: FC = () => {
   };
 
   const handleUpdateSubmit = async (data: BusinessFormData) => {
-    if (!id) return;
+    if (!business || !canManageBusiness) return;
     try {
       await updateMutation.mutateAsync({
-        id,
+        id: business.id,
         payload: {
           name: data.name,
           is_active: data.is_active,
           translates: data.translates,
         },
       });
-      setIsEditModalOpen(false);
+      setHeaderDialogOpen(false);
     } catch {
       // Do not close modal on error, allowing user to retry
     }
@@ -312,7 +351,10 @@ const BusinessDetail: FC = () => {
         <Alert
           severity="error"
           action={
-            <Button color="inherit" size="small" onClick={() => refetch()}>
+            <Button color="inherit" size="small" disabled={isFetching} onClick={(event) => {
+              restoreNavigationFocus.current = event.currentTarget === event.currentTarget.ownerDocument.activeElement;
+              void refetch({ cancelRefetch: false });
+            }}>
               {t("core:retry")}
             </Button>
           }
@@ -327,115 +369,56 @@ const BusinessDetail: FC = () => {
     return <Navigate to={DEMO_MARKET_ROUTE} replace />;
   }
 
-  const descriptionText = getBusinessDescription(business);
-  const businessName = business?.name ?? t("business:detail_title");
+  const selectedItem = [...sections, ...visibleMarketSections].find(({ value }) => value === selectedSection);
+  const panelLabel = selectedItem ? sectionLabel(selectedItem.value, selectedItem.label) : t("business:tab_overview");
 
   return (
     <DetailContainer>
-      {/* Soft loading indicator */}
       {(isFetching || isMutating) && !isLoading && (
-        <LinearProgress
-          sx={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 1200 }}
-        />
+        <LinearProgress aria-label={t("core:loading_route")}
+          sx={{ position: "fixed", top: 0, left: 0, right: 0, zIndex: 1200 }} />
       )}
 
-      <Typography component="h1" variant="h5" sx={visuallyHidden}>
-        {businessName}
-      </Typography>
-
-      {/* Header Card with Business Info and Embedded Tabs */}
-      <Skeleton loading={isLoading} fallback={<HeaderCardSkeleton />}>
-        <HeaderCard>
-          <Collapse id={headerId} in={headerExpanded} timeout="auto" aria-hidden={!headerExpanded} inert={!headerExpanded}>
-            <HeaderTopSection>
-            <HeaderInfoContainer>
-              <BusinessAvatarBox>
-                <StorefrontOutlinedIcon sx={{ fontSize: 32 }} />
-              </BusinessAvatarBox>
-
-              <Box sx={{ flex: 1, minWidth: 0, overflowWrap: "anywhere" }}>
-                <HeaderTitleRow>
-                  <Typography component="span" variant="h6" aria-hidden sx={{ minWidth: 0, fontWeight: 700, lineHeight: 1.25 }}>
-                    {businessName}
-                  </Typography>
-                  <StatusPill active={business?.is_active ?? true} sx={{ flexShrink: 0, whiteSpace: "nowrap" }}>
-                    <StatusDot active={business?.is_active ?? true} />
-                    {business?.is_active
-                      ? t("business:status_active")
-                      : t("business:status_inactive")}
-                  </StatusPill>
-                </HeaderTitleRow>
-
-                <HeaderMetaRow>
+      <EditorialThemeProvider>
+        <Skeleton loading={isLoading} fallback={<HeaderCardSkeleton />}>
+          {business && <CatalogSurface>
+            <BusinessDetailHeading
+              name={business.name}
+              active={business.is_active}
+              description={getBusinessDescription(business)}
+              expanded={headerExpanded}
+              detailsId={headerId}
+              headingRef={headingRef}
+              meta={<DetailHeaderMeta>
+                <Typography variant="caption" color="text.secondary">{`ID: ${business.id}`}</Typography>
+                {business.owner && <Box component="span" sx={{ display: "inline-flex", minWidth: 0, alignItems: "center", gap: 0.75 }}>
+                  <Avatar src={business.owner.image_url ?? undefined} alt="" sx={{ width: 20, height: 20, fontSize: 10 }} />
                   <Typography variant="caption" color="text.secondary">
-                    {`ID: ${business?.id ?? ""}`}
+                    {business.owner.name} ({t("business:owner_badge")})
                   </Typography>
-
-                  {business?.owner && (
-                    <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
-                      <Avatar
-                        src={business.owner.image_url ?? undefined}
-                        alt={business.owner.name}
-                        sx={{ width: 18, height: 18, fontSize: 10 }}
-                      />
-                      <Typography variant="caption" color="text.secondary">
-                        {business.owner.name} ({t("business:owner_badge")})
-                      </Typography>
-                    </Box>
-                  )}
-                </HeaderMetaRow>
-
-                {descriptionText && (
-                  <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5, lineHeight: 1.5 }}>
-                    {descriptionText}
-                  </Typography>
-                )}
-              </Box>
-            </HeaderInfoContainer>
-
-            {/* Action buttons */}
-            <HeaderActions>
-              <Button
-                variant="outlined"
-                size="small"
-                startIcon={<EditOutlinedIcon />}
-                onClick={() => { if (canManageBusiness) setIsEditModalOpen(true); }}
-                disabled={isBusy || !canManageBusiness}
-                sx={{ borderRadius: 2, textTransform: "none" }}
-              >
-                {t("business:action_update")}
-              </Button>
-              <Button
-                variant="contained"
-                size="small"
-                startIcon={<GroupAddOutlinedIcon />}
-                onClick={() => { if (canManageBusiness) setIsCollaboratorModalOpen(true); }}
-                disabled={isBusy || !canManageBusiness}
-                sx={{ borderRadius: 2, textTransform: "none" }}
-              >
-                {t("business:action_add_collaborator")}
-              </Button>
-            </HeaderActions>
-            </HeaderTopSection>
-          </Collapse>
-
-          {/* Embedded Navigation Tabs */}
-          <TabsWrapper>
-            <Box sx={{ display: "flex", gap: 1, alignItems: { xs: "flex-end", sm: "center" } }}>
-              <Box sx={{ flex: 1, minWidth: 0 }}>
-                {mobile ? (
-                  <SelectSingleInput
+                </Box>}
+              </DetailHeaderMeta>}
+              actions={<>
+                <Button variant="outlined" startIcon={<EditOutlinedIcon />} onClick={() => openHeaderDialog("edit")} disabled={isBusy || !canManageBusiness}>
+                  {t("business:action_update")}
+                </Button>
+                <Button variant="contained" startIcon={<GroupAddOutlinedIcon />} onClick={() => openHeaderDialog("collaborator")} disabled={isBusy || !canManageBusiness}>
+                  {t("business:action_add_collaborator")}
+                </Button>
+              </>}
+            />
+            <BusinessDetailNavigation ref={navigationRef} aria-label={t("business:pos.section")}>
+              <Box sx={{ display: "flex", gap: 1, alignItems: "flex-end" }}>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                  {mobile ? <SelectSingleInput
                     label={t("business:pos.section")}
                     clearable={false}
                     autoFocusSearch={false}
                     value={selectedTab}
-                    onChange={selectSection}
+                    onChange={(value) => selectSection(value)}
                     disabled={isBusy}
                     options={sections.map(({ value, label }) => ({ value, label: t(label) }))}
-                  />
-                ) : (
-                  <StyledTabs
-                    orientation="horizontal"
+                  /> : <StyledTabs
                     value={selectedTab}
                     onChange={handleTabChange}
                     variant="scrollable"
@@ -443,81 +426,73 @@ const BusinessDetail: FC = () => {
                     aria-label={t("business:pos.section")}
                   >
                     {renderSectionTabs(sections)}
-                  </StyledTabs>
-                )}
-              </Box>
-              <Tooltip title={headerToggleLabel} describeChild>
-                <Box component="span" sx={{ display: "flex", flexShrink: 0 }}>
-                  <IconButton
-                    aria-label={headerToggleLabel}
-                    aria-expanded={headerExpanded}
-                    aria-controls={headerId}
-                    disabled={isBusy || !id || !business}
-                    onClick={() => { if (id) setCollapsedHeaders(previous => ({ ...previous, [id]: !(previous[id] ?? true) })); }}
-                    sx={{ width: 44, height: 44 }}
-                  >
-                    {headerExpanded ? <KeyboardArrowUpOutlinedIcon /> : <KeyboardArrowDownOutlinedIcon />}
-                  </IconButton>
+                  </StyledTabs>}
                 </Box>
-              </Tooltip>
-            </Box>
-            {mobile && selectedMarketSection && (
-              <Box sx={{ mt: 2 }}>
-                <SelectSingleInput
+                <BusinessDetailDisclosure
+                  expanded={headerExpanded}
+                  detailsId={headerId}
+                  onToggle={onToggleHeader}
+                  disabled={isBusy}
+                  buttonRef={disclosureRef}
+                />
+              </Box>
+              {selectedMarketSection && <Box id={panelId("market")}>
+                {mobile ? <SelectSingleInput
                   label={t("business:market_lists.market")}
                   clearable={false}
                   autoFocusSearch={false}
                   value={selectedMarketSection}
-                  onChange={selectSection}
+                  onChange={(value) => selectSection(value)}
                   disabled={isBusy}
                   options={visibleMarketSections.map(({ value, label }) => {
                     const count = sectionCounts[value];
                     const title = sectionLabel(value, label);
                     return { value, label: count === undefined ? title : `${title} (${count})` };
                   })}
-                />
-              </Box>
-            )}
-          </TabsWrapper>
-          {!mobile && selectedMarketSection && <MarketTabs
-            value={selectedMarketSection}
-            onChange={handleTabChange}
-            aria-label={t("business:market_lists.market")}
-            variant="scrollable"
-            scrollButtons="auto"
-          >
-            {renderSectionTabs(visibleMarketSections)}
-          </MarketTabs>}
-        </HeaderCard>
-      </Skeleton>
+                /> : <MarketTabs
+                  value={selectedMarketSection}
+                  onChange={handleTabChange}
+                  aria-label={t("business:market_lists.market")}
+                  variant="scrollable"
+                  scrollButtons="auto"
+                  sx={{ px: 0 }}
+                >
+                  {renderSectionTabs(visibleMarketSections)}
+                </MarketTabs>}
+              </Box>}
+            </BusinessDetailNavigation>
+          </CatalogSurface>}
+        </Skeleton>
+      </EditorialThemeProvider>
 
       {/* Tab Panels */}
       {business && (
-        <Box sx={{ width: "100%", mt: 1 }}>
+        <Box sx={{ width: "100%", minWidth: 0 }}
+          role={mobile ? "region" : "tabpanel"}
+          id={panelId(selectedSection)}
+          aria-label={mobile ? panelLabel : undefined}
+          aria-labelledby={mobile ? undefined : tabId(selectedSection)}
+          tabIndex={mobile ? undefined : 0}
+        >
           {selectedSection === "overview" && (
-            <OverviewTab
-              businessId={business.id}
-              onOpenInvoices={() => selectSection("invoices")}
-              onOpenNewProvider={() => {
-                selectSection("providers");
-                setDirectNewProviderOpen(true);
-              }}
-              onOpenNewProduct={() => {
-                selectSection("products");
-                setDirectNewProductOpen(true);
-              }}
-              onOpenNewInvoice={() => {
-                selectSection("invoices");
-                setDirectNewInvoiceOpen(true);
-              }}
-            />
+            <EditorialThemeProvider>
+              <CatalogSurface as="div">
+                <OverviewTab
+                  businessId={business.id}
+                  onOpenInvoices={() => selectSection("invoices")}
+                  onOpenNewProvider={() => selectSection("providers", "providers")}
+                  onOpenNewProduct={() => selectSection("products", "products")}
+                  onOpenNewInvoice={() => selectSection("invoices", "invoices")}
+                />
+              </CatalogSurface>
+            </EditorialThemeProvider>
           )}
 
           {selectedSection === "providers" && (
             <ProvidersTab
               businessId={business.id}
-              isCreateModalOpenDirectly={directNewProviderOpen}
-              onCloseDirectCreateModal={() => setDirectNewProviderOpen(false)}
+              isCreateModalOpenDirectly={quickCreate === "providers"}
+              onCloseDirectCreateModal={closeQuickCreate}
             />
           )}
 
@@ -525,9 +500,10 @@ const BusinessDetail: FC = () => {
             <ProductsTab
               key={business.id}
               businessId={business.id}
+              editorial
               productNavigation={productNavigation}
-              isCreateModalOpenDirectly={directNewProductOpen}
-              onCloseDirectCreateModal={() => setDirectNewProductOpen(false)}
+              isCreateModalOpenDirectly={quickCreate === "products"}
+              onCloseDirectCreateModal={closeQuickCreate}
             />
           )}
 
@@ -541,27 +517,19 @@ const BusinessDetail: FC = () => {
           )}
 
           {selectedSection === "ecommerce" && ecommerceScope && (
-            <Box
-              role={mobile ? "region" : "tabpanel"}
-              id={ecommercePanelId}
-              aria-label={mobile ? t("business:ecommerce.tab") : undefined}
-              aria-labelledby={mobile ? undefined : ecommerceTabId}
-              tabIndex={mobile ? undefined : 0}
-            >
-              <EcommerceSectionEntry
-                key={`${ecommerceScope.businessId}:${ecommerceScope.actorId}:${ecommerceScope.sessionVersion}`}
-                {...ecommerceScope}
-                businessName={business.name}
-                ownerControls={ecommerceOwnerControls}
-              />
-            </Box>
+            <EcommerceSectionEntry
+              key={`${ecommerceScope.businessId}:${ecommerceScope.actorId}:${ecommerceScope.sessionVersion}`}
+              {...ecommerceScope}
+              businessName={business.name}
+              ownerControls={ecommerceOwnerControls}
+            />
           )}
 
           {selectedSection === "invoices" && (
             <InvoicesTab
               businessId={business.id}
-              isCreateModalOpenDirectly={directNewInvoiceOpen}
-              onCloseDirectCreateModal={() => setDirectNewInvoiceOpen(false)}
+              isCreateModalOpenDirectly={quickCreate === "invoices"}
+              onCloseDirectCreateModal={closeQuickCreate}
             />
           )}
 
@@ -582,7 +550,7 @@ const BusinessDetail: FC = () => {
               businessName={business.name}
               collaborators={business.collaborators}
               canManage={canManageBusiness}
-              onOpenAddCollaborator={() => { if (canManageBusiness) setIsCollaboratorModalOpen(true); }}
+              onOpenAddCollaborator={() => openHeaderDialog("collaborator")}
               isBusy={isBusy}
               isLoading={isLoading}
             />
@@ -591,27 +559,41 @@ const BusinessDetail: FC = () => {
       )}
 
       {/* Header Modals */}
-      {business && (
-        <>
-          <BusinessModal
-            open={isEditModalOpen && canManageBusiness}
-            onClose={() => setIsEditModalOpen(false)}
+      {business && headerDialog && (
+        <EditorialThemeProvider>
+          {headerDialog === "edit" ? <BusinessModal
+            open={headerDialogOpen && canManageBusiness}
+            onClose={() => setHeaderDialogOpen(false)}
+            onExited={finishHeaderDialog}
             onSubmit={handleUpdateSubmit}
             initialData={business}
             isSubmitting={updateMutation.isPending}
-          />
-
-          <BusinessCollaboratorModal
-            open={isCollaboratorModalOpen && canManageBusiness}
-            onClose={() => setIsCollaboratorModalOpen(false)}
+          /> : <BusinessCollaboratorModal
+            open={headerDialogOpen && canManageBusiness}
+            onClose={() => setHeaderDialogOpen(false)}
+            onExited={finishHeaderDialog}
             businessId={business.id}
             businessName={business.name}
             initialCollaborators={business.collaborators}
-          />
-        </>
+          />}
+        </EditorialThemeProvider>
       )}
     </DetailContainer>
   );
-};
+}
 
-export default BusinessDetail;
+export default function BusinessDetailRoute() {
+  const { id } = useParams<{ id: string }>();
+  const sessionVersion = useAuthStore((state) => state.sessionVersion);
+  const [expansion, setExpansion] = useState<{ sessionVersion: number; byBusiness: Record<string, boolean> }>();
+  const businessKey = id?.toLowerCase() ?? "";
+  const byBusiness = expansion?.sessionVersion === sessionVersion ? expansion.byBusiness : undefined;
+  const expanded = byBusiness?.[businessKey] ?? false;
+  return <BusinessDetail
+    key={`${businessKey}:${sessionVersion}`}
+    id={id}
+    sessionVersion={sessionVersion}
+    headerExpanded={expanded}
+    onToggleHeader={() => setExpansion({ sessionVersion, byBusiness: { ...byBusiness, [businessKey]: !expanded } })}
+  />;
+}

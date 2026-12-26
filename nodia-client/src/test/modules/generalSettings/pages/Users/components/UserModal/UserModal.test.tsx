@@ -1,7 +1,7 @@
 import useAuthStore from "../../../../../../../store/authStore";
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import type {
@@ -74,11 +74,16 @@ const createTestQueryClient = () =>
     },
   });
 
+const testClients = new Set<QueryClient>();
+
 const renderWithClient = (ui: ReactElement) => {
   const queryClient = createTestQueryClient();
-  return render(
-    <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
-  );
+  testClients.add(queryClient);
+  return render(ui, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    ),
+  });
 };
 
 describe("UserModal", () => {
@@ -88,6 +93,14 @@ describe("UserModal", () => {
     vi.mocked(rolesServices.getRoles).mockResolvedValue(mockRolesResponse);
     vi.mocked(modulesServices.getModules).mockResolvedValue(mockModulesResponse);
   });
+
+  afterEach(async () => {
+    cleanup();
+    await Promise.all([...testClients].map((client) => client.cancelQueries()));
+    testClients.forEach((client) => client.clear());
+    testClients.clear();
+  });
+
   it("renders create modal with empty fields and default active switch", () => {
     renderWithClient(
       <UserModal
@@ -237,8 +250,8 @@ describe("UserModal", () => {
       />
     );
 
-    // Open roles select
-    const rolesSelect = screen.getByText("Seleccionar roles...");
+    const rolesSelect = screen.getByRole("button", { name: "Roles" });
+    await waitFor(() => expect(rolesSelect).toBeEnabled());
     await user.click(rolesSelect);
 
     await waitFor(() => {
@@ -250,16 +263,101 @@ describe("UserModal", () => {
       ).toBeInTheDocument();
     });
 
-    // Close roles select by pressing Escape
     await user.keyboard("{Escape}");
 
-    // Open modules select
-    const modulesSelect = screen.getByText("Seleccionar módulos...");
+    const modulesSelect = screen.getByRole("button", { name: "Módulos" });
+    await waitFor(() => expect(modulesSelect).toBeEnabled());
     await user.click(modulesSelect);
 
     await waitFor(() => {
       expect(screen.getByText("Usuarios (users)")).toBeInTheDocument();
       expect(screen.getByText("Roles de Sistema (roles)")).toBeInTheDocument();
     });
+  });
+
+  it("associates the email error after interaction and submits the corrected value", async () => {
+    const submit = vi.fn();
+    const user = userEvent.setup();
+    renderWithClient(<UserModal open onClose={vi.fn()} onSubmit={submit} />);
+
+    const email = screen.getByRole("textbox", { name: "Correo Electrónico" });
+    expect(email).toHaveAttribute("aria-required", "true");
+    expect(email).not.toHaveAccessibleDescription("Ingresa un correo electrónico válido.");
+    await user.type(email, "sin-dominio@example");
+    await user.tab();
+    await waitFor(() => expect(email).toHaveAccessibleDescription("Ingresa un correo electrónico válido."));
+    expect(email).toHaveAttribute("aria-invalid", "true");
+    await user.click(screen.getByRole("button", { name: "Crear Usuario" }));
+    expect(submit).not.toHaveBeenCalled();
+    await waitFor(() => expect(email).toHaveFocus());
+
+    await user.clear(email);
+    await user.type(email, "valido@example.test");
+    await user.click(screen.getByRole("button", { name: "Crear Usuario" }));
+    await waitFor(() => expect(submit).toHaveBeenCalledWith(expect.objectContaining({ email: "valido@example.test" })));
+    expect(email).not.toHaveAccessibleDescription("Ingresa un correo electrónico válido.");
+  });
+
+  it("allows retrying a failed catalog without losing assigned roles or loading the other catalog again", async () => {
+    const submit = vi.fn();
+    const user = userEvent.setup();
+    vi.mocked(rolesServices.getRoles).mockRejectedValueOnce(new Error("Roles unavailable"));
+    renderWithClient(
+      <UserModal
+        open
+        onClose={vi.fn()}
+        onSubmit={submit}
+        initialData={{ id: "123", email: "user@example.test", roles: ["legacy"], modules: ["mod-1"], isActive: true }}
+        assignmentLabels={{ roles: [{ id: "legacy", key: "legacy", translates: [{ key: "key", es: "Rol anterior" }] }], modules: [] }}
+      />,
+    );
+    const modules = screen.getByRole("button", { name: "Módulos" });
+    const retry = await screen.findByRole("button", { name: "Reintentar carga de roles" });
+    expect(screen.getByRole("button", { name: "Roles" })).toBeDisabled();
+    expect(screen.getByText("Rol anterior (legacy)")).toBeInTheDocument();
+    await waitFor(() => expect(modules).toBeEnabled());
+
+    await user.click(retry);
+    const roles = screen.getByRole("button", { name: "Roles" });
+    await waitFor(() => expect(roles).toBeEnabled());
+    expect(roles).toHaveFocus();
+    await user.click(roles);
+    expect(await screen.findByText("Super Administrador (Admin)")).toBeVisible();
+    expect(screen.queryByText("Manager", { exact: true })).not.toBeInTheDocument();
+    expect(modulesServices.getModules).toHaveBeenCalledTimes(1);
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByRole("button", { name: "Actualizar Usuario" }));
+    await waitFor(() => expect(submit).toHaveBeenCalledWith(expect.objectContaining({ roles: ["legacy"], modules: ["mod-1"] })));
+  });
+
+  it("locks header, Escape and duplicate submission until the save settles and keeps the draft", async () => {
+    const close = vi.fn();
+    let finishSave: () => void = () => undefined;
+    const pendingSave = new Promise<void>((resolve) => { finishSave = resolve; });
+    const submit = vi.fn(() => pendingSave);
+    const user = userEvent.setup();
+    renderWithClient(<UserModal open onClose={close} onSubmit={submit} />);
+    const email = screen.getByRole("textbox", { name: "Correo Electrónico" });
+    await user.type(email, "valido@example.test");
+    const save = screen.getByRole("button", { name: "Crear Usuario" });
+
+    try {
+      await user.click(save);
+      await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+      const closeButton = screen.getByRole("button", { name: "Cerrar" });
+      expect(closeButton).toBeDisabled();
+      expect(save).toBeDisabled();
+      await user.keyboard("{Escape}");
+      fireEvent.submit(email.closest("form")!);
+      expect(close).not.toHaveBeenCalled();
+      expect(submit).toHaveBeenCalledTimes(1);
+    } finally {
+      finishSave();
+    }
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(email).toHaveValue("valido@example.test");
+    screen.getByRole("button", { name: "Cerrar" }).focus();
+    await user.keyboard("{Escape}");
+    expect(close).toHaveBeenCalledTimes(1);
   });
 });

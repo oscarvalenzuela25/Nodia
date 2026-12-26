@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import {
@@ -33,12 +33,20 @@ const createTestQueryClient = () =>
     },
   });
 
+let queryClient: QueryClient | undefined;
 const renderWithClient = (ui: ReactElement) => {
-  const queryClient = createTestQueryClient();
+  queryClient = createTestQueryClient();
   return render(
     <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
   );
 };
+
+afterEach(async () => {
+  cleanup();
+  await queryClient?.cancelQueries();
+  queryClient?.clear();
+  queryClient = undefined;
+});
 
 describe("ProviderBulkImport Helpers", () => {
   describe("validateRow", () => {
@@ -197,7 +205,7 @@ describe("ProviderBulkImport Component", () => {
     vi.clearAllMocks();
   });
 
-  it("renders back button, download template button, alert instructions, and dropzone", () => {
+  it("renders navigation, template instructions, and the file picker", () => {
     renderWithClient(<ProviderBulkImport {...defaultProps} />);
 
     expect(
@@ -210,6 +218,38 @@ describe("ProviderBulkImport Component", () => {
     expect(
       screen.getByText(/haz clic o arrastra tu archivo csv aquí|click or drag your csv file here/i)
     ).toBeInTheDocument();
+  });
+
+  it("exposes row errors and restores focus to the corrected row after sorting", async () => {
+    const user = userEvent.setup();
+    const { container } = renderWithClient(<ProviderBulkImport {...defaultProps} />);
+    const csv = "name,tax,is_active\nX,150,true\nYacimientos QA,0,true";
+    const file = new File([csv], "revisar.csv", { type: "text/csv" });
+    const picker = screen.getByRole("button", { name: /Haz clic o arrastra tu archivo CSV aquí/ });
+    picker.focus();
+    await user.keyboard("{Enter}");
+    await user.upload(container.querySelector<HTMLInputElement>('input[type="file"]')!, file);
+
+    const review = await screen.findByRole("region", { name: /Tabla Provisoria de Proveedores/ });
+    await waitFor(() => expect(screen.getByRole("heading", { name: /Tabla Provisoria de Proveedores/ })).toHaveFocus());
+    expect(review).toHaveAttribute("tabindex", "0");
+    const rows = within(review).getAllByRole("row");
+    expect(rows[1]).toHaveTextContent("El impuesto debe ser un entero entre 0 y 100.");
+    await user.click(within(rows[1]).getByRole("button", { name: "Editar fila" }));
+
+    const editor = screen.getByRole("dialog");
+    const name = within(editor).getByRole("textbox", { name: /Nombre de Empresa/ });
+    await user.clear(name);
+    await user.type(name, "Comercial corregida");
+    const tax = within(editor).getByRole("spinbutton");
+    await user.clear(tax);
+    await user.type(tax, "0");
+    await user.click(within(editor).getByRole("button", { name: "Guardar Cambios" }));
+
+    const corrected = await within(review).findByRole("row", { name: /Comercial corregida/ });
+    await waitFor(() => expect(within(corrected).getByRole("button", { name: "Editar fila" })).toHaveFocus());
+    expect(corrected).toHaveTextContent("0%");
+    expect(corrected).toHaveTextContent("Fila válida");
   });
 
   it("handles back button click", async () => {

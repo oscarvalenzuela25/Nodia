@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "@mui/material/styles";
 import { mobileTestTheme } from "../utils/mobileTestTheme";
@@ -18,6 +18,7 @@ vi.mock("../../layouts/BaseLayout", () => ({
   default: ({ children }: { children: ReactNode }) => <>{children}</>,
 }));
 const originalAdapter = mainInstance.defaults.adapter;
+const mobileEditorialTheme = { ...mobileTestTheme, editorial: true };
 const nodiaRoute = router.routes[0].children?.find(route => route.path === NODIA_AI_ROUTE);
 // This smoke verifies the real route, authority, language and GET-only admission.
 // Resolve its real module before assertions; cold transform time is not an auth deadline.
@@ -30,7 +31,7 @@ function openRoute() {
     { path: "/", element: <p>Home page</p> },
   ], { initialEntries: [NODIA_AI_ROUTE] });
   render(<QueryClientProvider client={queryClient}><RouterProvider router={testRouter} /></QueryClientProvider>, {
-    wrapper: ({ children }) => <ThemeProvider theme={mobileTestTheme}>{children}</ThemeProvider>,
+    wrapper: ({ children }) => <ThemeProvider theme={mobileEditorialTheme}>{children}</ThemeProvider>,
   });
 }
 function adapter(assigned: boolean, roles: string[] = []) {
@@ -46,8 +47,12 @@ function adapter(assigned: boolean, roles: string[] = []) {
 beforeEach(async () => {
   queryClient.clear(); useAuthStore.getState().logout(); await i18n.changeLanguage("es");
 });
-afterEach(() => {
-  queryClient.clear(); useAuthStore.getState().logout(); mainInstance.defaults.adapter = originalAdapter;
+afterEach(async () => {
+  cleanup();
+  await queryClient.cancelQueries();
+  queryClient.clear();
+  useAuthStore.getState().logout();
+  mainInstance.defaults.adapter = originalAdapter;
 });
 describe("NodiaAI route", () => {
   it("appears once in the translated administrative route catalog", () => {

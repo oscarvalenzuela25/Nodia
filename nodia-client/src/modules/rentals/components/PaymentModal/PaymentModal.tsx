@@ -188,7 +188,6 @@ function CaptureForm({
         id={formId}
         onSubmit={(event) => void handleSubmit(submit)(event)}
       >
-        <Alert severity="info">{t("rental:payment_effective_hint")}</Alert>
         <Controller
           name="reservation_id"
           control={control}
@@ -205,6 +204,7 @@ function CaptureForm({
             />
           )}
         />
+        <Alert severity="info">{t("rental:payment_effective_hint")}</Alert>
         {limit !== null && (
           <Typography>
             {t("rental:payment_limit", {

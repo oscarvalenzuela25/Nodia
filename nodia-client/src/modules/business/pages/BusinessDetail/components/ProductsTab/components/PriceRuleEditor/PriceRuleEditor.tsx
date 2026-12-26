@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Alert, Box, Button, Checkbox, FormControlLabel, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Checkbox, FormControlLabel, Stack, Typography, useTheme } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import BaseModal from "../../../../../../../../components/BaseModal";
 import TextInput from "../../../../../../../../components/inputs/TextInput";
@@ -11,7 +11,8 @@ import type { OcrPriceUpdateRule, PriceRuleScope } from "../../../../../../infra
 import { previewPriceUpdate, priceUpdateFields, priceUpdateRule } from "../../../../../../infrastructure/priceUpdate";
 import type { ProductEntity, ProductPriceUpdateField, ProductPriceUpdateRule, ProductPriceValues } from "../../../../../../infrastructure/types";
 import { useInvoiceMatchProducts } from "../ProductInvoiceImport/InvoiceProductMatch/infrastructure/useServices";
-import { PriceRuleActions, actionSize } from "./styles";
+import { useProductCommandFocus } from "../ProductModal/hooks/useProductCommandFocus";
+import { PriceRuleActions, PriceRuleSource, actionSize } from "./styles";
 
 type PriceRuleOrigin = ProductPriceValues & Pick<ProductEntity, "name" | "code" | "barcode" | "price_update_rule" | "price_update_divisor"> & { id?: string };
 
@@ -26,6 +27,7 @@ const divisorInputFormat = new Intl.NumberFormat("en-US", { useGrouping: false, 
 export default function PriceRuleEditor(props: Props) {
   const { businessId, source, mode, disabled = false, onClose } = props;
   const { t } = useTranslation(["business", "core", "product"]);
+  const editorial = Boolean(useTheme().editorial) && mode === "products";
   const savedRule = priceUpdateRule(source.price_update_rule);
   const savedDivisor = positive(source.price_update_divisor) ? source.price_update_divisor : 1;
   const prepared = mode === "ocr" ? props.prepared : undefined;
@@ -43,6 +45,7 @@ export default function PriceRuleEditor(props: Props) {
   const stale = openedScope !== scopeKey;
   const product = selected.data;
   const busy = disabled || saving || !canInteract || stale || selected.isFetching;
+  const rememberFocus = useProductCommandFocus(busy, editorial);
   const lookupBusy = busy || products.isFetching;
   const lookupError = products.isError || selected.isError;
   const divisor = parseDivisionInput(divisorText);
@@ -73,6 +76,7 @@ export default function PriceRuleEditor(props: Props) {
       return;
     }
     savingRef.current = true;
+    rememberFocus();
     setSaving(true);
     try {
       await props.onSave(productId === null ? null : { target_product_id: productId, fields }, divisor);
@@ -87,25 +91,26 @@ export default function PriceRuleEditor(props: Props) {
   if (stale) return null;
 
   return (
-    <BaseModal open size="md" onClose={() => { if (!saving) onClose(); }} disableEscapeKeyDown={saving}
+    <BaseModal open size="md" onClose={() => { if (!savingRef.current) onClose(); }} disableEscapeKeyDown={saving}
+      showCloseButton={!editorial || !saving}
       title={t("business:price_update.title")} subtitle={t(mode === "ocr" ? "business:price_update.ocr_description" : "business:price_update.products_description")}
       actions={<PriceRuleActions>
         {props.mode === "ocr" && (prepared || savedRule) && <Button variant="outlined" disabled={disabled} onClick={() => {
           if (props.onPrepare(null, null)) onClose();
         }} sx={actionSize}>{t("business:price_update.remove_prepared")}</Button>}
         <Button variant="outlined" disabled={saving} onClick={onClose} sx={actionSize}>{t("core:cancel")}</Button>
-        <Button variant="contained" onClick={() => { void submit(); }} disabled={!canSave} sx={actionSize}>
+        <Button variant="contained" onClick={() => { void submit(); }} disabled={!canSave} loading={editorial && saving} sx={actionSize}>
           {t(mode === "ocr" ? "business:price_update.prepare" : "business:save")}
         </Button>
       </PriceRuleActions>}
     >
       <Stack spacing={2} sx={{ minWidth: 0 }}>
-        <Box sx={{ overflowWrap: "anywhere" }}>
+        <PriceRuleSource>
           <Typography variant="body2" color="text.secondary">{t("business:price_update.source")}</Typography>
           <Typography sx={{ fontWeight: 600 }}>{source.name}</Typography>
-          {source.barcode && <Typography variant="body2">{t("business:pos.barcode")} · {source.barcode}</Typography>}
-          {source.code && <Typography variant="body2">{t("business:product_invoice_code")} · {source.code}</Typography>}
-        </Box>
+          {source.barcode && <Typography variant="body2" color={editorial ? "text.secondary" : undefined}>{t("business:pos.barcode")} · {source.barcode}</Typography>}
+          {source.code && <Typography variant="body2" color={editorial ? "text.secondary" : undefined}>{t("business:product_invoice_code")} · {source.code}</Typography>}
+        </PriceRuleSource>
         <SelectSingleInput label={t("business:price_update.target")} value={productId} options={choices}
           onChange={setProductId} onSearchChange={setSearch} searchPlaceholder={t("business:price_update.search")}
           loadingOptions={products.isFetching} searchWhileLoading hasMore={products.hasNextPage}
@@ -120,6 +125,7 @@ export default function PriceRuleEditor(props: Props) {
           <Typography component="legend" variant="body2" sx={{ fontWeight: 600 }}>{t("business:price_update.fields")}</Typography>
           <Stack direction={{ xs: "column", sm: "row" }} sx={{ flexWrap: "wrap" }}>
             {priceUpdateFields.map(({ key, label }) => <FormControlLabel key={key} label={t(label)}
+              sx={editorial ? { minHeight: 44, mx: 0, mr: { sm: 2 } } : undefined}
               control={<Checkbox checked={fields.includes(key)} disabled={busy}
                 onChange={(_, checked) => setFields(previous => checked ? [...previous, key] : previous.filter(value => value !== key))}
               />} />)}

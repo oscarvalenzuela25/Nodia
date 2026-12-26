@@ -5,6 +5,8 @@ import ConfirmDialog from "../../../../../../components/ConfirmDialog";
 import type { CashScope, CashMovement, CashMutationOutcome } from "../../../../infrastructure/cashTypes";
 import { useCashMovement, useCashMutation } from "../../../../infrastructure/useCashServices";
 import { isCashVersionConflict } from "./CashEditors";
+import { CashMutationFeedback } from "./CashEditors/CashMutationFeedback";
+import { useCashCommandFocus } from "./CashEditors/useCashCommandFocus";
 import { cashMovementName } from "./cashLabels";
 
 interface Props {
@@ -17,12 +19,15 @@ interface Props {
 export function CashActivityDialog({ scope, movement, disabled, onClose }: Props) {
   const { t } = useTranslation(["business", "core"]);
   const mutation = useCashMutation(scope);
+  const rememberFocus = useCashCommandFocus(mutation.busy);
   const [reviewed, setReviewed] = useState(movement);
   const current = useCashMovement(scope, movement.id, false);
   const desired = !movement.is_active;
   const conflict = isCashVersionConflict(mutation.outcome);
+  const title = t(desired ? "business:cash.activate_movement" : "business:cash.deactivate_movement");
 
   const track = async (action: () => Promise<CashMutationOutcome | undefined>) => {
+    rememberFocus();
     if ((await action())?.status === "committed") onClose();
   };
 
@@ -37,7 +42,7 @@ export function CashActivityDialog({ scope, movement, disabled, onClose }: Props
   return (
     <ConfirmDialog
       open
-      title={t(desired ? "business:cash.activate_movement" : "business:cash.deactivate_movement")}
+      title={title}
       message={t("business:cash.confirm_movement_activity", { name: cashMovementName(reviewed, t) })}
       confirmText={t(desired ? "business:action_activate" : "business:action_deactivate")}
       onClose={() => { if (!mutation.pending && !mutation.busy && !current.isFetching) onClose(); }}
@@ -52,6 +57,8 @@ export function CashActivityDialog({ scope, movement, disabled, onClose }: Props
       isLoading={mutation.busy || current.isFetching}
       cancelDisabled={mutation.pending}
       confirmDisabled={disabled || conflict}
+      autoFocusCancel
+      closeOnEscape
     >
       {conflict && (
         <Alert variant="outlined" severity="warning" action={
@@ -69,6 +76,7 @@ export function CashActivityDialog({ scope, movement, disabled, onClose }: Props
           })}
         </Alert>
       )}
+      <CashMutationFeedback outcome={mutation.outcome} operationLabel={title} />
     </ConfirmDialog>
   );
 }

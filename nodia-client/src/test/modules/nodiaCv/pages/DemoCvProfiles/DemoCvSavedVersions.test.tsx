@@ -93,11 +93,12 @@ it("confirms demo copy and sync, resolves a removed language, and opens the edit
     return current;
   });
   const onEdit = vi.fn();
-  render(<QueryClientProvider client={queryClient}>
+  const view = render(<QueryClientProvider client={queryClient}>
     <DemoCvSavedVersions onGoToGeneration={vi.fn()} onEdit={onEdit} />
   </QueryClientProvider>);
 
-  await user.click(await screen.findByRole("button", { name: t("version_open") }));
+  const open = { name: t("version_open_named", { version: version.name }) };
+  await user.click(await screen.findByRole("button", open));
   const dialog = await screen.findByRole("dialog", { name: version.name });
   const choose = await within(dialog).findByRole("button", { name: t("generation_language") });
   await user.click(choose);
@@ -112,7 +113,7 @@ it("confirms demo copy and sync, resolves a removed language, and opens the edit
   expect(duplicateDemoCvVersion).toHaveBeenCalledWith(version.id, expect.any(String), expect.any(AbortSignal));
   expect(onEdit).not.toHaveBeenCalled();
 
-  await user.click(await screen.findByRole("button", { name: t("version_open") }));
+  await user.click(await screen.findByRole("button", open));
   const reopened = within(await screen.findByRole("dialog", { name: version.name }));
   await waitFor(() => expect(reopened.getByRole("status")).toHaveTextContent("es"));
   await user.click(reopened.getByRole("button", { name: t("version_actions.sync") }));
@@ -124,5 +125,8 @@ it("confirms demo copy and sync, resolves a removed language, and opens the edit
   expect(reopened.queryByText(t("version_actions.never_synced"))).not.toBeInTheDocument();
 
   await user.click(reopened.getByRole("button", { name: t("version_actions.edit") }));
-  expect(onEdit).toHaveBeenCalledWith(version.id, "en");
+  expect(onEdit).toHaveBeenCalledWith(version.id, "en", 1);
+  view.unmount();
+  await queryClient.cancelQueries();
+  queryClient.clear();
 });

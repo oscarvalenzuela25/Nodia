@@ -19,7 +19,7 @@ import useAuthStore, { hasValidatedSession } from "../../../../../../../store/au
 
 export const useCodexSession = (providerId: string, disabled: boolean, session?: CodexSession) => {
   const authenticated = useAuthStore(hasValidatedSession);
-  const { t } = useTranslation(["ai_providers", "core"]);
+  const { t, i18n } = useTranslation(["ai_providers", "core"]);
   const client = useQueryClient();
   const [open, setOpen] = useState(false);
   const [disconnect, setDisconnect] = useState(false);
@@ -178,6 +178,7 @@ export const useCodexSession = (providerId: string, disabled: boolean, session?:
   };
   return {
     t,
+    language: i18n.resolvedLanguage,
     currentSession,
     connectionState,
     runtimeUnavailable,

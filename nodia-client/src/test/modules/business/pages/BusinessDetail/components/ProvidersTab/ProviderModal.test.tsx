@@ -39,8 +39,27 @@ describe("ProviderModal Component", () => {
     // Instructions inputs are initially hidden (progressive disclosure)
     expect(screen.queryByTestId("provider-field-code-instructions-input")).not.toBeInTheDocument();
 
-    // Switch is at bottom
     expect(screen.getByTestId("provider-active-switch")).toBeInTheDocument();
+  });
+
+  it("keeps the editor and its draft open while the provider write is pending", async () => {
+    let complete: () => void = () => {};
+    mockOnSubmit.mockReturnValueOnce(new Promise<void>(resolve => { complete = resolve; }));
+    render(<ProviderModal open onClose={mockOnClose} onSubmit={mockOnSubmit} />);
+
+    const name = screen.getByRole("textbox", { name: /Nombre de Empresa/ });
+    const save = screen.getByTestId("save-provider-btn");
+    const close = screen.getByRole("button", { name: /^Cerrar$/ });
+    expect(name).toHaveFocus();
+    await user.type(name, "Proveedor pendiente");
+    await user.click(save);
+    await waitFor(() => expect(mockOnSubmit).toHaveBeenCalledOnce());
+    expect(close).toBeDisabled();
+    await user.keyboard("{Escape}");
+    expect(mockOnClose).not.toHaveBeenCalled();
+    expect(name).toHaveValue("Proveedor pendiente");
+    complete();
+    await waitFor(() => expect(close).toBeEnabled());
   });
 
   it("keeps the demo supplier form editable and omits OCR and reminder settings", async () => {

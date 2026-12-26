@@ -4,6 +4,7 @@ const localScroll = (theme: Theme) => {
   const base = theme.palette.mode === "dark" ? theme.palette.common.white : theme.palette.common.black;
   return {
     overflowX: "auto" as const,
+    overscrollBehaviorInline: "contain" as const,
     scrollbarWidth: "thin" as const,
     scrollbarColor: `${alpha(base, 0.2)} transparent`,
     "&::-webkit-scrollbar": { width: 6, height: 6 },
@@ -18,10 +19,11 @@ const localScroll = (theme: Theme) => {
 export const MarkdownContent = styled("div")(({ theme }) => ({
   ...theme.typography.body2, fontSize: "1rem", lineHeight: 1.75, color: "inherit",
   minWidth: 0, maxWidth: "100%", whiteSpace: "normal", overflowWrap: "anywhere",
-  "& > :first-child": { marginTop: 0 },
+  "&& > :not(* + *)": { marginTop: 0 },
   "& > :last-child": { marginBottom: 0 },
   "& p": { margin: theme.spacing(0, 0, 2) },
-  "& h3, & h4, & h5, & h6": { fontWeight: 650, lineHeight: 1.45, margin: theme.spacing(3, 0, 1.25), color: "inherit" },
+  "& h3, & h4, & h5, & h6": { fontFamily: theme.editorial ? "var(--nodia-editorial-display)" : undefined,
+    fontWeight: 650, lineHeight: 1.45, margin: theme.spacing(3, 0, 1.25), color: "inherit" },
   "& h3": { fontSize: "1.25rem" }, "& h4": { fontSize: "1.125rem" }, "& h5, & h6": { fontSize: "1rem" },
   "& ul, & ol": { margin: theme.spacing(0, 0, 1.5), paddingLeft: theme.spacing(3) },
   "& li + li": { marginTop: theme.spacing(0.75) },
@@ -40,9 +42,9 @@ export const MarkdownContent = styled("div")(({ theme }) => ({
 }));
 
 export const TableScroll = styled("div")(({ theme }) => ({
-  ...localScroll(theme), minWidth: 0, maxWidth: "100%", margin: theme.spacing(2, 0), borderRadius: theme.shape.borderRadius,
+  ...localScroll(theme), minWidth: 0, maxWidth: "100%", margin: theme.spacing(2, 0), borderRadius: theme.editorial ? 0 : theme.shape.borderRadius,
   border: `1px solid ${theme.palette.divider}`,
-  "& table": { borderCollapse: "separate", borderSpacing: 0, width: "max-content", minWidth: 650 },
+  "& table": { borderCollapse: "separate", borderSpacing: 0, width: "max-content", minWidth: theme.editorial ? "max(100%, 650px)" : 650 },
   "& th, & td": { padding: theme.spacing(1, 1.5), maxWidth: "24rem", textAlign: "left", verticalAlign: "top", lineHeight: 1.6,
     borderBottom: `1px solid ${theme.palette.divider}`, overflowWrap: "anywhere" },
   "& th": { fontWeight: 700, background: alpha(theme.palette.primary.main, theme.palette.mode === "dark" ? 0.12 : 0.065) },
@@ -52,7 +54,7 @@ export const TableScroll = styled("div")(({ theme }) => ({
 
 export const CodeBlock = styled("pre")(({ theme }) => ({
   ...localScroll(theme), minWidth: 0, maxWidth: "100%", boxSizing: "border-box", margin: theme.spacing(2, 0), padding: theme.spacing(2),
-  border: `1px solid ${theme.palette.divider}`, borderRadius: theme.shape.borderRadius, background: alpha(theme.palette.text.primary, 0.035),
+  border: `1px solid ${theme.palette.divider}`, borderRadius: theme.editorial ? 0 : theme.shape.borderRadius, background: alpha(theme.palette.text.primary, 0.035),
   fontSize: "0.8125rem", lineHeight: 1.65,
   "& code": { display: "block", minWidth: "max-content", padding: 0, background: "transparent", borderRadius: 0,
     whiteSpace: "pre", overflowWrap: "normal", fontSize: "inherit" },

@@ -6,7 +6,7 @@ import PictureAsPdfOutlined from "@mui/icons-material/PictureAsPdfOutlined";
 import { useTranslation } from "react-i18next";
 import type { CvPdfDescription, CvVerifiedBytes } from "../../infrastructure/pdfVersions";
 import type { CvPdfViewerProps } from "./PdfCanvasViewer";
-import { cvPrimaryHover } from "../CvGeneration/styles";
+import { scrollSurface } from "../CvSavedVersions/styles";
 
 let viewerModule: Promise<typeof import("./PdfCanvasViewer")> | undefined;
 const loadViewer = () => {
@@ -16,7 +16,11 @@ const loadViewer = () => {
   });
   return viewerModule;
 };
-const control = { minHeight: 44, width: { xs: "100%", sm: "auto" } };
+const control = { minHeight: 44, minWidth: 0, overflowWrap: "anywhere" };
+const downloadControl = {
+  ...control, gridColumn: "1 / -1", justifySelf: "stretch",
+  "@container (min-width: 26rem)": { gridColumn: "auto", justifySelf: "start" },
+};
 type Props = {
   description: CvPdfDescription;
   bytes: CvVerifiedBytes | null;
@@ -80,9 +84,8 @@ export default function CvPdfReview({ description, bytes, filename, showTextOnOp
     downloads.current.set(url, timeout);
   };
   const Viewer = viewer === "error" ? undefined : viewer;
-
-  return (
-    <Stack spacing={1.5} sx={{ minWidth: 0 }}>
+  const verification = (
+    <Stack spacing={1} sx={{ minWidth: 0 }}>
       <Alert severity={verified ? "success" : "info"}>
         <Typography variant="body2" sx={{ fontWeight: 700 }}>
           {t(verified ? "pdf_read_verified" : "pdf_read_server")}
@@ -91,26 +94,33 @@ export default function CvPdfReview({ description, bytes, filename, showTextOnOp
       </Alert>
       {description.missing_contact && <Alert severity="warning">{t("pdf_missing_contact")}</Alert>}
       <Typography variant="caption" color="text.secondary">{t("pdf_external_import_pending")}</Typography>
-      <Stack direction={{ xs: "column", sm: "row" }} sx={{ gap: 1, flexWrap: "wrap" }}>
+    </Stack>
+  );
+
+  return (
+    <Stack spacing={1.5} sx={{ minWidth: 0, containerType: "inline-size" }}>
+      {!showPdfOnOpen && verification}
+      <Box sx={{ display: "grid", gap: 1, gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+        "@container (min-width: 26rem)": { gridTemplateColumns: "repeat(3, max-content)" } }}>
         <Button variant={mode === "pdf" ? "contained" : "outlined"} startIcon={<PictureAsPdfOutlined />}
           aria-expanded={mode === "pdf"} aria-controls={bodyId} loading={shouldLoadViewer} disabled={!verified}
-          sx={[control, mode === "pdf" && cvPrimaryHover]} onClick={showPdf}>
+          sx={control} onClick={showPdf}>
           {t("pdf_open")}
         </Button>
         <Button variant={mode === "text" ? "contained" : "outlined"} startIcon={<DescriptionOutlined />}
-          aria-expanded={mode === "text"} aria-controls={bodyId} sx={[control, mode === "text" && cvPrimaryHover]} onClick={showText}>
+          aria-expanded={mode === "text"} aria-controls={bodyId} sx={control} onClick={showText}>
           {t("pdf_extracted_text")}
         </Button>
-        <Button variant="outlined" startIcon={<DownloadOutlined />} disabled={!verified} sx={control} onClick={download}>
+        <Button variant="outlined" startIcon={<DownloadOutlined />} disabled={!verified} sx={downloadControl} onClick={download}>
           {t("pdf_download")}
         </Button>
-      </Stack>
+      </Box>
       <Box id={bodyId} hidden={mode === null} sx={{ minWidth: 0 }}>
         {mode === "text" && (
-          <Box component="pre" tabIndex={0} aria-label={t("pdf_extracted_text")} sx={{
+          <Box component="pre" tabIndex={0} aria-label={t("pdf_extracted_text")} sx={[scrollSurface, {
             m: 0, p: 1.5, maxHeight: "min(55dvh, 28rem)", overflow: "auto", overflowWrap: "anywhere",
             whiteSpace: "pre-wrap", border: 1, borderColor: "divider", borderRadius: 1, fontSize: "0.875rem", lineHeight: 1.45,
-          }}>
+          }]}>
             {description.extracted_text}
           </Box>
         )}
@@ -126,6 +136,7 @@ export default function CvPdfReview({ description, bytes, filename, showTextOnOp
             onRetry={() => setGeneration(generation + 1)} />
         )}
       </Box>
+      {showPdfOnOpen && verification}
     </Stack>
   );
 }

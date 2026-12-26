@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CashCategoryDrawer } from "../../../../../../../../modules/business/pages/BusinessDetail/components/CashTab/CashEditors";
 import {
   getCashCategories,
@@ -39,8 +39,16 @@ const category = {
 };
 
 describe("CashCategoryDrawer", () => {
+  let client: QueryClient;
+
+  afterEach(async () => {
+    cleanup();
+    await client?.cancelQueries();
+    client?.clear();
+  });
+
   it.each(["Todos", "Activo"])("preserves the %s filter and confirmation intent", async (filter) => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
     await i18n.changeLanguage("es");
     useAuthStore.setState({
       token: "cash-synthetic-session",
@@ -84,7 +92,7 @@ describe("CashCategoryDrawer", () => {
       request_key: requestKey,
       operation: "category_update",
     }));
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+    client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
     const user = userEvent.setup();
     const onClose = vi.fn();
     render(
@@ -116,7 +124,7 @@ describe("CashCategoryDrawer", () => {
     expect(confirmation).toHaveTextContent("¿Desactivar Reparaciones?");
     expect(sendCashMutation).not.toHaveBeenCalled();
     if (filter === "Todos") await waitFor(() => expect(start).not.toBeInTheDocument());
-    await user.click(within(confirmation).getByRole("button", { name: "Cancelar" }));
+    await user.keyboard("{Escape}");
     finishSearch();
     const rowAfterSearch = await screen.findByRole("group", { name: category.name });
     const restored = within(rowAfterSearch).getByRole("button", { name: "Desactivar" });
@@ -135,8 +143,10 @@ describe("CashCategoryDrawer", () => {
     await user.keyboard("{Escape}");
     expect(onClose).not.toHaveBeenCalled();
     await waitFor(() => expect(getCashReceipt).toHaveBeenCalledTimes(1));
+    expect(within(confirmation).getByRole("status")).toHaveTextContent("Desactivar");
     expect(screen.queryByRole("button", { name: "Consultar recibo" })).not.toBeInTheDocument();
     await waitFor(() => expect(confirm).toBeEnabled());
+    await waitFor(() => expect(confirm).toHaveFocus());
     await user.click(confirm);
 
     const filtered = await screen.findByRole("button", { name: "Estado de actividad" });

@@ -9,7 +9,7 @@ export const SwitchWrapper = styled(Box)(({ theme }) => ({
     padding: theme.spacing(1, 1.5),
     "& .MuiSwitch-root": { minHeight: 44 },
   },
-  borderRadius: theme.shape.borderRadius,
+  borderRadius: theme.editorial ? 0 : theme.shape.borderRadius,
   border: `1px solid ${theme.palette.divider}`,
   backgroundColor: alpha(theme.palette.background.default, 0.5),
 }));
@@ -17,12 +17,14 @@ export const SwitchWrapper = styled(Box)(({ theme }) => ({
 export const StyledFormControlLabel = styled(FormControlLabel)(({ theme }) => ({
   margin: 0,
   width: "100%",
+  minWidth: 0,
   justifyContent: "space-between",
   "& .MuiFormControlLabel-label": {
     fontWeight: 600,
     fontSize: "0.875rem",
     color: theme.palette.text.primary,
   },
+  "& .MuiSwitch-root": { minHeight: 44, flexShrink: 0 },
 }));
 
 export const StyledSwitch = styled(Switch)(({ theme }) => ({
@@ -38,7 +40,7 @@ export const StyledSwitch = styled(Switch)(({ theme }) => ({
 }));
 
 export const Form = styled("form")(({ theme }) => ({
-  display: "flex",
-  flexDirection: "column",
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
   gap: theme.spacing(2),
 }));

@@ -1,5 +1,5 @@
 import DateInput from "../../../../components/inputs/DateInput";
-import { useCallback, useState } from "react";
+import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Filter from "../../../../components/Filter";
 import ActiveStatusSelect from "../../../../components/Filter/components/ActiveStatusSelect";
@@ -15,6 +15,7 @@ import type {
 import type { FinanceQuery, FinanceResource } from "../../types";
 import { financePeriod } from "../../utils/dates";
 import { ActiveFilters, FilterBar } from "./styles";
+import { FinanceFilterLabelsContext } from "./FinanceFilterLabelsContext";
 
 const calendarDate = (value: unknown, exclusiveEnd = false) => {
   if (typeof value !== "string") return "";
@@ -43,10 +44,24 @@ const FinanceFilters = ({
   disabled = false,
 }: FinanceFiltersProps) => {
   const { t } = useTranslation();
+  const bar = useRef<HTMLDivElement>(null);
+  const removedChip = useRef(false);
+  useEffect(() => {
+    if (disabled || !removedChip.current) return;
+    const frame = requestAnimationFrame(() => {
+      const trigger = bar.current?.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]');
+      if (trigger && !trigger.disabled && trigger.ownerDocument.activeElement === trigger.ownerDocument.body) trigger.focus();
+      removedChip.current = false;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [query, disabled]);
   const [draft, setDraft] = useState<FinanceQuery>(query);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
-  const [labels, setLabels] = useState<Record<string, string>>({});
+  const sharedLabels = useContext(FinanceFilterLabelsContext);
+  const [localLabels, setLocalLabels] = useState<Record<string, string>>({});
+  const labels = sharedLabels?.labels ?? localLabels;
+  const setLabels = sharedLabels?.setLabels ?? setLocalLabels;
   const rememberOptions = useCallback(
     (resource: FinanceRemoteResource, options: FinanceRemoteOption[]) => {
       setLabels((current) => {
@@ -63,7 +78,7 @@ const FinanceFilters = ({
         return changed ? next : current;
       });
     },
-    [],
+    [setLabels],
   );
   const rememberCategories = useCallback(
     (options: FinanceRemoteOption[]) => rememberOptions("categories", options),
@@ -210,7 +225,7 @@ const FinanceFilters = ({
   }
 
   return (
-    <FilterBar>
+    <FilterBar ref={bar}>
       <Filter
         onFilter={apply}
         onClear={clear}
@@ -328,7 +343,10 @@ const FinanceFilters = ({
             <FilterChips
               key={chip.key}
               label={chip.label}
-              onAction={chip.remove}
+              onAction={() => {
+                removedChip.current = true;
+                chip.remove();
+              }}
               disabled={disabled}
             />
           ))}

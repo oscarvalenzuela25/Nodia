@@ -1,5 +1,5 @@
 import type { FC, MouseEvent } from "react";
-import { Fragment, useState, useMemo, useCallback, useRef } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -8,24 +8,18 @@ import {
   Button,
   IconButton,
   Typography,
-  Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
-  Paper,
   Tooltip,
   Menu,
   MenuItem,
   ListItemIcon,
   ListItemText,
   Alert,
-  AlertTitle,
-  LinearProgress,
   Collapse,
   ToggleButton,
-  ToggleButtonGroup,
   useMediaQuery,
   useTheme,
 } from "@mui/material";
@@ -43,8 +37,17 @@ import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import ExpandLessIcon from "@mui/icons-material/ExpandLess";
 import FilterAltOutlinedIcon from "@mui/icons-material/FilterAltOutlined";
 import LinkOutlinedIcon from "@mui/icons-material/LinkOutlined";
-import { Skeleton } from "boneyard-js/react";
 import { sileo } from "sileo";
+import EditorialThemeProvider from "../../../../providers/EditorialThemeProvider";
+import {
+  CatalogFilters,
+  CatalogSurface,
+  CatalogTableScroll,
+  CatalogTitle,
+  CatalogTitleContainer,
+  CatalogToolbar,
+} from "../../catalogStyles";
+import { PageSubtitle } from "../../styles";
 
 import Filter from "../../../../components/Filter";
 import ActiveStatusSelect from "../../../../components/Filter/components/ActiveStatusSelect";
@@ -55,9 +58,12 @@ import ConfirmDialog from "../../../../components/ConfirmDialog";
 import MobileRecordCard from "../../../../components/MobileRecordCard";
 import ModuleModal from "./components/ModuleModal";
 import ModuleGroupModal from "./components/ModuleGroupModal";
+import ModuleCatalogResults from "./components/ModuleCatalogResults";
 import DragOrderHandle from "./components/DragOrderHandle";
+import { getOrderHandleId } from "./components/DragOrderHandle/identity";
+import OrderModeControls, { OrderInstructions } from "./components/OrderModeControls";
 import { useOrderDrag, type DragOrderItem } from "./hooks/useOrderDrag";
-import { startsModuleGroup } from "./moduleGrouping";
+import { groupModulePage } from "./moduleGrouping";
 import { getModules, getModuleGroups } from "./infrastructure/services";
 import useAuthStore from "../../../../store/authStore";
 import { claimHttpErrorNotification, getHttpErrorMessage } from "../../../../config/httpFeedback";
@@ -87,22 +93,12 @@ import {
   moduleGroupKeys,
 } from "./infrastructure/useServices";
 import {
-  PageHeader,
-  PageTitleContainer,
-  PageTitle,
-  PageSubtitle,
-  HeaderRow,
-  ViewModeContainer,
-  GroupsSectionCard,
-  GroupsSectionHeader,
-  GroupsHeaderInfo,
-  GroupsHeaderActions,
-  FilterRow,
-  ActiveFilters,
-  TableTopBar,
-  StyledTableContainer,
-  KeyBadge,
-  ListPagination,
+  CatalogSection,
+  CatalogDataTable,
+  CatalogSectionHeading,
+  CatalogSectionTitle,
+  GroupToolbar,
+  PerspectiveControls,
   GroupSectionHeading,
   DragOrderTableRow,
   DragOrderCard,
@@ -110,15 +106,24 @@ import {
 } from "./styles";
 
 type ViewMode = "split" | "modules" | "groups";
+type CatalogKind = "module" | "group";
 
-const Modules: FC = () => {
+const rowActionId = (kind: CatalogKind, id: string) => `module-catalog-${kind}-actions-${id}`;
+const sectionHeadingId = (kind: CatalogKind) => `module-catalog-${kind}-heading`;
+
+const ModulesPage: FC = () => {
+
   const { t, i18n } = useTranslation(["modules", "core"]);
   const queryClient = useQueryClient();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
 
   // Perspective view mode: split, modules, groups
   const [viewMode, setViewMode] = useState<ViewMode>("split");
+  const [hasSettledGroups, setHasSettledGroups] = useState(false);
+  const layerOrigin = useRef<{ kind: CatalogKind; id?: string; element?: HTMLElement } | null>(null);
+  const movingFocus = useRef<{ kind: CatalogKind; id: string; session: number } | null>(null);
   const [isOrdering, setIsOrdering] = useState(false);
   const orderRequestRef = useRef(false);
   const orderAnchorRef = useRef<string | undefined>(undefined);
@@ -214,7 +219,7 @@ const Modules: FC = () => {
         return t(`modules:module_names.${key}`);
       }
 
-      return t("modules:empty_value", "-");
+      return key || t("modules:empty_value", "-");
     },
     [i18n, t],
   );
@@ -255,7 +260,7 @@ const Modules: FC = () => {
       const name = getModuleDisplayName(m);
       return {
         value: m.key,
-        label: name !== "-" ? `${name} (${m.key})` : m.key,
+        label: name !== "-" && name !== m.key ? `${name} (${m.key})` : m.key,
       };
     });
   }, [allModulesData, getModuleDisplayName]);
@@ -303,6 +308,7 @@ const Modules: FC = () => {
     data: modulesResponse,
     isLoading: isLoadingModules,
     isFetching: isFetchingModules,
+    isPlaceholderData: isPlaceholderModules,
     isError: isErrorModules,
     error: modulesError,
     refetch: refetchModules,
@@ -330,6 +336,7 @@ const Modules: FC = () => {
     data: groupsResponse,
     isLoading: isLoadingGroups,
     isFetching: isFetchingGroups,
+    isPlaceholderData: isPlaceholderGroups,
     isError: isErrorGroups,
     error: groupsError,
     refetch: refetchGroups,
@@ -387,6 +394,35 @@ const Modules: FC = () => {
     [groupsResponse?.data],
   );
   const totalGroupsCount = groupsResponse?.meta?.total_items ?? 0;
+  const modulePages = groupModulePage(modulesList);
+  const lastModulePage = Math.max(0, Math.ceil(totalModulesCount / rowsPerPage) - 1);
+  const lastGroupPage = Math.max(0, Math.ceil(totalGroupsCount / rowsPerPageGroups) - 1);
+  if (!hasSettledGroups && (groupsResponse || isErrorGroups)) setHasSettledGroups(true);
+  if (!isOrdering && modulesResponse && !isPlaceholderModules && !isBusyModules && !isErrorModules && page > lastModulePage) {
+    setPage(lastModulePage);
+  }
+  if (!isOrdering && groupsResponse && !isPlaceholderGroups && !isBusyGroups && !isErrorGroups && pageGroups > lastGroupPage) {
+    setPageGroups(lastGroupPage);
+  }
+
+  const rememberLayerFocus = (kind: CatalogKind, id?: string, anchor?: HTMLElement | null) => {
+    const active = document.activeElement;
+    layerOrigin.current = {
+      kind, id,
+      element: anchor ?? (active instanceof HTMLButtonElement ? active : undefined),
+    };
+  };
+
+  const returnLayerFocus = () => {
+    const origin = layerOrigin.current;
+    if (!origin) return;
+    layerOrigin.current = null;
+    const heading = document.getElementById(sectionHeadingId(origin.kind));
+    const row = origin.id ? document.getElementById(rowActionId(origin.kind, origin.id)) : null;
+    const trigger = [origin.element, row].find((element) =>
+      element?.isConnected && !element.matches(":disabled") && heading?.closest("section")?.contains(element));
+    (trigger ?? heading)?.focus();
+  };
 
   const domain =
     typeof window !== "undefined" && window.location?.origin
@@ -427,12 +463,14 @@ const Modules: FC = () => {
   };
 
   const handleOpenCreateModal = () => {
+    rememberLayerFocus("module");
     setSelectedModuleForEdit(null);
     setIsModuleModalOpen(true);
   };
 
   const handleOpenEditModal = (item = targetModule) => {
     if (item) {
+      rememberLayerFocus("module", item.id, actionMenuAnchor);
       const transItem = item.translates?.find((tr) => tr.key === "key");
       setSelectedModuleForEdit({
         id: item.id,
@@ -452,6 +490,8 @@ const Modules: FC = () => {
   };
 
   const handleRequestToggleActive = (item: ModuleEntity) => {
+    rememberLayerFocus("module", item.id, actionMenuAnchor);
+    updateModuleMutation.reset();
     setModuleToToggle(item);
     setIsConfirmToggleOpen(true);
     handleCloseActionMenu();
@@ -463,7 +503,7 @@ const Modules: FC = () => {
   };
 
   const handleConfirmToggleActive = async () => {
-    if (!moduleToToggle) return;
+    if (!moduleToToggle || isBusyModules) return;
     try {
       await updateModuleMutation.mutateAsync({
         moduleId: moduleToToggle.id,
@@ -503,7 +543,6 @@ const Modules: FC = () => {
         });
       }
       setIsModuleModalOpen(false);
-      setSelectedModuleForEdit(null);
     } catch {
       // Toast handled by onError in hook
     }
@@ -524,12 +563,14 @@ const Modules: FC = () => {
   };
 
   const handleOpenCreateGroupModal = () => {
+    rememberLayerFocus("group");
     setSelectedGroupForEdit(null);
     setIsGroupModalOpen(true);
   };
 
   const handleOpenEditGroupModal = (item = targetGroup) => {
     if (item) {
+      rememberLayerFocus("group", item.id, groupActionMenuAnchor);
       const transItem = item.translates?.find((tr) => tr.key === "key");
       setSelectedGroupForEdit({
         id: item.id,
@@ -547,6 +588,8 @@ const Modules: FC = () => {
   };
 
   const handleRequestToggleActiveGroup = (group: ModuleGroupEntity) => {
+    rememberLayerFocus("group", group.id, groupActionMenuAnchor);
+    updateGroupMutation.reset();
     setGroupToToggle(group);
     setIsConfirmToggleGroupOpen(true);
     handleCloseGroupActionMenu();
@@ -558,7 +601,7 @@ const Modules: FC = () => {
   };
 
   const handleConfirmToggleActiveGroup = async () => {
-    if (!groupToToggle) return;
+    if (!groupToToggle || isBusyGroups) return;
     try {
       await updateGroupMutation.mutateAsync({
         groupId: groupToToggle.id,
@@ -594,7 +637,6 @@ const Modules: FC = () => {
         });
       }
       setIsGroupModalOpen(false);
-      setSelectedGroupForEdit(null);
     } catch {
       // Toast handled by onError in hook
     }
@@ -603,7 +645,7 @@ const Modules: FC = () => {
   // Quick filter modules by group from groups table row
   const handleQuickFilterByGroup = (groupId: string) => {
     if (isOrdering) return;
-    setAppliedFilterGroupIds([groupId]);
+    setAppliedFilterGroupIds((current) => current.length === 1 && current[0] === groupId ? [] : [groupId]);
     setPage(0);
     if (viewMode === "groups") {
       setViewMode("split");
@@ -640,11 +682,13 @@ const Modules: FC = () => {
   const showModules = viewMode === "split" || viewMode === "modules";
 
   const requestDeleteModule = (item: ModuleEntity) => {
+    rememberLayerFocus("module", item.id, actionMenuAnchor);
     deleteModuleMutation.reset();
     setModuleToDelete(item);
     handleCloseActionMenu();
   };
   const requestDeleteGroup = (item: ModuleGroupEntity) => {
+    rememberLayerFocus("group", item.id, groupActionMenuAnchor);
     deleteGroupMutation.reset();
     setGroupToDelete(item);
     handleCloseGroupActionMenu();
@@ -745,6 +789,9 @@ const Modules: FC = () => {
     if (!isOrdering || isOrderDisabled || orderRequestRef.current) return;
     orderRequestRef.current = true;
     const sessionVersion = useAuthStore.getState().sessionVersion;
+    if (document.activeElement?.id === getOrderHandleId("module", module.id)) {
+      movingFocus.current = { kind: "module", id: module.id, session: sessionVersion };
+    }
     orderAnchorRef.current = module.id;
     orderGroupLocationRef.current = undefined;
     try {
@@ -762,6 +809,9 @@ const Modules: FC = () => {
     if (!isOrdering || isOrderDisabled || orderRequestRef.current) return;
     orderRequestRef.current = true;
     const sessionVersion = useAuthStore.getState().sessionVersion;
+    if (document.activeElement?.id === getOrderHandleId("group", group.id)) {
+      movingFocus.current = { kind: "group", id: group.id, session: sessionVersion };
+    }
     orderAnchorRef.current = undefined;
     orderGroupLocationRef.current = { id: group.id, page: pageGroups + 1 };
     try {
@@ -804,6 +854,20 @@ const Modules: FC = () => {
   ], [modulesList, groupsList, getModuleDisplayName, getGroupDisplayName]);
   const dragItemsById = useMemo(() => new Map(dragItems.map((item) => [`${item.kind}:${item.id}`, item])), [dragItems]);
   const actorVersion = useAuthStore((state) => state.sessionVersion);
+  useEffect(() => {
+    const origin = movingFocus.current;
+    if (!origin) return;
+    if (!isOrdering || origin.session !== actorVersion) {
+      movingFocus.current = null;
+      return;
+    }
+    if (isOrderDisabled) return;
+    movingFocus.current = null;
+    const handle = document.getElementById(getOrderHandleId(origin.kind, origin.id));
+    if (document.activeElement === document.body || document.activeElement === handle) {
+      (handle ?? document.getElementById(sectionHeadingId(origin.kind)))?.focus();
+    }
+  }, [actorVersion, isOrderDisabled, isOrdering]);
   const drag = useOrderDrag({
     items: dragItems, disabled: !isOrdering || isOrderDisabled, contextKey: actorVersion,
     onDrop: (source, target, placement) => {
@@ -861,1316 +925,502 @@ const Modules: FC = () => {
     }
   };
 
-  const renderModuleGroupHeading = (module: ModuleEntity) => {
-    const group = module.module_group;
-    return (
-      <GroupSectionHeading>
-        <Typography component="h3" variant="subtitle2" sx={{ fontWeight: 700 }}>
-          {getGroupDisplayName(group)}
-        </Typography>
-      </GroupSectionHeading>
-    );
+  const groupsExpanded = viewMode === "groups" || isGroupsExpanded;
+  const renderModules = showModules && (
+    viewMode === "modules" || !groupsExpanded || !isLoadingGroups || hasSettledGroups
+  );
+  const navigationLocked = isDragging || isOrderPending || isRecoveringOrder || isLocatingOrder;
+  const pageLocked = navigationLocked || needsOrderRecovery || orderLocationFailed;
+  const moduleHeading = sectionHeadingId("module");
+  const groupHeading = sectionHeadingId("group");
+  const code = { fontFamily: "monospace", fontSize: "0.75rem", overflowWrap: "anywhere" };
+  const createSize = { minHeight: 44, width: { xs: "100%", sm: "auto" } };
+
+  const status = (active?: boolean) => (
+    <Chip
+      size="small"
+      variant="outlined"
+      icon={active === undefined ? undefined : active ? <CheckCircleOutlineOutlinedIcon /> : <BlockOutlinedIcon />}
+      label={t(active === undefined ? "modules:empty_value" : active ? "modules:status.active" : "modules:status.inactive")}
+      sx={{
+        color: "text.primary", width: "max-content", borderRadius: 0,
+        "& .MuiChip-icon": { color: "inherit", fontSize: 14 },
+        "& .MuiChip-label": { px: 0.75 },
+      }}
+    />
+  );
+
+  const readError = (failed: boolean, error: unknown) => {
+    if (!failed) return undefined;
+    if (!(error instanceof Error)) return t("core:server_error_toast");
+    return i18n.exists(error.message) ? i18n.t(error.message) : error.message;
   };
 
+  const groupFilterLabel = (id: string) => t(
+    appliedFilterGroupIds.length === 1 && appliedFilterGroupIds[0] === id
+      ? "modules:groups.view_all" : "modules:groups.filter_by_group",
+  );
+
+  const recordIcon = (kind: CatalogKind, key: string, icon?: string | null) => (
+    <Tooltip title={icon || t("modules:form.default_icon")} arrow>
+      <Box
+        data-testid={`${kind}-icon-${key}`}
+        sx={{ display: "inline-flex", alignItems: "center", color: "primary.main" }}
+      >
+        {kind === "module" ? getModuleIcon(key, icon) : getGroupIcon(key, icon)}
+      </Box>
+    </Tooltip>
+  );
+
+  const recordStatus = (kind: CatalogKind, row: ModuleEntity | ModuleGroupEntity) => (
+    <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 0.75 }}>
+      {recordIcon(kind, row.key, row.icon)}
+      {status(row.is_active)}
+    </Box>
+  );
+
   return (
-    <Box>
-      <HeaderRow>
-        <PageHeader>
-          <PageTitleContainer>
-            <ViewModuleOutlinedIcon color="primary" fontSize="large" />
-            <PageTitle>{t("modules:title")}</PageTitle>
-          </PageTitleContainer>
-          <PageSubtitle>{t("modules:subtitle")}</PageSubtitle>
-        </PageHeader>
+    <CatalogSurface aria-labelledby="module-catalog-title">
+      <Box sx={{ display: "grid", gap: 0.75, mb: 1.5 }}>
+        <CatalogTitleContainer>
+          <CatalogTitle id="module-catalog-title">{t("modules:title")}</CatalogTitle>
+          <ViewModuleOutlinedIcon color="primary" />
+        </CatalogTitleContainer>
+        <PageSubtitle>{t("modules:subtitle")}</PageSubtitle>
+      </Box>
 
-        <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", width: { xs: "100%", sm: "auto" } }}>
-          <Button variant="contained" onClick={toggleOrdering}
-            disabled={isDragging || isBusyModules || isBusyGroups || isLocatingOrder || isModuleModalOpen || isGroupModalOpen || Boolean(moduleToDelete || groupToDelete)}
-            sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}>
-            {t(isOrdering ? "modules:ordering.finish" : "modules:ordering.start")}
+      <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1.5 }}>
+        <PerspectiveControls
+          value={viewMode}
+          exclusive
+          size="small"
+          aria-label={t("modules:views.label")}
+          disabled={navigationLocked}
+          onChange={(_, value: ViewMode | null) => { if (value) setViewMode(value); }}
+        >
+          <ToggleButton value="split"><ViewAgendaOutlinedIcon fontSize="small" />{t("modules:views.split")}</ToggleButton>
+          <ToggleButton value="modules"><ViewModuleOutlinedIcon fontSize="small" />{t("modules:views.modules")}</ToggleButton>
+          <ToggleButton value="groups"><CategoryOutlinedIcon fontSize="small" />{t("modules:views.groups")}</ToggleButton>
+        </PerspectiveControls>
+        <OrderModeControls
+          isOrdering={isOrdering}
+          onToggle={toggleOrdering}
+          disabled={
+            navigationLocked || isBusyModules || isBusyGroups || isModuleModalOpen || isGroupModalOpen ||
+            Boolean(moduleToDelete || groupToDelete || isConfirmToggleOpen || isConfirmToggleGroupOpen)
+          }
+        />
+      </Box>
+      <OrderInstructions active={isOrdering} />
+      {isOrdering && (needsOrderRecovery || orderLocationFailed) && (
+        <Alert severity="error" sx={{ mt: 1.5 }} action={
+          <Button variant="outlined" color="inherit" disabled={isRecoveringOrder || isLocatingOrder}
+            onClick={() => { void recoverOrdering(); }} sx={{ minHeight: 44 }}>
+            {t("modules:ordering.recovery_retry")}
           </Button>
-        <ViewModeContainer>
-          <ToggleButtonGroup
-            value={viewMode}
-            exclusive
-            onChange={(_, newMode: ViewMode | null) => {
-              if (newMode) setViewMode(newMode);
-            }}
-            size="small"
-            aria-label={t("modules:views.label")}
-            disabled={isDragging || isBusyModules || isBusyGroups}
-            sx={{
-              "& .MuiToggleButton-root": {
-                border: 0,
-                borderRadius: 2,
-                px: 1.5,
-                py: 0.5,
-                textTransform: "none",
-                fontWeight: 600,
-                fontSize: "0.8125rem",
-                gap: 0.75,
-                "&.Mui-selected": {
-                  bgcolor: "primary.main",
-                  color: "primary.contrastText",
-                  "&:hover": {
-                    bgcolor: "primary.dark",
-                  },
-                },
-              },
-            }}
-          >
-            <ToggleButton value="split" aria-label={t("modules:views.split")}>
-              <ViewAgendaOutlinedIcon fontSize="small" />
-              <Box
-                component="span"
-                sx={{ display: { xs: "none", sm: "inline" }, ml: 0.75 }}
-              >
-                {t("modules:views.split", "Vista Conjunta")}
-              </Box>
-            </ToggleButton>
-            <ToggleButton
-              value="modules"
-              aria-label={t("modules:views.modules")}
-            >
-              <ViewModuleOutlinedIcon fontSize="small" />
-              <Box
-                component="span"
-                sx={{ display: { xs: "none", sm: "inline" }, ml: 0.75 }}
-              >
-                {t("modules:views.modules", "Solo Módulos")}
-              </Box>
-            </ToggleButton>
-            <ToggleButton value="groups" aria-label={t("modules:views.groups")}>
-              <CategoryOutlinedIcon fontSize="small" />
-              <Box
-                component="span"
-                sx={{ display: { xs: "none", sm: "inline" }, ml: 0.75 }}
-              >
-                {t("modules:views.groups", "Solo Grupos")}
-              </Box>
-            </ToggleButton>
-          </ToggleButtonGroup>
-        </ViewModeContainer>
-        </Box>
-      </HeaderRow>
-      {!isOrdering && <Alert severity="info" sx={{ mb: 3 }}>{t("modules:ordering.drag_start_hint")}</Alert>}
-      {isOrdering && <Alert severity="info" sx={{ mb: 3 }}>{t("modules:ordering.help")}</Alert>}
-      {isOrdering && (needsOrderRecovery || orderLocationFailed) && <Alert severity="error" sx={{ mb: 3 }} action={
-        <Button variant="contained" color="inherit" disabled={isRecoveringOrder || isLocatingOrder}
-          onClick={() => { void recoverOrdering(); }}>{t("modules:ordering.recovery_retry")}</Button>
-      }>{t("modules:ordering.recovery_required")}</Alert>}
+        }>{t("modules:ordering.recovery_required")}</Alert>
+      )}
 
-      {/* ========================================================================= */}
-      {/* MODULE GROUPS SECTION                                                     */}
-      {/* ========================================================================= */}
       {showGroups && (
-        <GroupsSectionCard elevation={0}>
-          <GroupsSectionHeader>
-            <GroupsHeaderInfo>
-              <CategoryOutlinedIcon color="primary" />
-              <Box>
-                <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                  <Typography variant="subtitle1" sx={{ fontWeight: "bold" }}>
-                    {t("modules:groups.title", "Grupos de Módulos")}
+        <CatalogSection aria-labelledby={groupHeading}>
+          <CatalogSectionHeading>
+            <Box>
+              <Box sx={{ display: "flex", alignItems: "baseline", gap: 1, flexWrap: "wrap" }}>
+                <CatalogSectionTitle id={groupHeading} tabIndex={-1}>{t("modules:groups.title")}</CatalogSectionTitle>
+                {groupsResponse && (
+                  <Typography component="span" variant="caption" color="text.secondary">
+                    {t("modules:catalog_count", { count: totalGroupsCount })}
                   </Typography>
-                  <Chip
-                    label={totalGroupsCount}
-                    size="small"
-                    color="primary"
-                    variant="outlined"
-                    sx={{ height: 20, fontSize: "0.75rem", fontWeight: "bold" }}
-                  />
-                </Box>
-                <Typography variant="caption" color="text.secondary">
-                  {t(
-                    "modules:groups.subtitle",
-                    "Administra los grupos lógicos para clasificar y organizar los módulos del sistema.",
-                  )}
-                </Typography>
+                )}
               </Box>
-            </GroupsHeaderInfo>
-
-            <GroupsHeaderActions>
-
-              <Button
-                variant="contained"
-                size="small"
-                color="primary"
-                startIcon={<AddCircleOutlinedIcon />}
-                onClick={handleOpenCreateGroupModal}
-                disabled={isCrudBusyGroups}
-                sx={(theme) => ({
-                  borderRadius: 2,
-                  color: theme.palette.primary.contrastText,
-                  fontWeight: 600,
-                  whiteSpace: "nowrap",
-                })}
-              >
-                {t("modules:groups.new_group", "Nuevo Grupo")}
-              </Button>
-              {viewMode === "split" && (
-                <Tooltip
-                  title={
-                    isGroupsExpanded
-                      ? t("modules:views.collapse_groups", "Colapsar grupos")
-                      : t("modules:views.expand_groups", "Expandir grupos")
-                  }
-                >
-                  <Box component="span" sx={{ display: "inline-flex" }}>
-                    <IconButton
-                      size="small"
-                      onClick={() => setIsGroupsExpanded((prev) => !prev)}
-                      aria-label={t(
-                        isGroupsExpanded
-                          ? "modules:views.collapse_groups"
-                          : "modules:views.expand_groups",
-                      )}
-                      disabled={isDragging || isBusyGroups}
-                    >
-                      {isGroupsExpanded ? (
-                        <ExpandLessIcon />
-                      ) : (
-                        <ExpandMoreIcon />
-                      )}
-                    </IconButton>
-                  </Box>
-                </Tooltip>
-              )}
-            </GroupsHeaderActions>
-          </GroupsSectionHeader>
-
-          <Collapse in={viewMode === "groups" || isGroupsExpanded}>
+              <Typography variant="body2" color="text.secondary">{t("modules:groups.subtitle")}</Typography>
+            </Box>
             {!isOrdering && (
-            <Box sx={{
-              p: 2,
-              display: "flex",
-              flexDirection: { xs: "column", sm: "row" },
-              alignItems: "center",
-              justifyContent: "space-between",
-              gap: 2,
-            }}>
-              <Box sx={{ width: { xs: "100%", sm: 360 }, minWidth: 0 }}>
+            <Button variant="contained" startIcon={<AddCircleOutlinedIcon />} onClick={handleOpenCreateGroupModal}
+              disabled={isCrudBusyGroups} sx={createSize}>
+              {t("modules:groups.new_group")}
+            </Button>
+            )}
+            {viewMode === "split" && (
+              <Tooltip title={t(isGroupsExpanded ? "modules:views.collapse_groups" : "modules:views.expand_groups")} arrow>
+                <span>
+                  <IconButton
+                    aria-label={t(isGroupsExpanded ? "modules:views.collapse_groups" : "modules:views.expand_groups")}
+                    aria-expanded={isGroupsExpanded}
+                    aria-controls="module-catalog-group-content"
+                    disabled={navigationLocked}
+                    onClick={() => setIsGroupsExpanded((expanded) => !expanded)}
+                    sx={{ width: 44, height: 44 }}
+                  >
+                    {isGroupsExpanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+                  </IconButton>
+                </span>
+              </Tooltip>
+            )}
+          </CatalogSectionHeading>
+
+          <Collapse id="module-catalog-group-content" in={groupsExpanded} timeout={reducedMotion ? 0 : undefined}>
+            {!isOrdering && (
+              <GroupToolbar sx={{ mb: 1.5 }}>
                 <InputSearch
+                  variant="outlined"
                   value={searchTermGroups}
-                  onChange={(val) => {
-                    setSearchTermGroups(val);
-                    setPageGroups(0);
-                  }}
-                  placeholder={t(
-                    "modules:groups.search_placeholder",
-                    "Buscar grupo...",
-                  )}
+                  onChange={(value) => { setSearchTermGroups(value); setPageGroups(0); }}
+                  placeholder={t("modules:groups.search_placeholder")}
                   fullWidth
                   disabled={isCrudBusyGroups}
                 />
-              </Box>
-              <ToggleButtonGroup
-                value={groupActiveFilter}
-                exclusive
-                disabled={isCrudBusyGroups}
-                aria-label={t("modules:groups.status_filter")}
-                onChange={(_, value: "active" | "inactive" | "all" | null) => {
-                  if (value) {
-                    setGroupActiveFilter(value);
-                    setPageGroups(0);
-                  }
-                }}
-                sx={{
-                  width: { xs: "100%", sm: "auto" },
-                  "& button": { flex: { xs: 1, sm: "initial" }, minHeight: 44 },
-                }}
-              >
-                <ToggleButton value="active">
-                  {t("modules:status.active_only")}
-                </ToggleButton>
-                <ToggleButton value="inactive">
-                  {t("modules:status.inactive_only")}
-                </ToggleButton>
-                <ToggleButton value="all">
-                  {t("modules:status.all")}
-                </ToggleButton>
-              </ToggleButtonGroup>
-            </Box>
-            )}
-            {isErrorGroups && (
-              <Box sx={{ p: 2 }}>
-                <Alert
-                  severity="error"
-                  action={
-                    <Button
-                      color="inherit"
-                      size="small"
-                      disabled={isFetchingGroups}
-                      onClick={() => refetchGroups()}
-                    >
-                      {t("core:retry", "Reintentar")}
-                    </Button>
-                  }
+                <PerspectiveControls
+                  value={groupActiveFilter}
+                  exclusive
+                  disabled={isCrudBusyGroups}
+                  aria-label={t("modules:groups.status_filter")}
+                  onChange={(_, value: typeof groupActiveFilter | null) => {
+                    if (value) { setGroupActiveFilter(value); setPageGroups(0); }
+                  }}
                 >
-                  <AlertTitle>
-                    {t(
-                      "modules:groups.notifications.created_error",
-                      "Error al cargar grupos de módulos",
-                    )}
-                  </AlertTitle>
-                  {groupsError instanceof Error
-                    ? (i18n.exists(groupsError.message) ? i18n.t(groupsError.message) : groupsError.message)
-                    : t("core:server_error_toast")}
-                </Alert>
-              </Box>
+                  <ToggleButton value="active">{t("modules:status.active_only")}</ToggleButton>
+                  <ToggleButton value="inactive">{t("modules:status.inactive_only")}</ToggleButton>
+                  <ToggleButton value="all">{t("modules:status.all")}</ToggleButton>
+                </PerspectiveControls>
+              </GroupToolbar>
             )}
-
-            <Skeleton loading={isLoadingGroups} name="module-groups-table">
-              {isFetchingGroups && !isLoadingGroups && (
-                <LinearProgress sx={{ height: 2 }} />
-              )}
+            <ModuleCatalogResults
+              scope="group"
+              count={groupsList.length}
+              total={groupsResponse ? totalGroupsCount : undefined}
+              page={pageGroups}
+              pageSize={rowsPerPageGroups}
+              pageSizes={[5, 10, 20]}
+              loading={isLoadingGroups}
+              fetching={isFetchingGroups}
+              disabled={isBusyGroups || pageLocked}
+              ordering={isOrdering}
+              error={readError(isErrorGroups, groupsError)}
+              onRetry={() => { void refetchGroups(); }}
+              onCreate={handleOpenCreateGroupModal}
+              onPage={setPageGroups}
+              onPageSize={(size) => { setRowsPerPageGroups(size); setPageGroups(0); }}
+            >
               {isMobile ? (
-                <Box
-                  sx={{ p: 2, display: "grid", gap: 2 }}
-                  aria-label={t("modules:groups.title")}
-                >
-                  {!isErrorGroups &&
-                    !isLoadingGroups &&
-                    groupsList.length === 0 && (
-                      <Box sx={{ textAlign: "center", py: 3 }}>
-                        <Typography>
-                          {t("modules:groups.empty_state.title")}
-                        </Typography>
-                        <Typography
-                          variant="body2"
-                          color="text.secondary"
-                          sx={{ my: 2 }}
-                        >
-                          {t("modules:groups.empty_state.description")}
-                        </Typography>
-                        <Button
-                          fullWidth
-                          variant="contained"
-                          disabled={isCrudBusyGroups}
-                          onClick={handleOpenCreateGroupModal}
-                        >
-                          {t("modules:groups.empty_state.cta")}
-                        </Button>
-                      </Box>
-                    )}
+                <Box role="list" sx={{ display: "grid", gap: 1.5, py: 1.5 }}>
                   {groupsList.map((group) => (
-                    <DragOrderCard key={group.id} {...dragRowProps("group", group.id)}
-                      sx={{ display: "grid", gridTemplateColumns: isOrdering ? "44px minmax(0, 1fr)" : "minmax(0, 1fr)", alignItems: "start", gap: 1 }}>
-                    {isOrdering && renderDragHandle("group", group.id)}
-                    <MobileRecordCard
-                      key={group.id}
-                      title={getGroupDisplayName(group)}
-                      disabled={isCrudBusyGroups}
-                      status={
-                        <Box
-                          sx={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 1,
-                            mt: 1,
-                          }}
-                        >
-                          {getGroupIcon(group.key, group.icon)}
-                          <Chip
-                            size="small"
-                            label={t(
-                              group.is_active === undefined
-                                ? "modules:empty_value"
-                                : group.is_active
-                                  ? "modules:status.active"
-                                  : "modules:status.inactive",
-                            )}
-                            color={group.is_active ? "success" : "default"}
-                          />
-                        </Box>
-                      }
-                      fields={[
-                        {
-                          key: "id",
-                          label: t("modules:groups.table.id"),
-                          value: group.id,
-                        },
-                        {
-                          key: "key",
-                          label: t("modules:groups.table.key"),
-                          value: group.key,
-                        },
-                      ]}
-                      primaryAction={{
-                        key: "filter",
-                        label: t("modules:groups.filter_by_group"),
-                        onClick: () => handleQuickFilterByGroup(group.id),
-                      }}
-                      actions={[
-                        {
-                          key: "update",
-                          label: t("modules:actions_menu.update"),
-                          icon: <EditOutlinedIcon color="primary" />,
-                          onClick: () => handleOpenEditGroupModal(group),
-                        },
-                        {
-                          key: "toggle",
-                          disabled: group.is_active === undefined,
-                          label: t(
-                            group.is_active
-                              ? "modules:deactivate"
-                              : "modules:activate",
-                          ),
-                          onClick: () => handleRequestToggleActiveGroup(group),
-                        },
-                        {
-                          key: "delete",
-                          label: t("modules:actions_menu.delete"),
-                          icon: <DeleteOutlinedIcon />,
-                          color: "error",
-                          onClick: () => requestDeleteGroup(group),
-                        },
-                      ]}
-                    />
+                    <DragOrderCard key={group.id} role="listitem" {...dragRowProps("group", group.id)}>
+                      <MobileRecordCard
+                        title={getGroupDisplayName(group)}
+                        disabled={isCrudBusyGroups}
+                        actionsTriggerId={rowActionId("group", group.id)}
+                        leadingAction={renderDragHandle("group", group.id)}
+                        status={recordStatus("group", group)}
+                        fields={[
+                          { key: "id", label: t("modules:groups.table.id"), value: group.id },
+                          { key: "key", label: t("modules:groups.table.key"), value: group.key },
+                        ]}
+                        primaryAction={isOrdering ? undefined : {
+                          key: "filter", label: groupFilterLabel(group.id), onClick: () => handleQuickFilterByGroup(group.id),
+                        }}
+                        actions={[
+                          { key: "update", label: t("modules:actions_menu.update"), icon: <EditOutlinedIcon />, onClick: () => handleOpenEditGroupModal(group) },
+                          { key: "toggle", label: t(group.is_active ? "modules:deactivate" : "modules:activate"), disabled: group.is_active === undefined, onClick: () => handleRequestToggleActiveGroup(group) },
+                          { key: "delete", label: t("modules:actions_menu.delete"), icon: <DeleteOutlinedIcon />, color: "error", onClick: () => requestDeleteGroup(group) },
+                        ]}
+                      />
                     </DragOrderCard>
                   ))}
                 </Box>
               ) : (
-                <TableContainer component={Paper} elevation={0}>
-                  <Table size="small">
-                    <TableHead
-                      sx={{
-                        bgcolor: "primary.main",
-                        "& th": {
-                          fontWeight: "bold",
-                          color: "primary.contrastText",
-                        },
-                      }}
-                    >
+                <CatalogTableScroll tabIndex={0} role="region" aria-label={t("modules:groups.table_region")}>
+                  <CatalogDataTable aria-labelledby={groupHeading} sx={{ minWidth: 820 }}>
+                    <colgroup>
+                      {isOrdering && <col style={{ width: 56 }} />}
+                      <col style={{ width: 164 }} /><col style={{ width: 62 }} /><col />
+                      <col style={{ width: "23%" }} /><col style={{ width: 112 }} /><col style={{ width: 86 }} />
+                    </colgroup>
+                    <TableHead>
                       <TableRow>
                         {isOrdering && <DragHandleCell variant="head">{t("modules:ordering.drag_column")}</DragHandleCell>}
-                        <TableCell>
-                          {t("modules:groups.table.id", "Id")}
-                        </TableCell>
-                        <TableCell align="center">
-                          {t("modules:groups.table.icon", "Ícono")}
-                        </TableCell>
-                        <TableCell>
-                          {t("modules:groups.table.name", "Nombre del Grupo")}
-                        </TableCell>
-                        <TableCell>
-                          {t("modules:groups.table.key", "Identificador")}
-                        </TableCell>
-                        <TableCell>
-                          {t("modules:groups.table.active", "Activo")}
-                        </TableCell>
-                        <TableCell align="center">
-                          {t("modules:groups.table.actions", "Acciones")}
-                        </TableCell>
+                        <TableCell>{t("modules:groups.table.id")}</TableCell>
+                        <TableCell align="center">{t("modules:groups.table.icon")}</TableCell>
+                        <TableCell>{t("modules:groups.table.name")}</TableCell>
+                        <TableCell>{t("modules:groups.table.key")}</TableCell>
+                        <TableCell>{t("modules:groups.table.active")}</TableCell>
+                        <TableCell align="center">{t("modules:groups.table.actions")}</TableCell>
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {!isLoadingGroups &&
-                      !isErrorGroups &&
-                      groupsList.length === 0 ? (
-                        <TableRow>
-                          <TableCell
-                            colSpan={isOrdering ? 7 : 6}
-                            align="center"
-                            sx={{ py: 4, color: "text.secondary" }}
-                          >
-                            <Box
-                              sx={{
-                                display: "flex",
-                                flexDirection: "column",
-                                alignItems: "center",
-                                gap: 1,
-                              }}
-                            >
-                              <CategoryOutlinedIcon
-                                sx={{ fontSize: 36, color: "text.disabled" }}
-                              />
-                              <Typography
-                                variant="body1"
-                                color="text.secondary"
-                              >
-                                {t(
-                                  "modules:groups.empty_state.title",
-                                  "No hay grupos de módulos disponibles",
-                                )}
-                              </Typography>
-                              <Typography
-                                variant="body2"
-                                color="text.disabled"
-                                sx={{ maxWidth: 360 }}
-                              >
-                                {t(
-                                  "modules:groups.empty_state.description",
-                                  "No se encontraron grupos actualmente. Comience agregando uno nuevo.",
-                                )}
-                              </Typography>
-                              <Button
-                                variant="contained"
-                                size="small"
-                                color="primary"
-                                startIcon={<AddCircleOutlinedIcon />}
-                                onClick={handleOpenCreateGroupModal}
-                                disabled={isCrudBusyGroups}
-                                sx={(theme) => ({
-                                  mt: 0.5,
-                                  borderRadius: 2,
-                                  color: theme.palette.primary.contrastText,
-                                })}
-                              >
-                                {t(
-                                  "modules:groups.empty_state.cta",
-                                  "Crear primer grupo",
-                                )}
-                              </Button>
+                      {groupsList.map((group) => (
+                        <DragOrderTableRow key={group.id} hover {...dragRowProps("group", group.id)}>
+                          {isOrdering && <DragHandleCell>{renderDragHandle("group", group.id)}</DragHandleCell>}
+                          <TableCell sx={{ ...code, whiteSpace: "nowrap", px: 1 }}>{group.id}</TableCell>
+                          <TableCell align="center">{recordIcon("group", group.key, group.icon)}</TableCell>
+                          <TableCell component="th" scope="row" sx={{ fontWeight: 600 }}>
+                            <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+                              <Box component="span" sx={{ minWidth: 0 }}>{getGroupDisplayName(group)}</Box>
+                              {!isOrdering && (
+                                <Tooltip title={groupFilterLabel(group.id)} arrow>
+                                  <span>
+                                    <IconButton aria-label={groupFilterLabel(group.id)} onClick={() => handleQuickFilterByGroup(group.id)}
+                                      disabled={isCrudBusyGroups || isCrudBusyModules} sx={{ width: 44, height: 44 }}>
+                                      <FilterAltOutlinedIcon fontSize="small" />
+                                    </IconButton>
+                                  </span>
+                                </Tooltip>
+                              )}
                             </Box>
                           </TableCell>
-                        </TableRow>
-                      ) : (
-                        groupsList.map((g) => {
-                          const displayName = getGroupDisplayName(g);
-                          const isRowActive = g.is_active ?? true;
-                          const isFiltered = appliedFilterGroupIds.includes(
-                            g.id,
-                          );
-
-                          return (
-                            <DragOrderTableRow
-                              key={g.id} {...dragRowProps("group", g.id)}
-                              hover
-                              sx={{
-                                bgcolor: isFiltered
-                                  ? "action.selected"
-                                  : "inherit",
-                                "&:last-child td, &:last-child th": {
-                                  border: 0,
-                                },
-                              }}
-                            >
-                              {isOrdering && <DragHandleCell>{renderDragHandle("group", g.id)}</DragHandleCell>}
-                              <TableCell
-                                sx={{
-                                  color: "text.secondary",
-                                  fontSize: "0.8125rem",
-                                  fontFamily: "monospace",
-                                }}
-                              >
-                                <Box
-                                  sx={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                    gap: 1,
-                                  }}
-                                >
-                                  {g.id.includes("-")
-                                    ? `${g.id.split("-")[0]}...`
-                                    : g.id}
-                                </Box>
-                              </TableCell>
-                              <TableCell align="center">
-                                <Tooltip
-                                  title={
-                                    g.icon
-                                      ? `${g.icon}`
-                                      : t(
-                                          "modules:form.default_icon",
-                                          "Ícono por defecto",
-                                        )
-                                  }
-                                  arrow
-                                  placement="top"
-                                >
-                                  <Box
-                                    sx={{
-                                      display: "inline-flex",
-                                      alignItems: "center",
-                                      justifyContent: "center",
-                                      color: "primary.main",
-                                    }}
-                                    data-testid={`group-icon-${g.key}`}
-                                  >
-                                    {getGroupIcon(g.key, g.icon)}
-                                  </Box>
-                                </Tooltip>
-                              </TableCell>
-                              <TableCell>
-                                <Box
-                                  sx={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                    gap: 1,
-                                  }}
-                                >
-                                  <Typography
-                                    variant="body2"
-                                    sx={{ fontWeight: "medium" }}
-                                  >
-                                    {displayName}
-                                  </Typography>
-                                  {showModules && !isOrdering && (
-                                    <Tooltip
-                                      title={
-                                        isFiltered
-                                          ? t(
-                                              "modules:groups.view_all",
-                                              "Ver todos",
-                                            )
-                                          : t(
-                                              "modules:groups.filter_by_group",
-                                              "Filtrar módulos de este grupo",
-                                            )
-                                      }
-                                    >
-                                      <Box
-                                        component="span"
-                                        sx={{ display: "inline-flex" }}
-                                      >
-                                        <IconButton
-                                          size="small"
-                                          color={
-                                            isFiltered ? "primary" : "default"
-                                          }
-                                          onClick={() => {
-                                            if (isFiltered) {
-                                              setAppliedFilterGroupIds((prev) =>
-                                                prev.filter(
-                                                  (id) => id !== g.id,
-                                                ),
-                                              );
-                                            } else {
-                                              handleQuickFilterByGroup(g.id);
-                                            }
-                                          }}
-                                          sx={{ p: 0.25 }}
-                                        >
-                                          <FilterAltOutlinedIcon
-                                            sx={{ fontSize: "1rem" }}
-                                          />
-                                        </IconButton>
-                                      </Box>
-                                    </Tooltip>
-                                  )}
-                                </Box>
-                              </TableCell>
-                              <TableCell>
-                                <KeyBadge>{g.key}</KeyBadge>
-                              </TableCell>
-                              <TableCell>
-                                <Chip
-                                  label={
-                                    isRowActive
-                                      ? t("modules:yes")
-                                      : t("modules:no")
-                                  }
-                                  color={isRowActive ? "success" : "error"}
-                                  size="small"
-                                  variant={isRowActive ? "filled" : "outlined"}
-                                  sx={
-                                    isRowActive
-                                      ? { color: "success.contrastText" }
-                                      : {}
-                                  }
-                                />
-                              </TableCell>
-                              <TableCell align="center">
-                                <IconButton
-                                  size="small"
-                                  color="primary"
-                                  aria-label={t("modules:groups.table.actions")}
-                                  onClick={(e) =>
-                                    handleOpenGroupActionMenu(e, g)
-                                  }
-                                  disabled={isCrudBusyGroups}
-                                >
-                                  <MoreVertIcon fontSize="small" />
-                                </IconButton>
-                              </TableCell>
-                            </DragOrderTableRow>
-                          );
-                        })
-                      )}
+                          <TableCell sx={code}>{group.key}</TableCell>
+                          <TableCell>{status(group.is_active)}</TableCell>
+                          <TableCell align="center">
+                            <IconButton
+                              id={rowActionId("group", group.id)}
+                              aria-label={t("modules:row_actions", { name: getGroupDisplayName(group) })}
+                              aria-haspopup="menu"
+                              aria-expanded={targetGroup?.id === group.id || undefined}
+                              aria-controls={targetGroup?.id === group.id ? "module-catalog-group-menu" : undefined}
+                              onClick={(event) => handleOpenGroupActionMenu(event, group)}
+                              disabled={isCrudBusyGroups}
+                              sx={{ width: 44, height: 44 }}
+                            ><MoreVertIcon /></IconButton>
+                          </TableCell>
+                        </DragOrderTableRow>
+                      ))}
                     </TableBody>
-                  </Table>
-                </TableContainer>
+                  </CatalogDataTable>
+                </CatalogTableScroll>
               )}
-            </Skeleton>
-            <ListPagination
-              getItemAriaLabel={(type) => t(`modules:pagination.${type}`)}
-              component="div"
-              count={totalGroupsCount}
-              page={pageGroups}
-              onPageChange={(_, newPage) => setPageGroups(newPage)}
-              rowsPerPage={rowsPerPageGroups}
-              onRowsPerPageChange={(e) => {
-                setRowsPerPageGroups(parseInt(e.target.value, 10));
-                setPageGroups(0);
-              }}
-              rowsPerPageOptions={[5, 10, 20]}
-              disabled={isDragging || isBusyGroups || isLocatingOrder || needsOrderRecovery}
-              labelRowsPerPage={t("core:pagination.rows_per_page")}
-              labelDisplayedRows={({ from, to, count }) =>
-                `${from}–${to} ${t("core:pagination.of")} ${
-                  count !== -1
-                    ? count
-                    : `${t("core:pagination.more_than")} ${to}`
-                }`
-              }
-            />
+            </ModuleCatalogResults>
           </Collapse>
-        </GroupsSectionCard>
+        </CatalogSection>
       )}
 
-      {/* ========================================================================= */}
-      {/* MODULES TABLE SECTION                                                     */}
-      {/* ========================================================================= */}
-      {showModules && (
-        <Box>
-          {!isOrdering && (
-          <FilterRow>
-            <Filter
-              disabled={isCrudBusyModules}
-              applyDisabled={isBusyModules}
-              onOpen={() => setDraftFilterActive(appliedFilterActive)}
-                onFilter={handleApplyFilters}
-              onClear={handleClearFilters}
-              activeCount={activeFiltersCount}
-              title={t("modules:filter_modal_title")}
-              subtitle={t("modules:filter_modal_subtitle")}
-            >
-              <SelectMultipleInput
-                label={t("modules:table.key")}
-                options={keyFilterOptions}
-                value={draftFilterKeys}
-                onChange={setDraftFilterKeys}
-                placeholder={t("modules:form.key_placeholder")}
-                disabled={
-                  isBusyModules || isLoadingAllModules || isFetchingAllModules
-                }
-              />
-
-              <SelectMultipleInput
-                label={t("modules:form.group", "Grupo")}
-                options={groupFilterOptions}
-                value={draftFilterGroupIds}
-                onChange={setDraftFilterGroupIds}
-                placeholder={t("modules:form.group_placeholder")}
-                disabled={
-                  isBusyModules || isLoadingAllGroups || isFetchingAllGroups
-                }
-              />
-
-              <ActiveStatusSelect
-                value={draftFilterActive === null ? "all" : draftFilterActive ? "active" : "inactive"}
-                onChange={(value) => setDraftFilterActive(value === "all" ? null : value === "active")}
-                disabled={isCrudBusyModules}
-              />
-            </Filter>
-          </FilterRow>
-          )}
-
-          {!isOrdering && activeFiltersCount > 0 && (
-            <ActiveFilters>
-              {appliedFilterKeys.map((key) => {
-                const matched = allModulesResponse?.data?.find(
-                  (m) => m.key === key,
-                );
-                const label = matched ? getModuleDisplayName(matched) : key;
-                return (
-                  <FilterChips
-                    disabled={isCrudBusyModules}
-                    key={`mod-key-${key}`}
-                    label={t("modules:filter_chips.key", {
-                      value: label !== "-" ? `${label} (${key})` : key,
-                    })}
-                    onAction={() => {
-                      setAppliedFilterKeys((prev) =>
-                        prev.filter((k) => k !== key),
-                      );
-                      setPage(0);
-                    }}
-                  />
-                );
-              })}
-              {appliedFilterGroupIds.map((groupId) => {
-                const matched = allGroupsResponse?.data?.find(
-                  (g) => g.id === groupId,
-                );
-                const groupName = matched
-                  ? getGroupDisplayName(matched)
-                  : groupId;
-                const displayLabel =
-                  matched && groupName !== "-" && groupName !== matched.key
-                    ? `${groupName} (${matched.key})`
-                    : groupName;
-
-                return (
-                  <FilterChips
-                    disabled={isCrudBusyModules}
-                    key={`mod-group-${groupId}`}
-                    label={t("modules:filter_chips.group", {
-                      value: displayLabel,
-                    })}
-                    onAction={() => {
-                      setAppliedFilterGroupIds((prev) =>
-                        prev.filter((id) => id !== groupId),
-                      );
-                      setPage(0);
-                    }}
-                  />
-                );
-              })}
-              {appliedFilterActive !== null && (
-                <FilterChips
-                  disabled={isCrudBusyModules}
-                  label={
-                    appliedFilterActive
-                      ? t("modules:filter_chips.active_only")
-                      : t("modules:no")
-                  }
-                  onAction={() => {
-                    setAppliedFilterActive(null);
-                    setPage(0);
-                  }}
-                />
-              )}
-            </ActiveFilters>
-          )}
-
-          {isErrorModules && (
-            <Box sx={{ mb: 2.5 }}>
-              <Alert
-                severity="error"
-                action={
-                  <Button
-                    color="inherit"
-                    size="small"
-                    disabled={isFetchingModules}
-                    onClick={() => refetchModules()}
-                  >
-                    {t("core:retry", "Reintentar")}
-                  </Button>
-                }
-              >
-                <AlertTitle>
-                  {t(
-                    "modules:error_state.title",
-                    "Error al cargar los módulos",
-                  )}
-                </AlertTitle>
-                {modulesError instanceof Error
-                  ? (i18n.exists(modulesError.message) ? i18n.t(modulesError.message) : modulesError.message)
-                  : t(
-                      "modules:error_state.description",
-                      "No se pudo obtener el listado de módulos desde el servidor.",
-                    )}
-              </Alert>
-            </Box>
-          )}
-
-          <TableTopBar>
-            {!isOrdering && (
-            <Box sx={{ width: { xs: "100%", sm: "360px" } }}>
+      {renderModules && (
+        <CatalogSection aria-labelledby={moduleHeading}>
+          <CatalogSectionTitle id={moduleHeading} tabIndex={-1}>{t("modules:catalog_title")}</CatalogSectionTitle>
+          {!isOrdering && <CatalogToolbar sx={{ mb: 0 }}>
               <InputSearch
+                variant="outlined"
                 value={searchTerm}
-                onChange={(val) => {
-                  setSearchTerm(val);
-                  setPage(0);
-                }}
+                onChange={(value) => { setSearchTerm(value); setPage(0); }}
                 placeholder={t("modules:search_placeholder")}
                 fullWidth
                 disabled={isCrudBusyModules}
               />
-            </Box>
-            )}
-            <Button
-              variant="contained"
-              color="primary"
-              startIcon={<AddCircleOutlinedIcon />}
-              onClick={handleOpenCreateModal}
-              disabled={isCrudBusyModules}
-              sx={(theme) => ({
-                borderRadius: 2,
-                color: theme.palette.primary.contrastText,
-                minHeight: { xs: 44, sm: 36 },
-              })}
-            >
-              {t("modules:new_module")}
-            </Button>
-          </TableTopBar>
-
-          <StyledTableContainer>
-            <Skeleton loading={isLoadingModules} name="modules-table">
-              {isFetchingModules && !isLoadingModules && (
-                <LinearProgress sx={{ height: 3 }} />
-              )}
-              {isMobile ? (
-                <Box
-                  sx={{ p: 2, display: "grid", gap: 2 }}
-                  aria-label={t("modules:title")}
+            <Box>
+                <Filter
+                  disabled={isCrudBusyModules}
+                  applyDisabled={isBusyModules}
+                  onOpen={() => {
+                    setDraftFilterKeys(appliedFilterKeys);
+                    setDraftFilterGroupIds(appliedFilterGroupIds);
+                    setDraftFilterActive(appliedFilterActive);
+                  }}
+                  onFilter={handleApplyFilters}
+                  onClear={handleClearFilters}
+                  activeCount={activeFiltersCount}
+                  title={t("modules:filter_modal_title")}
+                  subtitle={t("modules:filter_modal_subtitle")}
                 >
-                  {!isErrorModules &&
-                    !isLoadingModules &&
-                    modulesList.length === 0 && (
-                      <Box sx={{ textAlign: "center", py: 3 }}>
-                        <Typography>
-                          {t("modules:empty_state.title")}
-                        </Typography>
-                        <Typography
-                          variant="body2"
-                          color="text.secondary"
-                          sx={{ my: 2 }}
-                        >
-                          {t("modules:empty_state.description")}
-                        </Typography>
-                        <Button
-                          fullWidth
-                          variant="contained"
-                          disabled={isCrudBusyModules}
-                          onClick={handleOpenCreateModal}
-                        >
-                          {t("modules:empty_state.cta")}
-                        </Button>
+                  <SelectMultipleInput
+                    label={t("modules:table.key")}
+                    options={keyFilterOptions}
+                    value={draftFilterKeys}
+                    onChange={setDraftFilterKeys}
+                    placeholder={t("modules:form.key_placeholder")}
+                    disabled={isBusyModules || isLoadingAllModules || isFetchingAllModules}
+                  />
+                  <SelectMultipleInput
+                    label={t("modules:form.group")}
+                    options={groupFilterOptions}
+                    value={draftFilterGroupIds}
+                    onChange={setDraftFilterGroupIds}
+                    placeholder={t("modules:form.group_placeholder")}
+                    disabled={isBusyModules || isLoadingAllGroups || isFetchingAllGroups}
+                  />
+                  <ActiveStatusSelect
+                    value={draftFilterActive === null ? "all" : draftFilterActive ? "active" : "inactive"}
+                    onChange={(value) => setDraftFilterActive(value === "all" ? null : value === "active")}
+                    disabled={isCrudBusyModules}
+                  />
+                </Filter>
+            </Box>
+            <Button variant="contained" startIcon={<AddCircleOutlinedIcon />} onClick={handleOpenCreateModal}
+              disabled={isCrudBusyModules} sx={createSize}>{t("modules:new_module")}</Button>
+          </CatalogToolbar>}
+
+          {!isOrdering && activeFiltersCount > 0 && (
+            <CatalogFilters sx={{ mb: 0 }}>
+              {appliedFilterKeys.map((key) => {
+                const option = keyFilterOptions.find((entry) => entry.value === key);
+                return <FilterChips key={key} disabled={isCrudBusyModules} label={t("modules:filter_chips.key", { value: option?.label ?? key })}
+                  onAction={() => { setAppliedFilterKeys((items) => items.filter((item) => item !== key)); setPage(0); }} />;
+              })}
+              {appliedFilterGroupIds.map((id) => {
+                const option = groupFilterOptions.find((entry) => entry.value === id);
+                const group = groupsList.find((entry) => entry.id === id);
+                return <FilterChips key={`group-${id}`} disabled={isCrudBusyModules} label={t("modules:filter_chips.group", { value: option?.label ?? (group ? getGroupDisplayName(group) : id) })}
+                  onAction={() => { setAppliedFilterGroupIds((items) => items.filter((item) => item !== id)); setPage(0); }} />;
+              })}
+              {appliedFilterActive !== null && (
+                <FilterChips
+                  disabled={isCrudBusyModules}
+                  label={t(appliedFilterActive ? "modules:filter_chips.active_only" : "modules:status.inactive_only")}
+                  onAction={() => { setAppliedFilterActive(null); setPage(0); }}
+                />
+              )}
+            </CatalogFilters>
+          )}
+
+          <ModuleCatalogResults
+            scope="module"
+            count={modulesList.length}
+            total={modulesResponse ? totalModulesCount : undefined}
+            page={page}
+            pageSize={rowsPerPage}
+            pageSizes={[5, 10, 25, 50]}
+            loading={isLoadingModules}
+            fetching={isFetchingModules}
+            disabled={isBusyModules || pageLocked}
+            ordering={isOrdering}
+            error={readError(isErrorModules, modulesError)}
+            onRetry={() => { void refetchModules(); }}
+            onCreate={handleOpenCreateModal}
+            onPage={setPage}
+            onPageSize={(size) => { setRowsPerPage(size); setPage(0); }}
+          >
+            {isMobile ? (
+              <Box sx={{ display: "grid", gap: 1.5, py: 1.5 }}>
+                {modulePages.map((rows) => {
+                  const first = rows[0];
+                  const headingId = `module-catalog-parent-${first.id}`;
+                  return (
+                    <Box component="section" key={first.id} aria-labelledby={headingId}>
+                      <GroupSectionHeading id={headingId}>{getGroupDisplayName(first.module_group)}</GroupSectionHeading>
+                      <Box role="list" sx={{ display: "grid", gap: 1.5 }}>
+                        {rows.map((module) => (
+                          <DragOrderCard key={module.id} role="listitem" {...dragRowProps("module", module.id)}>
+                            <MobileRecordCard
+                              title={getModuleDisplayName(module)}
+                              disabled={isCrudBusyModules}
+                              actionsTriggerId={rowActionId("module", module.id)}
+                              leadingAction={renderDragHandle("module", module.id)}
+                              status={recordStatus("module", module)}
+                              fields={[
+                                { key: "id", label: t("modules:table.id"), value: module.id },
+                                { key: "key", label: t("modules:table.key"), value: module.key },
+                                { key: "link", label: t("modules:table.link"), value: module.link ?? t("modules:empty_value"), fullWidth: true },
+                              ]}
+                              primaryAction={module.link && !isOrdering ? {
+                                key: "link", label: t("modules:open_link"),
+                                onClick: () => window.open(getModuleFullUrl(module.link), "_blank", "noopener,noreferrer"),
+                              } : undefined}
+                              actions={[
+                                { key: "update", label: t("modules:actions_menu.update"), icon: <EditOutlinedIcon />, onClick: () => handleOpenEditModal(module) },
+                                { key: "toggle", label: t(module.is_active ? "modules:deactivate" : "modules:activate"), disabled: module.is_active === undefined, onClick: () => handleRequestToggleActive(module) },
+                                ...(module.link ? [{ key: "copy-link", label: t("modules:copy_link"), icon: <ContentCopyIcon />, onClick: () => handleCopyLink(getModuleFullUrl(module.link)) }] : []),
+                                { key: "delete", label: t("modules:actions_menu.delete"), icon: <DeleteOutlinedIcon />, color: "error", onClick: () => requestDeleteModule(module) },
+                              ]}
+                            />
+                          </DragOrderCard>
+                        ))}
                       </Box>
-                    )}
-                  {modulesList.map((module, index) => (
-                    <Fragment key={module.id}>
-                    {startsModuleGroup(module, modulesList[index - 1]) && renderModuleGroupHeading(module)}
-                    <DragOrderCard {...dragRowProps("module", module.id)}
-                      sx={{ display: "grid", gridTemplateColumns: isOrdering ? "44px minmax(0, 1fr)" : "minmax(0, 1fr)", alignItems: "start", gap: 1 }}>
-                    {isOrdering && renderDragHandle("module", module.id)}
-                    <MobileRecordCard
-                      key={module.id}
-                      title={getModuleDisplayName(module)}
-                      disabled={isCrudBusyModules}
-                      status={
-                        <Box
-                          sx={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: 1,
-                            mt: 1,
-                          }}
-                        >
-                          {getModuleIcon(module.key, module.icon)}
-                          <Chip
-                            size="small"
-                            label={t(
-                              module.is_active === undefined
-                                ? "modules:empty_value"
-                                : module.is_active
-                                  ? "modules:status.active"
-                                  : "modules:status.inactive",
-                            )}
-                            color={module.is_active ? "success" : "default"}
-                          />
-                        </Box>
-                      }
-                      fields={[
-                        {
-                          key: "id",
-                          label: t("modules:table.id"),
-                          value: module.id,
-                        },
-                        {
-                          key: "key",
-                          label: t("modules:table.key"),
-                          value: module.key,
-                        },
-                        {
-                          key: "link",
-                          label: t("modules:table.link"),
-                          value: module.link ?? t("modules:empty_value"),
-                        },
-                      ]}
-                      primaryAction={
-                        module.link
-                          ? {
-                              key: "link",
-                              label: t("modules:open_link"),
-                              onClick: () =>
-                                window.open(
-                                  getModuleFullUrl(module.link),
-                                  "_blank",
-                                  "noopener,noreferrer",
-                                ),
-                            }
-                          : undefined
-                      }
-                      actions={[
-                        {
-                          key: "update",
-                          label: t("modules:actions_menu.update"),
-                          icon: <EditOutlinedIcon color="primary" />,
-                          onClick: () => handleOpenEditModal(module),
-                        },
-                        {
-                          key: "toggle",
-                          disabled: module.is_active === undefined,
-                          label: t(
-                            module.is_active
-                              ? "modules:deactivate"
-                              : "modules:activate",
-                          ),
-                          onClick: () => handleRequestToggleActive(module),
-                        },
-                        ...(module.link
-                          ? [
-                              {
-                                key: "copy-link",
-                                label: t("modules:copy_link"),
-                                icon: <ContentCopyIcon />,
-                                onClick: () =>
-                                  handleCopyLink(getModuleFullUrl(module.link)),
-                              },
-                            ]
-                          : []),
-                        {
-                          key: "delete",
-                          label: t("modules:actions_menu.delete"),
-                          icon: <DeleteOutlinedIcon />,
-                          color: "error",
-                          onClick: () => requestDeleteModule(module),
-                        },
-                      ]}
-                    />
-                    </DragOrderCard>
-                    </Fragment>
-                  ))}
-                </Box>
-              ) : (
-                <TableContainer component={Paper} elevation={0}>
-                  <Table>
-                    <TableHead
-                      sx={{
-                        bgcolor: "primary.main",
-                        "& th": {
-                          color: "primary.contrastText",
-                          fontWeight: "bold",
-                        },
-                      }}
-                    >
+                    </Box>
+                  );
+                })}
+              </Box>
+            ) : (
+              <CatalogTableScroll tabIndex={0} role="region" aria-label={t("modules:table_region")}>
+                <CatalogDataTable aria-labelledby={moduleHeading} sx={{ minWidth: 990 }}>
+                  <colgroup>
+                    {isOrdering && <col style={{ width: 56 }} />}
+                    <col style={{ width: 164 }} /><col style={{ width: 62 }} /><col />
+                    <col style={{ width: "18%" }} /><col style={{ width: "23%" }} />
+                    <col style={{ width: 104 }} /><col style={{ width: 80 }} />
+                  </colgroup>
+                  <TableHead>
+                    <TableRow>
+                      {isOrdering && <DragHandleCell variant="head">{t("modules:ordering.drag_column")}</DragHandleCell>}
+                      <TableCell>{t("modules:table.id")}</TableCell>
+                      <TableCell align="center">{t("modules:table.icon")}</TableCell>
+                      <TableCell>{t("modules:table.name")}</TableCell>
+                      <TableCell>{t("modules:table.key")}</TableCell>
+                      <TableCell>{t("modules:table.link")}</TableCell>
+                      <TableCell>{t("modules:table.active")}</TableCell>
+                      <TableCell align="center">{t("modules:table.actions")}</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  {modulePages.map((rows) => (
+                    <TableBody key={rows[0].id}>
                       <TableRow>
-                        {isOrdering && <DragHandleCell variant="head">{t("modules:ordering.drag_column")}</DragHandleCell>}
-                        <TableCell>{t("modules:table.id")}</TableCell>
-                        <TableCell align="center">
-                          {t("modules:table.icon", "Ícono")}
-                        </TableCell>
-                        <TableCell>{t("modules:table.name")}</TableCell>
-                        <TableCell>{t("modules:table.key")}</TableCell>
-                        <TableCell>{t("modules:table.link", "Ruta")}</TableCell>
-                        <TableCell>{t("modules:table.active")}</TableCell>
-                        <TableCell align="center">
-                          {t("modules:table.actions")}
+                        <TableCell component="th" scope="rowgroup" colSpan={isOrdering ? 8 : 7} sx={{ py: 0 }}>
+                          <GroupSectionHeading>{getGroupDisplayName(rows[0].module_group)}</GroupSectionHeading>
                         </TableCell>
                       </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {!isLoadingModules &&
-                      !isErrorModules &&
-                      modulesList.length === 0 ? (
-                        <TableRow>
-                          <TableCell
-                            colSpan={isOrdering ? 8 : 7}
-                            align="center"
-                            sx={{ py: 6, color: "text.secondary" }}
-                          >
-                            <Box
-                              sx={{
-                                display: "flex",
-                                flexDirection: "column",
-                                alignItems: "center",
-                                gap: 1.5,
-                              }}
-                            >
-                              <ViewModuleOutlinedIcon
-                                sx={{ fontSize: 48, color: "text.disabled" }}
-                              />
-                              <Typography variant="h6" color="text.secondary">
-                                {t(
-                                  "modules:empty_state.title",
-                                  "No hay módulos disponibles",
-                                )}
-                              </Typography>
-                              <Typography
-                                variant="body2"
-                                color="text.disabled"
-                                sx={{ maxWidth: 400 }}
-                              >
-                                {t(
-                                  "modules:empty_state.description",
-                                  "No se encontraron módulos actualmente. Comience agregando uno nuevo.",
-                                )}
-                              </Typography>
-                              <Button
-                                variant="contained"
-                                size="small"
-                                color="primary"
-                                startIcon={<AddCircleOutlinedIcon />}
-                                onClick={handleOpenCreateModal}
-                                disabled={isCrudBusyModules}
-                                sx={(theme) => ({
-                                  mt: 1,
-                                  borderRadius: 2,
-                                  color: theme.palette.primary.contrastText,
-                                })}
-                              >
-                                {t(
-                                  "modules:empty_state.cta",
-                                  "Crear primer módulo",
-                                )}
-                              </Button>
-                            </Box>
-                          </TableCell>
-                        </TableRow>
-                      ) : (
-                        modulesList.map((m, index) => {
-                          const displayName = getModuleDisplayName(m);
-                          const isRowActive = m.is_active ?? true;
-
-                          return (
-                            <Fragment key={m.id}>
-                            {startsModuleGroup(m, modulesList[index - 1]) && <TableRow>
-                              <TableCell component="th" scope="rowgroup" colSpan={isOrdering ? 8 : 7} sx={{ p: 0 }}>
-                                {renderModuleGroupHeading(m)}
-                              </TableCell>
-                            </TableRow>}
-                            <DragOrderTableRow
-                              key={m.id} {...dragRowProps("module", m.id)}
-                              hover
-                              sx={{
-                                "&:last-child td, &:last-child th": {
-                                  border: 0,
-                                },
-                              }}
-                            >
-                              {isOrdering && <DragHandleCell>{renderDragHandle("module", m.id)}</DragHandleCell>}
-                              <TableCell
-                                sx={{
-                                  color: "text.secondary",
-                                  fontSize: "0.875rem",
-                                  fontFamily: "monospace",
-                                }}
-                              >
-                                <Box
-                                  sx={{
-                                    display: "flex",
-                                    alignItems: "center",
-                                    gap: 1,
-                                  }}
-                                >
-                                  {m.id.includes("-")
-                                    ? `${m.id.split("-")[0]}...`
-                                    : m.id}
-                                </Box>
-                              </TableCell>
-                              <TableCell align="center">
-                                <Tooltip
-                                  title={
-                                    m.icon
-                                      ? `${m.icon}`
-                                      : t(
-                                          "modules:form.default_icon",
-                                          "Ícono por defecto",
-                                        )
-                                  }
-                                  arrow
-                                  placement="top"
-                                >
-                                  <Box
-                                    sx={{
-                                      display: "inline-flex",
-                                      alignItems: "center",
-                                      justifyContent: "center",
-                                      color: "primary.main",
-                                    }}
-                                    data-testid={`module-icon-${m.key}`}
-                                  >
-                                    {getModuleIcon(m.key, m.icon)}
-                                  </Box>
-                                </Tooltip>
-                              </TableCell>
-                              <TableCell>
-                                <Typography
-                                  variant="body2"
-                                  sx={{ fontWeight: "medium" }}
-                                >
-                                  {displayName}
+                      {rows.map((module) => (
+                        <DragOrderTableRow key={module.id} hover {...dragRowProps("module", module.id)}>
+                          {isOrdering && <DragHandleCell>{renderDragHandle("module", module.id)}</DragHandleCell>}
+                          <TableCell sx={{ ...code, whiteSpace: "nowrap", px: 1 }}>{module.id}</TableCell>
+                          <TableCell align="center">{recordIcon("module", module.key, module.icon)}</TableCell>
+                          <TableCell component="th" scope="row" sx={{ fontWeight: 600 }}>{getModuleDisplayName(module)}</TableCell>
+                          <TableCell sx={code}>{module.key}</TableCell>
+                          <TableCell>
+                            {module.link ? (
+                              <Box sx={{ display: "flex", gap: 0.5, alignItems: "center", minWidth: 0 }}>
+                                <LinkOutlinedIcon fontSize="small" color="primary" />
+                                <Typography component="a" href={getModuleFullUrl(module.link)} target="_blank" rel="noopener noreferrer"
+                                  sx={{ ...code, color: "primary.main", minWidth: 0 }} title={getModuleFullUrl(module.link)}>
+                                  {module.link}
                                 </Typography>
-                              </TableCell>
-                              <TableCell>
-                                <KeyBadge>{m.key}</KeyBadge>
-                              </TableCell>
-                              <TableCell>
-                                {m.link ? (
-                                  <Box
-                                    sx={{
-                                      display: "inline-flex",
-                                      alignItems: "center",
-                                      gap: 0.5,
-                                    }}
-                                  >
-                                    <Typography
-                                      component="a"
-                                      href={getModuleFullUrl(m.link)}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      variant="body2"
-                                      sx={{
-                                        color: "primary.main",
-                                        textDecoration: "none",
-                                        "&:hover": {
-                                          textDecoration: "underline",
-                                        },
-                                        fontFamily: "monospace",
-                                        fontSize: "0.8125rem",
-                                        display: "inline-flex",
-                                        alignItems: "center",
-                                        gap: 0.5,
-                                        maxWidth: 220,
-                                        overflow: "hidden",
-                                        textOverflow: "ellipsis",
-                                        whiteSpace: "nowrap",
-                                      }}
-                                      title={getModuleFullUrl(m.link)}
-                                    >
-                                      <LinkOutlinedIcon
-                                        sx={{
-                                          fontSize: "0.95rem",
-                                          flexShrink: 0,
-                                        }}
-                                      />
-                                      {getModuleFullUrl(m.link)}
-                                    </Typography>
-                                    <Tooltip
-                                      title={t(
-                                        "modules:copy_link",
-                                        "Copiar enlace",
-                                      )}
-                                      arrow
-                                      placement="top"
-                                    >
-                                      <Box
-                                        component="span"
-                                        sx={{ display: "inline-flex" }}
-                                      >
-                                        <IconButton
-                                          size="small"
-                                          onClick={() =>
-                                            handleCopyLink(
-                                              getModuleFullUrl(m.link),
-                                            )
-                                          }
-                                          aria-label={t(
-                                            "modules:copy_link",
-                                            "Copiar enlace",
-                                          )}
-                                          sx={{ p: 0.25 }}
-                                        >
-                                          <ContentCopyIcon
-                                            sx={{ fontSize: "0.875rem" }}
-                                          />
-                                        </IconButton>
-                                      </Box>
-                                    </Tooltip>
-                                  </Box>
-                                ) : (
-                                  t("modules:empty_value", "-")
-                                )}
-                              </TableCell>
-                              <TableCell>
-                                <Chip
-                                  label={
-                                    isRowActive
-                                      ? t("modules:yes")
-                                      : t("modules:no")
-                                  }
-                                  color={isRowActive ? "success" : "error"}
-                                  size="small"
-                                  variant={isRowActive ? "filled" : "outlined"}
-                                  sx={
-                                    isRowActive
-                                      ? { color: "success.contrastText" }
-                                      : {}
-                                  }
-                                />
-                              </TableCell>
-                              <TableCell align="center">
-                                <IconButton
-                                  size="small"
-                                  color="primary"
-                                  aria-label={t("modules:table.actions")}
-                                  onClick={(e) => handleOpenActionMenu(e, m)}
-                                  disabled={isCrudBusyModules}
-                                >
-                                  <MoreVertIcon fontSize="small" />
-                                </IconButton>
-                              </TableCell>
-                            </DragOrderTableRow>
-                            </Fragment>
-                          );
-                        })
-                      )}
+                                <Tooltip title={t("modules:copy_link")} arrow>
+                                  <span>
+                                    <IconButton aria-label={t("modules:copy_link")} onClick={() => handleCopyLink(getModuleFullUrl(module.link))}
+                                      disabled={isCrudBusyModules} sx={{ width: 44, height: 44 }}>
+                                      <ContentCopyIcon fontSize="small" />
+                                    </IconButton>
+                                  </span>
+                                </Tooltip>
+                              </Box>
+                            ) : t("modules:empty_value")}
+                          </TableCell>
+                          <TableCell>{status(module.is_active)}</TableCell>
+                          <TableCell align="center">
+                            <IconButton
+                              id={rowActionId("module", module.id)}
+                              aria-label={t("modules:row_actions", { name: getModuleDisplayName(module) })}
+                              aria-haspopup="menu"
+                              aria-expanded={targetModule?.id === module.id || undefined}
+                              aria-controls={targetModule?.id === module.id ? "module-catalog-module-menu" : undefined}
+                              onClick={(event) => handleOpenActionMenu(event, module)}
+                              disabled={isCrudBusyModules}
+                              sx={{ width: 44, height: 44 }}
+                            ><MoreVertIcon /></IconButton>
+                          </TableCell>
+                        </DragOrderTableRow>
+                      ))}
                     </TableBody>
-                  </Table>
-                </TableContainer>
-              )}
-            </Skeleton>
-            <ListPagination
-              getItemAriaLabel={(type) => t(`modules:pagination.${type}`)}
-              component="div"
-              count={totalModulesCount}
-              page={page}
-              onPageChange={(_, newPage) => setPage(newPage)}
-              rowsPerPage={rowsPerPage}
-              onRowsPerPageChange={(e) => {
-                setRowsPerPage(parseInt(e.target.value, 10));
-                setPage(0);
-              }}
-              rowsPerPageOptions={[5, 10, 25, 50]}
-              disabled={isDragging || isBusyModules || isLocatingOrder || needsOrderRecovery}
-              labelRowsPerPage={t("core:pagination.rows_per_page")}
-              labelDisplayedRows={({ from, to, count }) =>
-                `${from}–${to} ${t("core:pagination.of")} ${
-                  count !== -1
-                    ? count
-                    : `${t("core:pagination.more_than")} ${to}`
-                }`
-              }
-            />
-          </StyledTableContainer>
-        </Box>
+                  ))}
+                </CatalogDataTable>
+              </CatalogTableScroll>
+            )}
+          </ModuleCatalogResults>
+        </CatalogSection>
       )}
 
       {/* Module Row Actions Menu */}
       <Menu
+        id="module-catalog-module-menu"
         anchorEl={actionMenuAnchor}
-        open={Boolean(actionMenuAnchor)}
+        open={Boolean(actionMenuAnchor && !isMobile)}
         onClose={handleCloseActionMenu}
         transformOrigin={{ horizontal: "right", vertical: "top" }}
         anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
         slotProps={{
-          paper: {
-            sx: (theme) => ({
-              borderRadius: 2,
-              minWidth: 140,
-              boxShadow: theme.shadows[3],
-              border: `1px solid ${
-                theme.palette.border?.default ?? theme.palette.divider
-              }`,
-            }),
-          },
-          list: {
-            sx: {
-              display: "flex",
-              flexDirection: "column",
-              gap: "8px",
-              p: 1,
-            },
-          },
+          paper: { sx: { minWidth: 160 } },
+          list: { "aria-labelledby": actionMenuAnchor?.id },
+          transition: { onExited: handleCloseActionMenu },
         }}
       >
         <MenuItem
           onClick={() => handleOpenEditModal()}
-          sx={{ borderRadius: 1 }}
           disabled={isCrudBusyModules}
         >
           <ListItemIcon>
@@ -2178,10 +1428,10 @@ const Modules: FC = () => {
           </ListItemIcon>
           <ListItemText primary={t("modules:actions_menu.update")} />
         </MenuItem>
-        {targetModule && (
+        {targetModule && targetModule.is_active !== undefined && (
           <MenuItem
             onClick={() => handleRequestToggleActive(targetModule)}
-            sx={{ borderRadius: 1 }}
+            divider
             disabled={isCrudBusyModules}
           >
             <ListItemIcon>
@@ -2207,7 +1457,7 @@ const Modules: FC = () => {
           <MenuItem
             onClick={() => requestDeleteModule(targetModule)}
             disabled={isCrudBusyModules}
-            sx={{ borderRadius: 1, color: "error.main" }}
+            sx={{ color: "error.main" }}
           >
             <ListItemIcon>
               <DeleteOutlinedIcon
@@ -2222,35 +1472,20 @@ const Modules: FC = () => {
 
       {/* Module Group Row Actions Menu */}
       <Menu
+        id="module-catalog-group-menu"
         anchorEl={groupActionMenuAnchor}
-        open={Boolean(groupActionMenuAnchor)}
+        open={Boolean(groupActionMenuAnchor && !isMobile)}
         onClose={handleCloseGroupActionMenu}
         transformOrigin={{ horizontal: "right", vertical: "top" }}
         anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
         slotProps={{
-          paper: {
-            sx: (theme) => ({
-              borderRadius: 2,
-              minWidth: 140,
-              boxShadow: theme.shadows[3],
-              border: `1px solid ${
-                theme.palette.border?.default ?? theme.palette.divider
-              }`,
-            }),
-          },
-          list: {
-            sx: {
-              display: "flex",
-              flexDirection: "column",
-              gap: "8px",
-              p: 1,
-            },
-          },
+          paper: { sx: { minWidth: 160 } },
+          list: { "aria-labelledby": groupActionMenuAnchor?.id },
+          transition: { onExited: handleCloseGroupActionMenu },
         }}
       >
         <MenuItem
           onClick={() => handleOpenEditGroupModal()}
-          sx={{ borderRadius: 1 }}
           disabled={isCrudBusyGroups}
         >
           <ListItemIcon>
@@ -2258,10 +1493,10 @@ const Modules: FC = () => {
           </ListItemIcon>
           <ListItemText primary={t("modules:actions_menu.update")} />
         </MenuItem>
-        {targetGroup && (
+        {targetGroup && targetGroup.is_active !== undefined && (
           <MenuItem
             onClick={() => handleRequestToggleActiveGroup(targetGroup)}
-            sx={{ borderRadius: 1 }}
+            divider
             disabled={isCrudBusyGroups}
           >
             <ListItemIcon>
@@ -2287,7 +1522,7 @@ const Modules: FC = () => {
           <MenuItem
             onClick={() => requestDeleteGroup(targetGroup)}
             disabled={isCrudBusyGroups}
-            sx={{ borderRadius: 1, color: "error.main" }}
+            sx={{ color: "error.main" }}
           >
             <ListItemIcon>
               <DeleteOutlinedIcon
@@ -2302,6 +1537,9 @@ const Modules: FC = () => {
 
       <ConfirmDialog
         open={Boolean(moduleToDelete)}
+        autoFocusCancel
+        closeOnEscape
+        onExited={returnLayerFocus}
         onClose={() => {
           if (!deleteModuleMutation.isPending) setModuleToDelete(null);
         }}
@@ -2323,6 +1561,9 @@ const Modules: FC = () => {
       </ConfirmDialog>
       <ConfirmDialog
         open={Boolean(groupToDelete)}
+        autoFocusCancel
+        closeOnEscape
+        onExited={returnLayerFocus}
         onClose={() => {
           if (!deleteGroupMutation.isPending) setGroupToDelete(null);
         }}
@@ -2346,9 +1587,13 @@ const Modules: FC = () => {
       {/* Confirm Toggle Active Dialog for Module */}
       <ConfirmDialog
         open={isConfirmToggleOpen}
+        autoFocusCancel
+        closeOnEscape
+        onExited={returnLayerFocus}
         onClose={handleCloseConfirmToggle}
         onConfirm={handleConfirmToggleActive}
         isLoading={isMutatingModule}
+        confirmDisabled={isBusyModules}
         title={
           (moduleToToggle?.is_active ?? true)
             ? t("modules:confirm_deactivate_title")
@@ -2357,10 +1602,10 @@ const Modules: FC = () => {
         message={
           (moduleToToggle?.is_active ?? true)
             ? t("modules:confirm_deactivate_message", {
-                name: moduleToToggle?.key,
+                name: moduleToToggle ? getModuleDisplayName(moduleToToggle) : "",
               })
             : t("modules:confirm_activate_message", {
-                name: moduleToToggle?.key,
+                name: moduleToToggle ? getModuleDisplayName(moduleToToggle) : "",
               })
         }
         confirmText={
@@ -2369,14 +1614,22 @@ const Modules: FC = () => {
             : t("modules:activate")
         }
         cancelText={t("core:cancel")}
-      />
+      >
+        {updateModuleMutation.error && (
+          <Alert severity="error" sx={{ mt: 2 }}>{getHttpErrorMessage(updateModuleMutation.error)}</Alert>
+        )}
+      </ConfirmDialog>
 
       {/* Confirm Toggle Active Dialog for Module Group */}
       <ConfirmDialog
         open={isConfirmToggleGroupOpen}
+        autoFocusCancel
+        closeOnEscape
+        onExited={returnLayerFocus}
         onClose={handleCloseConfirmToggleGroup}
         onConfirm={handleConfirmToggleActiveGroup}
         isLoading={isMutatingGroup}
+        confirmDisabled={isBusyGroups}
         title={
           (groupToToggle?.is_active ?? true)
             ? t("modules:groups.confirm_deactivate_title")
@@ -2385,10 +1638,10 @@ const Modules: FC = () => {
         message={
           (groupToToggle?.is_active ?? true)
             ? t("modules:groups.confirm_deactivate_message", {
-                name: groupToToggle?.key,
+                name: groupToToggle ? getGroupDisplayName(groupToToggle) : "",
               })
             : t("modules:groups.confirm_activate_message", {
-                name: groupToToggle?.key,
+                name: groupToToggle ? getGroupDisplayName(groupToToggle) : "",
               })
         }
         confirmText={
@@ -2397,15 +1650,17 @@ const Modules: FC = () => {
             : t("modules:activate")
         }
         cancelText={t("core:cancel")}
-      />
+      >
+        {updateGroupMutation.error && (
+          <Alert severity="error" sx={{ mt: 2 }}>{getHttpErrorMessage(updateGroupMutation.error)}</Alert>
+        )}
+      </ConfirmDialog>
 
       {/* Module Create / Edit Modal */}
       <ModuleModal
         open={isModuleModalOpen}
-        onClose={() => {
-          setIsModuleModalOpen(false);
-          setSelectedModuleForEdit(null);
-        }}
+        onClose={() => setIsModuleModalOpen(false)}
+        onExited={returnLayerFocus}
         onSubmit={handleSaveModule}
         initialData={selectedModuleForEdit}
         isSubmitting={isMutatingModule}
@@ -2414,16 +1669,16 @@ const Modules: FC = () => {
       {/* Module Group Create / Edit Modal */}
       <ModuleGroupModal
         open={isGroupModalOpen}
-        onClose={() => {
-          setIsGroupModalOpen(false);
-          setSelectedGroupForEdit(null);
-        }}
+        onClose={() => setIsGroupModalOpen(false)}
+        onExited={returnLayerFocus}
         onSubmit={handleSaveGroup}
         initialData={selectedGroupForEdit}
         isSubmitting={isMutatingGroup}
       />
-    </Box>
+    </CatalogSurface>
   );
 };
+
+const Modules: FC = () => <EditorialThemeProvider><ModulesPage /></EditorialThemeProvider>;
 
 export default Modules;

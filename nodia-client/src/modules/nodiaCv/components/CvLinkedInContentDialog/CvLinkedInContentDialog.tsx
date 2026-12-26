@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ComponentProps } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   Alert, Box, Button, ButtonBase, Checkbox, Divider, FormControlLabel, IconButton, LinearProgress, Paper, Stack, TextField, Tooltip, Typography,
@@ -134,6 +134,7 @@ function LinkedInFormDialog({ profile, demo, onClose, read, record }: CvLinkedIn
     && launch.owner === scope[1] && launch.profileId === profile.id ? launch : null;
   const afterRebase = useRef<{ base: LinkedInContent; draft: LinkedInForm } | null>(null);
   const scrollElement = useRef<HTMLDivElement>(null);
+  const mobileScroll = useRef({ edit: 0, preview: 0 });
   const writing = useRef(false);
   const write = useWriteLinkedInContent(profile.id, demo);
   const { control, getValues, setValue, reset, handleSubmit } = useForm<LinkedInForm>({
@@ -186,14 +187,22 @@ function LinkedInFormDialog({ profile, demo, onClose, read, record }: CvLinkedIn
     afterRebase.current = null;
   }, [base, reset]);
 
+  useLayoutEffect(() => {
+    if (scrollElement.current) scrollElement.current.scrollTop = mobileScroll.current[view];
+  }, [view]);
+
   const selectLanguage = (locale: CvContentLanguage, focus = false) => {
-    if (locale !== active && scrollElement.current) scrollElement.current.scrollTop = 0;
+    if (locale !== active) {
+      mobileScroll.current = { edit: 0, preview: 0 };
+      if (scrollElement.current) scrollElement.current.scrollTop = 0;
+    }
     setLanguage(locale);
     if (focus) requestAnimationFrame(() => document.getElementById(`${formId}-tab-${locale}`)?.focus());
   };
 
   const selectView = (next: "edit" | "preview") => {
-    if (next !== view && scrollElement.current) scrollElement.current.scrollTop = 0;
+    if (next === view) return;
+    mobileScroll.current[view] = scrollElement.current?.scrollTop ?? 0;
     setView(next);
   };
 
@@ -322,8 +331,9 @@ function LinkedInFormDialog({ profile, demo, onClose, read, record }: CvLinkedIn
   return <>
     <LinkedInModal open size="xl" title={<Stack direction="row" spacing={1.25} sx={{ alignItems: "center" }}>
       <Box component="span" sx={theme => ({
-        display: "grid", placeItems: "center", width: 32, height: 32, flexShrink: 0, borderRadius: 1.75,
-        color: theme.palette.primary.main, bgcolor: alpha(theme.palette.primary.main, 0.12),
+        display: "grid", placeItems: "center", width: 32, height: 32, flexShrink: 0,
+        color: theme.palette.primary.main,
+        ...(!theme.editorial && { borderRadius: 1.75, bgcolor: alpha(theme.palette.primary.main, 0.12) }),
       })}><LinkedIn fontSize="small" aria-hidden="true" /></Box>
       <span>{t("linkedin.title")}</span>
     </Stack>} subtitle={profile.profile_name} onClose={close} disableEscapeKeyDown={busy}
@@ -375,7 +385,8 @@ function LinkedInFormDialog({ profile, demo, onClose, read, record }: CvLinkedIn
             sx={theme => ({
               "& .MuiButton-root:not(.Mui-disabled)": { color: theme.palette.text.secondary, borderColor: theme.palette.divider },
               '& .MuiButton-root[aria-pressed="true"]:not(.Mui-disabled)': {
-                color: theme.palette.text.primary, bgcolor: alpha(theme.palette.primary.main, 0.16),
+                color: theme.palette.text.primary,
+                ...(theme.editorial ? { borderColor: theme.palette.primary.main } : { bgcolor: alpha(theme.palette.primary.main, 0.16) }),
               },
             })}>
             <Button type="button" fullWidth variant="outlined" aria-pressed={view === "edit"}
@@ -409,7 +420,9 @@ function LinkedInFormDialog({ profile, demo, onClose, read, record }: CvLinkedIn
             <EditorPane aria-label={t("linkedin.edit_content")}
               sx={theme => ({
                 display: { xs: view === "edit" ? "block" : "none", md: "block" },
-                "& .MuiOutlinedInput-root": { bgcolor: alpha(theme.palette.background.default, theme.palette.mode === "dark" ? 0.32 : 0.66) },
+                ...(!theme.editorial && {
+                  "& .MuiOutlinedInput-root": { bgcolor: alpha(theme.palette.background.default, theme.palette.mode === "dark" ? 0.32 : 0.66) },
+                }),
               })}>
               <Stack spacing={2}>
                 {(needsReview || current.reviewed) && <Alert severity={current.reviewed ? "info" : "warning"} action={
@@ -490,12 +503,17 @@ function LinkedInFormDialog({ profile, demo, onClose, read, record }: CvLinkedIn
             }}>
               <Stack spacing={1.5}>
                 <Stack direction="row" spacing={1} sx={{ alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap" }}>
-                  <Typography id={`${formId}-preview`} component="h3" sx={{ fontWeight: 700 }}>{t("linkedin.preview")}</Typography>
+                  <Typography id={`${formId}-preview`} component="h3" sx={theme => theme.editorial ? {
+                    typography: "h6", fontFamily: "var(--nodia-editorial-display)", fontWeight: 600,
+                  } : { fontWeight: 700 }}>{t("linkedin.preview")}</Typography>
                   <Typography variant="caption" color="text.secondary">{t(`document_language.${active}`)}</Typography>
                 </Stack>
                 <Paper variant="outlined" sx={theme => ({
-                  px: { xs: 1.5, sm: 2 }, pb: 1.5, minWidth: 0, borderRadius: 2.5,
-                  bgcolor: alpha(theme.palette.background.default, theme.palette.mode === "dark" ? 0.32 : 0.66),
+                  pb: 1.5, minWidth: 0,
+                  ...(theme.editorial ? { borderWidth: "1px 0 0", borderRadius: 0, bgcolor: "transparent" } : {
+                    px: { xs: 1.5, sm: 2 }, borderRadius: 2.5,
+                    bgcolor: alpha(theme.palette.background.default, theme.palette.mode === "dark" ? 0.32 : 0.66),
+                  }),
                 })}>
                   <Stack divider={<Divider flexItem />} spacing={1.25}>
                     {linkedinFields.map(target => {

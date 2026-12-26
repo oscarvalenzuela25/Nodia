@@ -4,8 +4,8 @@ import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
 import { useNodiaAiReport } from "../../infrastructure/useObservation";
 import { formatReportDecimal, type NodiaAiReport, type NodiaAiReportSource } from "../../infrastructure/reportSchemas";
-import type { NodiaAiToolResultRef } from "../../infrastructure/types";
-import { ReportTableContainer, ReportWrapper, SourceBlock } from "./styles";
+import { ReportHeading, ReportTableContainer, ReportWrapper, SourceBlock, SourceMetadata } from "./styles";
+import type { ReportDisclosure, ReportObservationProps } from "./types";
 
 type Column = NodiaAiReportSource["columns"][number];
 function ReportTable({ columns, rows, busy }: { columns: Column[]; rows: NodiaAiReport["rows"]; busy: boolean }) {
@@ -23,9 +23,8 @@ function ReportTable({ columns, rows, busy }: { columns: Column[]; rows: NodiaAi
   </ReportTableContainer>;
 }
 
-function SourceReport({ source, busy }: { source: NodiaAiReportSource; busy: boolean }) {
+function SourceReport({ source, busy, details, onToggle }: { source: NodiaAiReportSource; busy: boolean; details: boolean; onToggle: () => void }) {
   const { t, i18n } = useTranslation("nodiaAi");
-  const [details, setDetails] = useState(false);
   const detailsId = useId();
   const sourceKey = `nodiaAi:reports.sources.${source.source_key}`;
   const label = i18n.exists(sourceKey) ? i18n.t(sourceKey) : t("reports.source", { key: source.source_key });
@@ -37,13 +36,15 @@ function SourceReport({ source, busy }: { source: NodiaAiReportSource; busy: boo
       return <Typography key={name} variant="body1" sx={{ fontWeight: 600, fontVariantNumeric: "tabular-nums" }}>{t("reports.total", { label: column && i18n.exists(column.label_key) ? i18n.t(column.label_key) : name, value: formatReportDecimal(value, i18n.language), unit: column?.unit ?? t("reports.no_unit") })}</Typography>;
     })}
     {source.status === "empty" && <Typography variant="body2">{t("reports.empty")}</Typography>}
-    <Typography variant="caption" color="text.secondary">{t("reports.matched", { value: formatReportDecimal(source.matched_records, i18n.language) })}</Typography>
-    <Typography variant="caption" color="text.secondary">{t("reports.basis", { basis: source.basis_key })}</Typography>
-    {source.period ? <Typography variant="caption" color="text.secondary">{t("reports.period", { from: source.period.from, to: source.period.to_exclusive, timezone: source.period.timezone })}</Typography>
-      : <Typography variant="caption" color="text.secondary">{t("reports.no_period")}</Typography>}
-    {Object.entries(source.scope).map(([name, value]) => <Typography key={name} variant="caption" color="text.secondary">{t(`reports.scope.${name}`, { value })}</Typography>)}
-    <Typography variant="caption" color="text.secondary"><time dateTime={source.observed_at}>{t("reports.observed", { date })}</time></Typography>
-    <Button variant="contained" disabled={busy} aria-expanded={details} aria-controls={detailsId} onClick={() => setDetails(value => !value)}>{t(details ? "reports.hide_details" : "reports.details")}</Button>
+    <SourceMetadata>
+      <Typography variant="caption" color="text.secondary">{t("reports.matched", { value: formatReportDecimal(source.matched_records, i18n.language) })}</Typography>
+      <Typography variant="caption" color="text.secondary">{t("reports.basis", { basis: source.basis_key })}</Typography>
+      {source.period ? <Typography variant="caption" color="text.secondary">{t("reports.period", { from: source.period.from, to: source.period.to_exclusive, timezone: source.period.timezone })}</Typography>
+        : <Typography variant="caption" color="text.secondary">{t("reports.no_period")}</Typography>}
+      {Object.entries(source.scope).map(([name, value]) => <Typography key={name} variant="caption" color="text.secondary">{t(`reports.scope.${name}`, { value })}</Typography>)}
+      <Typography variant="caption" color="text.secondary"><time dateTime={source.observed_at}>{t("reports.observed", { date })}</time></Typography>
+    </SourceMetadata>
+    <Button variant="outlined" disabled={busy} aria-expanded={details} aria-controls={detailsId} onClick={onToggle}>{t(details ? "reports.hide_details" : "reports.details")}</Button>
     {details && <div id={detailsId}>
       <Typography variant="body2" color="text.secondary">{t("reports.totals_complete")}</Typography>
       {source.rows.length ? <ReportTable columns={source.columns} rows={source.rows} busy={busy} /> : <Typography variant="body2">{t("reports.no_groups")}</Typography>}
@@ -52,10 +53,12 @@ function SourceReport({ source, busy }: { source: NodiaAiReportSource; busy: boo
   </SourceBlock>;
 }
 
-export default function ReportObservation({ resultRef }: { resultRef: NodiaAiToolResultRef }) {
+export default function ReportObservation({ resultRef, disclosure, onDisclosureChange }: ReportObservationProps) {
   const { t } = useTranslation("nodiaAi");
   const query = useNodiaAiReport(resultRef);
-  const [compare, setCompare] = useState(false);
+  const [localDisclosure, setLocalDisclosure] = useState<ReportDisclosure>({ sources: {}, compare: false });
+  const { compare, sources } = disclosure ?? localDisclosure;
+  const setDisclosure = onDisclosureChange ?? setLocalDisclosure;
   const comparisonId = useId();
   const report = query.data;
   return <ReportWrapper aria-label={t("reports.title")}>
@@ -64,14 +67,16 @@ export default function ReportObservation({ resultRef }: { resultRef: NodiaAiToo
     <Skeleton loading={query.isLoading}>
       {!report && !query.isLoading && !query.isError && <Typography variant="body2">{t("reports.unavailable")}</Typography>}
       {report && <>
-        <Typography component="h4" variant="subtitle1">{t("reports.title")}</Typography>
+        <ReportHeading>{t("reports.title")}</ReportHeading>
         <Typography variant="body2" color="text.secondary">{t("reports.independent")}</Typography>
         {report.status === "partial" && <Alert severity="warning">{t("reports.partial")}</Alert>}
         {report.status === "needs_clarification" && <Alert severity="info">{t("reports.clarification")}</Alert>}
-        {report.source_results.map(source => <SourceReport key={source.source_alias} source={source} busy={query.isFetching} />)}
+        {report.source_results.map(source => <SourceReport key={source.source_alias} source={source} busy={query.isFetching}
+          details={sources[source.source_alias] === true}
+          onToggle={() => setDisclosure({ compare, sources: { ...sources, [source.source_alias]: sources[source.source_alias] !== true } })} />)}
         {report.source_errors.map(item => <Alert severity="warning" key={item.source_alias}>{t("reports.failed_source", { alias: item.source_alias })}</Alert>)}
         {report.combine === "compare_compatible" && report.source_results.length > 0 && <>
-          <Button variant="contained" disabled={query.isFetching} aria-expanded={compare} aria-controls={comparisonId} onClick={() => setCompare(value => !value)}>{t(compare ? "reports.hide_comparison" : "reports.comparison")}</Button>
+          <Button variant="outlined" disabled={query.isFetching} aria-expanded={compare} aria-controls={comparisonId} onClick={() => setDisclosure({ sources, compare: !compare })}>{t(compare ? "reports.hide_comparison" : "reports.comparison")}</Button>
           {compare && <div id={comparisonId}><Typography variant="body2">{t("reports.comparison_note")}</Typography><ReportTable columns={report.columns} rows={report.rows} busy={query.isFetching} /></div>}
         </>}
       </>}

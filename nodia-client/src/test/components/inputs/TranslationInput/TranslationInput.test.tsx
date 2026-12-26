@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi } from "vitest";
 import TranslationInput from "../../../../../src/components/inputs/TranslationInput";
+import EditorialThemeProvider from "../../../../providers/EditorialThemeProvider";
 
 describe("TranslationInput", () => {
   it("renders key input with label and placeholder", () => {
@@ -145,5 +146,51 @@ describe("TranslationInput", () => {
     ).toBeDisabled();
     for (const input of screen.getAllByRole("textbox"))
       expect(input).toBeDisabled();
+  });
+
+  it("exposes the editorial disclosure and preserves both translations when reopened", async () => {
+    const user = userEvent.setup();
+    const changeKey = vi.fn();
+    function Form() {
+      const [translations, setTranslations] = useState<Record<string, string>>({
+        es: "Administración",
+        en: "Administration",
+      });
+      return (
+        <TranslationInput
+          label="Identificador"
+          value="super_admin"
+          onChangeKey={changeKey}
+          translations={translations}
+          onChangeTranslations={setTranslations}
+          required
+          keyReadOnly
+          defaultExpanded={false}
+        />
+      );
+    }
+    render(<EditorialThemeProvider><Form /></EditorialThemeProvider>);
+    const key = screen.getByRole("textbox", { name: "Identificador" });
+    expect(key).toBeRequired();
+    expect(key).toHaveAttribute("readonly");
+    const disclosure = screen.getByRole("button", { name: "Traducciones de Identificador" });
+    expect(disclosure).toHaveAttribute("aria-expanded", "false");
+    disclosure.focus();
+    await user.keyboard("{Enter}");
+    expect(disclosure).toHaveAttribute("aria-expanded", "true");
+    const panel = document.getElementById(disclosure.getAttribute("aria-controls")!);
+    expect(panel).not.toBeNull();
+    const spanish = within(panel!).getByRole("textbox", { name: "Español" });
+    const english = within(panel!).getByRole("textbox", { name: "English" });
+    await user.type(spanish, " local");
+    await user.type(english, " local");
+    await user.click(disclosure);
+    expect(disclosure).toHaveAttribute("aria-expanded", "false");
+    expect(disclosure).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("textbox", { name: "Español" })).toHaveValue("Administración local");
+    expect(screen.getByRole("textbox", { name: "English" })).toHaveValue("Administration local");
+    expect(key).toHaveValue("super_admin");
+    expect(changeKey).not.toHaveBeenCalled();
   });
 });

@@ -94,7 +94,7 @@ function ExpandedHistory(props: ConversationHistoryProps & { filtersId: string; 
   return <>
     <Filters ref={filtersRef}>
       <InputSearch value={props.filters.search} debounceMs={0} onChange={search => props.onFilters({ ...props.filters, search })}
-        ariaLabel={t("organization.search")} placeholder={t("organization.search")} disabled={busy} variant="outlined" searchIconPosition="end" />
+        ariaLabel={t("organization.search")} placeholder={t("organization.search")} disabled={props.disabled} variant="outlined" searchIconPosition="end" />
       {props.activeFilters > 0 && <FilterSummary>
         <Typography component="span" variant="caption" color="text.secondary" role="status">
           {t("organization.active_filters", { count: props.activeFilters })}

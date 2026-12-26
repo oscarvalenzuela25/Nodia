@@ -26,6 +26,11 @@ it("opens Teacher's local panels by keyboard while the generator remains locked"
   const plans = screen.getByRole("tab", { name: /^Mis planes/ });
   const calendar = screen.getByRole("tab", { name: /^Calendario/ });
   const flashcards = screen.getByRole("tab", { name: /^Tarjetas/ });
+  for (const tab of [plans, calendar, flashcards]) {
+    const target = tab.getAttribute("aria-controls");
+    expect(target).toBeTruthy();
+    expect(document.getElementById(target ?? "")).toHaveAttribute("aria-labelledby", tab.id);
+  }
   const locked = /Esta función solo está disponible/;
   expect(within(screen.getByRole("tabpanel")).getByRole("heading", { name: locked })).toBeVisible();
   expect(screen.queryByRole("button", {name: "Calendario local"})).not.toBeInTheDocument();

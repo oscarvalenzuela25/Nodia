@@ -1,5 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { describe, expect, it, vi } from "vitest";
 import {
   CashRecords,
@@ -47,7 +48,7 @@ describe("Cash records row/card actions", () => {
     const user = userEvent.setup();
     await user.click(access);
     await user.click(screen.getByRole("menuitem", { name: i18n.t("business:cash.edit_invoice") }));
-    expect(onEdit).toHaveBeenCalledWith(invoiceMovement);
+    expect(onEdit).toHaveBeenCalledWith(invoiceMovement, access.id);
     expect(onToggle).not.toHaveBeenCalled();
     await user.click(access);
     expect(screen.getByRole("menuitem", { name: i18n.t("business:action_deactivate") })).not.toHaveAttribute("aria-disabled", "true");
@@ -55,6 +56,21 @@ describe("Cash records row/card actions", () => {
     rerender(<CashRecords {...props} disabled />);
     expect(within(screen.getByRole("menu")).getByRole("menuitem", { name: i18n.t("business:action_deactivate") })).toHaveAttribute("aria-disabled", "true");
     expect(onToggle).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("opens the invoice beside its source in editorial Caja (mobile=%s)", async (mobile) => {
+    const onEdit = vi.fn();
+    render(
+      <ThemeProvider theme={{ ...createTheme(), editorial: true }}>
+        <CashRecords rows={[invoiceMovement]} hasSnapshot mobile={mobile} loading={false} disabled={false}
+          formatDate={(date) => date} onEdit={onEdit} onToggle={vi.fn()} />
+      </ThemeProvider>,
+    );
+    const record = screen.getAllByRole(mobile ? "article" : "row").at(-1)!;
+    const name = cashMovementName(invoiceMovement, i18n.t);
+    const link = within(record).getByRole("button", { name: i18n.t("business:cash.edit_invoice_origin", { invoice: name }) });
+    await userEvent.click(link);
+    expect(onEdit).toHaveBeenCalledWith(invoiceMovement, link.id);
   });
 });
 

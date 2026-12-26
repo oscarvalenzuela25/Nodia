@@ -12,7 +12,9 @@ import {
   Divider,
   Collapse,
   Tooltip,
+  IconButton,
 } from "@mui/material";
+import CloseOutlinedIcon from "@mui/icons-material/CloseOutlined";
 import HomeOutlinedIcon from "@mui/icons-material/HomeOutlined";
 import StorageOutlinedIcon from "@mui/icons-material/StorageOutlined";
 import FolderSpecialOutlinedIcon from "@mui/icons-material/FolderSpecialOutlined";
@@ -26,6 +28,7 @@ import {
   getModuleIcon,
   getGroupIcon,
 } from "../../../store/generalSettings";
+import { normalizeModulePath } from "../../../store/generalSettings/helpers";
 import type {
   TranslateItem,
 } from "../../../store/generalSettings/types";
@@ -33,6 +36,8 @@ import {
   SidenavDrawer,
   LogoContainer,
   LogoTitle,
+  DrawerHeader,
+  DrawerNavigation,
   NavItemButton,
   NavItemText,
   ModuleHeaderButton,
@@ -85,7 +90,8 @@ const getTranslatedLabel = (
 
 type Props = {
   mobileOpen: boolean;
-  onDrawerToggle: () => void;
+  onDrawerClose: () => void;
+  mobileDrawerId?: string;
   desktopCollapsed?: boolean;
 };
 
@@ -138,13 +144,19 @@ const SessionSidenav: FC<Props> = (props) => {
   const lang = i18n.language || "es";
 
   const menuItems = useMemo<SidenavItem[]>(() => {
-    if (!userModules || userModules.length === 0) {
-      return fixedItems;
-    }
+    const dynamicGroups: SidenavItem[] = userModules.flatMap((group) => {
+      const subModules = group.modules.flatMap((module) => {
+        const path = getModulePath(module);
+        if (normalizeModulePath(path) === "/") return [];
 
-    const sortedGroups = userModules;
-
-    const dynamicGroups: SidenavItem[] = sortedGroups.map((group) => {
+        return [{
+          id: module.key,
+          name: getTranslatedLabel(module.translates, module.key, lang, t),
+          path,
+          icon: getModuleIcon(module.key, module.icon),
+        }];
+      });
+      if (!subModules.length) return [];
       const groupTitle = getTranslatedLabel(
         group.translates,
         group.module_group_key,
@@ -152,25 +164,12 @@ const SessionSidenav: FC<Props> = (props) => {
         t
       );
 
-      const subModules = (group.modules ?? []).map((m) => {
-        const moduleTitle = getTranslatedLabel(m.translates, m.key, lang, t);
-        const path = getModulePath(m);
-        const icon = getModuleIcon(m.key, m.icon);
-
-        return {
-          id: m.key,
-          name: moduleTitle,
-          path,
-          icon,
-        };
-      });
-
-      return {
+      return [{
         id: group.module_group_key,
         name: groupTitle,
         icon: getGroupIcon(group.module_group_key, group.icon),
         subModules,
-      };
+      }];
     });
 
     return [...fixedItems, ...dynamicGroups];
@@ -180,13 +179,14 @@ const SessionSidenav: FC<Props> = (props) => {
 };
 
 const NavigationDrawer: FC<Props & { menuItems: SidenavItem[]; demo?: boolean }> = ({
-  mobileOpen, onDrawerToggle, desktopCollapsed = false, menuItems, demo = false,
+  mobileOpen, onDrawerClose, mobileDrawerId, desktopCollapsed = false, menuItems, demo = false,
 }) => {
   const { t } = useTranslation("layout");
   const navigate = useNavigate();
   const location = useLocation();
   const theme = useTheme();
   const isLgUp = useMediaQuery(theme.breakpoints.up("lg"));
+  const editorialDrawer = !isLgUp && theme.editorial;
   const panelId = useId();
   const [openModules, setOpenModules] = useState<Record<string, boolean>>({});
   const [preview, setPreview] = useState<{ location: Location; groupId: string }>();
@@ -206,7 +206,7 @@ const NavigationDrawer: FC<Props & { menuItems: SidenavItem[]; demo?: boolean }>
         component: Link, to: path,
         onClick: (event: MouseEvent) => {
           if (!isLgUp && !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) {
-            onDrawerToggle();
+            onDrawerClose();
           }
         },
       };
@@ -214,7 +214,7 @@ const NavigationDrawer: FC<Props & { menuItems: SidenavItem[]; demo?: boolean }>
     return { onClick: () => {
       if (!path) return;
       navigate(path);
-      if (!isLgUp) onDrawerToggle();
+      if (!isLgUp) onDrawerClose();
     } };
   }
 
@@ -282,7 +282,8 @@ const NavigationDrawer: FC<Props & { menuItems: SidenavItem[]; demo?: boolean }>
       variant={isLgUp ? "permanent" : "temporary"}
       anchor="left"
       open={isLgUp ? true : mobileOpen}
-      onClose={onDrawerToggle}
+      onClose={onDrawerClose}
+      slotProps={{ paper: !isLgUp ? { id: mobileDrawerId, "aria-label": t("main_navigation") } : undefined }}
       collapsed={isCollapsed}
       demo={demo}
       split={isSplit}
@@ -290,7 +291,7 @@ const NavigationDrawer: FC<Props & { menuItems: SidenavItem[]; demo?: boolean }>
       {isSplit ? (
         <SplitNavigation aria-label={t("main_navigation")}>
           <NavigationRail>
-            <RailBrand aria-label="Nodia">N</RailBrand>
+            <RailBrand role="img" aria-label="Nodia">N</RailBrand>
             <RailItems disablePadding>
               {menuItems.filter(item => !item.subModules?.length).map(item => renderDestination(item, "rail"))}
               {groups.map((group, index) => (
@@ -321,8 +322,15 @@ const NavigationDrawer: FC<Props & { menuItems: SidenavItem[]; demo?: boolean }>
           </NavigationPanel>
         </SplitNavigation>
       ) : (
-        <Box component="nav" aria-label={t("main_navigation")} sx={{ display: "flex", flexDirection: "column", gap: "32px" }}>
-          {!isCollapsed && (
+        <DrawerNavigation aria-label={t("main_navigation")} data-editorial-drawer={editorialDrawer ? "" : undefined}>
+          {editorialDrawer ? (
+            <DrawerHeader>
+              <LogoTitle>Nodia</LogoTitle>
+              <IconButton autoFocus aria-label={t("core:close")} onClick={onDrawerClose} sx={{ width: 44, height: 44 }}>
+                <CloseOutlinedIcon />
+              </IconButton>
+            </DrawerHeader>
+          ) : !isCollapsed && (
             <LogoContainer>
               <LogoTitle>Nodia</LogoTitle>
             </LogoContainer>
@@ -338,7 +346,7 @@ const NavigationDrawer: FC<Props & { menuItems: SidenavItem[]; demo?: boolean }>
                 const isModuleOpen = openModules[moduleItem.id] ?? true;
 
                 return (
-                  <ListItem key={moduleItem.id} disablePadding sx={{ display: "block" }}>
+                  <ListItem key={moduleItem.id} disablePadding data-navigation-group="" sx={{ display: "block" }}>
                     {isCollapsed ? (
                       <Divider sx={{ my: 2 }} />
                     ) : (
@@ -394,7 +402,7 @@ const NavigationDrawer: FC<Props & { menuItems: SidenavItem[]; demo?: boolean }>
               return renderDestination(moduleItem, "main");
             })}
           </List>
-        </Box>
+        </DrawerNavigation>
       )}
     </SidenavDrawer>
   );

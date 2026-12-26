@@ -15,7 +15,7 @@ import { useFlashcardProposalSelection } from "../../infrastructure/useFlashcard
 import { useTeacherQuery } from "../../infrastructure/useServices";
 import type { FlashcardTextProposal } from "../../infrastructure/flashcardGeneration";
 import { FlashcardProposalSelection } from "./FlashcardProposalSelection";
-import { FlashcardActions } from "./styles";
+import { FlashcardActions, FlashcardSectionHeading } from "./styles";
 
 export type FlashcardLibraryRequest = {
   origin: Exclude<FlashcardProposalOrigin, { kind: "notes" }> | { kind: "notes" };
@@ -67,11 +67,14 @@ export default function FlashcardProposalPanel({ request, disabled, onUseText, o
   };
 
   return <Stack component="section" aria-labelledby={headingId} spacing={1.5}
-    sx={{ minWidth: 0, p: 1.5, border: 1, borderRadius: 1.5, borderColor: "divider", overflowWrap: "anywhere" }}>
+    sx={theme => ({
+      minWidth: 0, overflowWrap: "anywhere", borderColor: "divider",
+      ...(theme.editorial ? { py: 1.5, borderBlock: 1 } : { p: 1.5, border: 1, borderRadius: 1.5 }),
+    })}>
     <Stack spacing={0.5}>
-      <Typography id={headingId} component="h3" variant="subtitle1" sx={{ fontWeight: 700 }}>
+      <FlashcardSectionHeading id={headingId} component="h3" variant="h6">
         {t("teacher:flashcard_proposal.heading")}
-      </Typography>
+      </FlashcardSectionHeading>
       <Typography variant="body2" color="text.secondary">{t("teacher:flashcard_proposal.description")}</Typography>
     </Stack>
     {request.origin.kind === "notes" && <TextInput label={t("teacher:flashcard_proposal.notes")} required multiline minRows={3}
@@ -151,7 +154,7 @@ function ProposalPreview({ status, image, imageError, imageLoading, retryImage, 
   }, [image]);
 
   return <Stack spacing={1.5}>
-    <Typography component="h4" variant="subtitle2">{t("teacher:flashcard_proposal.preview")}</Typography>
+    <FlashcardSectionHeading component="h4" variant="h6">{t("teacher:flashcard_proposal.preview")}</FlashcardSectionHeading>
     {status.text.state !== "skipped" && <PartProgress kind="text" part={status.text} />}
     {status.text.value && <Stack spacing={1.25}>
       <Box component="dl" sx={{ m: 0, display: "grid", gap: 0.5 }}>

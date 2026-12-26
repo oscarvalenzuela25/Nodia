@@ -101,6 +101,24 @@ describe("authorization context feedback", () => {
     expect(sileo.success).not.toHaveBeenCalled();
   });
 
+  it("rejects a malformed catalog before caching it and recovers on retry", async () => {
+    mainInstance.defaults.adapter = async config => response(config, { ...initialContext, modules: null });
+    const { result, unmount } = renderHook(() => useAuthorizationContext(), { wrapper });
+    try {
+      await waitFor(() => expect(result.current.isError).toBe(true));
+      expect(result.current.data).toBeUndefined();
+      expect(useGeneralSettingsStore.getState().isLoaded).toBe(false);
+      await waitFor(() => expect(sileo.error).toHaveBeenCalledOnce());
+
+      mainInstance.defaults.adapter = async config => response(config, initialContext);
+      await act(async () => { await result.current.refetch(); });
+      await waitFor(() => expect(useGeneralSettingsStore.getState().roles).toEqual(initialContext.roles));
+    } finally {
+      unmount();
+      await queryClient.cancelQueries();
+    }
+  });
+
   it.each([
     { body: { message: "Context temporarily unavailable" }, description: "Context temporarily unavailable" },
     { body: { error: "Context rejected" }, description: "Context rejected" },

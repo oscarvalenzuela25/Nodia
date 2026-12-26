@@ -27,9 +27,12 @@ export const PreviewPanel = styled("section")(({ theme }) => ({
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr)",
   gap: theme.spacing(1.5),
-  padding: theme.spacing(2),
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.shape.borderRadius,
+  paddingBlockStart: theme.spacing(1.5),
+  borderBlockStart: `1px solid ${theme.palette.divider}`,
+  "& > h3": {
+    fontFamily: "var(--nodia-editorial-display)",
+    fontSize: "1.25rem",
+  },
   "& h3:focus-visible": {
     outline: `2px solid ${theme.palette.primary.main}`,
     outlineOffset: 2,

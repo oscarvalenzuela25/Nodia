@@ -6,7 +6,17 @@ export const Wrapper = styled("section")(({ theme }) => ({
 export const Filters = styled("div")(({ theme }) => ({
   display: "grid",
   gap: theme.spacing(2),
-  gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))",
+  gridTemplateColumns: "minmax(0, 1fr)",
+  [theme.breakpoints.up("sm")]: {
+    gridTemplateColumns: "minmax(0, 22.5rem)",
+  },
+}));
+export const StayInterval = styled("span")(({ theme }) => ({
+  display: "inline-flex",
+  flexWrap: "wrap",
+  gap: theme.spacing(0.25, 0.75),
+  "& time": { whiteSpace: "nowrap" },
+  "& span": { color: theme.palette.text.secondary },
 }));
 export const FormContainer = styled("form")(({ theme }) => ({
   display: "grid",

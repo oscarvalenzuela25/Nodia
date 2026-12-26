@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Alert, Button, Chip, LinearProgress, Pagination, Stack, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import { Alert, Button, Chip, LinearProgress, Pagination, Stack, ToggleButton, ToggleButtonGroup, Typography, useMediaQuery } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import ContentPasteOutlined from "@mui/icons-material/ContentPasteOutlined";
 import LabelOutlined from "@mui/icons-material/LabelOutlined";
@@ -25,7 +26,7 @@ import CalendarDayEditor from "./CalendarDayEditor";
 import CalendarDrawer from "./CalendarDrawer";
 import CalendarPlanCard, { type CalendarPlanAction } from "./CalendarPlanCard";
 import CalendarPlanUpdateForm from "./CalendarPlanUpdateForm";
-import { calendarChipColors, CalendarActions, CalendarPanel, CalendarWorkspace } from "./styles";
+import { calendarChipColors, CalendarActions, CalendarHeading, CalendarPanel, CalendarSection, CalendarWorkspace } from "./styles";
 
 type DrawerView =
   | { kind: "create" | "categories" | "import" }
@@ -53,11 +54,13 @@ function CalendarQueryError({ demo, query }: {
 
 export default function StudyCalendar({ active, demo = false }: { active: boolean; demo?: boolean }) {
   const { t, i18n } = useTranslation();
+  const theme = useTheme();
+  const compact = useMediaQuery(theme.breakpoints.down("sm"));
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState<CalendarPlanStatus>("active");
   const [page, setPage] = useState(1);
   const [selected, setSelected] = useState<string>();
-  const [view, setView] = useState<CalendarView>("grid");
+  const [view, setView] = useState<CalendarView>();
   const [drawer, setDrawer] = useState<DrawerView>();
   const [confirmation, setConfirmation] = useState<Confirmation>();
   const filterGroup = useRef<HTMLDivElement>(null);
@@ -91,7 +94,6 @@ export default function StudyCalendar({ active, demo = false }: { active: boolea
     setStatus("active");
     setPage(1);
     setSelected(result.id);
-    setView("grid");
     onClose();
   };
   const create = async (entry: StudyCalendarImportPlan, newCategories?: string[]) => {
@@ -170,9 +172,9 @@ export default function StudyCalendar({ active, demo = false }: { active: boolea
     : status === "inactive" ? "empty_inactive_plans" : status === "all" ? "empty_all_plans" : "empty_plans";
   const setFilter = (id: string) => { setPage(1); setSelected(undefined); setCategory(id); };
   return (
-    <Stack spacing={3} sx={{ minWidth: 0 }}>
-      <Stack direction={{ xs: "column", sm: "row" }} sx={{ justifyContent: "space-between", gap: 2 }}>
-        <Typography variant="h4" component="h1" sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>{t("teacher:calendar.heading")}</Typography>
+    <CalendarSection spacing={3}>
+      <Stack direction={{ xs: "column", sm: "row" }} sx={{ justifyContent: "space-between", gap: 2, pb: 2, borderBottom: 1, borderColor: "divider" }}>
+        <CalendarHeading variant="h4" component="h1">{t("teacher:calendar.heading")}</CalendarHeading>
         <CalendarActions>
           <Button variant="outlined" startIcon={<ContentPasteOutlined />} disabled={blockCreate} onClick={() => setDrawer({ kind: "import" })}>
             {t("teacher:calendar.paste")}
@@ -235,7 +237,7 @@ export default function StudyCalendar({ active, demo = false }: { active: boolea
             <Stack spacing={1} sx={{ minWidth: 0 }}>
               <CalendarQueryError demo={demo} query={plan} />
               <TeacherLoading loading={plan.isLoading && !plan.data}>
-                {visiblePlan && <CalendarBoard plan={visiblePlan} view={view} onView={setView} disabled={busy || (demo && plan.isError)}
+                {visiblePlan && <CalendarBoard plan={visiblePlan} view={view ?? (compact ? "list" : "grid")} onView={setView} disabled={busy || (demo && plan.isError)}
                   onDay={value => setDrawer({ kind: "day", plan: visiblePlan, day: value })} />}
               </TeacherLoading>
             </Stack>
@@ -278,6 +280,6 @@ export default function StudyCalendar({ active, demo = false }: { active: boolea
           </TeacherLoading>
         </Stack>
       </CalendarDrawer>}
-    </Stack>
+    </CalendarSection>
   );
 }

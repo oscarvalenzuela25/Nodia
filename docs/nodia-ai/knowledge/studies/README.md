@@ -786,3 +786,19 @@ contexto operativo y preferencias distintas de disponibilidad real.
 ### Continuación técnica en VM de desarrollo — 2026-11-14
 
 [Recibo por selección y época](../../../evidence/chat-gpt-development-vm-20261114-r01.json). La generación comprobada pertenece a Teacher y a la tupla exacta del recibo. La entrega del compositor se comprobó como recursos estáticos servidos; no se observó un envío de chat ni UI autenticada en esta continuación. El acceso de navegador y el túnel automatizado fueron bloqueados, sin intentar otra vía para eludirlos. La ficha conserva draft/partial/unregistered y no adquiere aprobación o publicación.
+
+## Aplicación editorial del Plan 125 — 2026-12-25
+
+El preset se aplica al estudio, calendario, biblioteca de tarjetas y lector
+descargado. Los flujos conservan la revisión activa, el cursor y el criterio
+de evaluación. El plegado de la preparación conserva su borrador. La lectura
+sin conexión usa la preferencia local y distingue el punto de este
+dispositivo del confirmado por Teacher. Los registros de demo conservan su
+almacenamiento local y las acciones generativas requieren sesión.
+
+La evaluación de impacto cubre presentación, foco y continuidad. Las
+capacidades, el acceso, el significado de las notas y el alcance de las
+herramientas conservan sus contratos vigentes. Los recorridos editoriales
+usan respuestas controladas con cero despachos.
+[Plan 125](../../../mvp/125-nodia-client-editorial-ui.md#55-nodia-teacher) ·
+[Recibo](../../../evidence/nodia-client-editorial-teacher-20261225.md).

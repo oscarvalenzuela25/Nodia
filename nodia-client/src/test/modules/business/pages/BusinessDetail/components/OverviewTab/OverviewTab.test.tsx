@@ -1,9 +1,11 @@
-import { render, screen, waitFor, fireEvent } from "@testing-library/react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { act, cleanup, render, screen, waitFor, fireEvent } from "@testing-library/react";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { OverviewTab } from "../../../../../../../modules/business/pages/BusinessDetail/components/OverviewTab/OverviewTab";
 import * as businessServices from "../../../../../../../modules/business/infrastructure/services";
+import { cashToday } from "../../../../../../../modules/business/infrastructure/cashValues";
+import { invoiceKeys } from "../../../../../../../modules/business/infrastructure/queryKeys";
 import useAuthStore from "../../../../../../../store/authStore";
 import type {
   ProductEntity,
@@ -98,13 +100,10 @@ const mockProducts: ProductEntity[] = [
 ];
 
 // Current month date string (e.g. 2026-09-15)
-const now = new Date();
-const currentYear = now.getFullYear();
-const currentMonthStr = String(now.getMonth() + 1).padStart(2, "0");
-const currentMonthDate = `${currentYear}-${currentMonthStr}-15`;
-// The KPI uses the host number locale; the amount must stay exact on every runner.
-const currentMonthTotal = `$${new Intl.NumberFormat().format(50_000)}`;
-const pastMonthTotal = `$${new Intl.NumberFormat().format(100_000)}`;
+const currentMonthDate = `${cashToday().slice(0, 7)}-15`;
+// The KPI formats amounts using the application language.
+const currentMonthTotal = `$${new Intl.NumberFormat("es-CL").format(50_000)}`;
+const pastMonthTotal = `$${new Intl.NumberFormat("es-CL").format(100_000)}`;
 
 const mockInvoices: InvoiceEntity[] = [
   {
@@ -147,8 +146,9 @@ const createTestQueryClient = () =>
     },
   });
 
+let queryClient: QueryClient;
 const renderOverviewTab = (ui: ReactElement) => {
-  const queryClient = createTestQueryClient();
+  queryClient = createTestQueryClient();
   return render(
     <QueryClientProvider client={queryClient}>
       {ui}
@@ -157,6 +157,12 @@ const renderOverviewTab = (ui: ReactElement) => {
 };
 
 describe("OverviewTab Component", () => {
+  afterEach(async () => {
+    cleanup();
+    await queryClient?.cancelQueries();
+    queryClient?.clear();
+  });
+
   beforeEach(() => {
     useAuthStore.getState().login({
       token: "test-jwt",
@@ -357,14 +363,17 @@ describe("OverviewTab Component", () => {
     expect(screen.queryByTestId("key-provider-progress-prov-2")).not.toBeInTheDocument();
   });
 
-  it("does not render Top Products, Quick Actions or Financial Alerts", async () => {
+  it("places quick creation alongside the relevant data", async () => {
+    const createProvider = vi.fn();
+    const createProduct = vi.fn();
+    const createInvoice = vi.fn();
     renderOverviewTab(
       <OverviewTab
         businessId="biz-123"
         onOpenInvoices={vi.fn()}
-        onOpenNewProvider={vi.fn()}
-        onOpenNewProduct={vi.fn()}
-        onOpenNewInvoice={vi.fn()}
+        onOpenNewProvider={createProvider}
+        onOpenNewProduct={createProduct}
+        onOpenNewInvoice={createInvoice}
       />
     );
 
@@ -375,10 +384,16 @@ describe("OverviewTab Component", () => {
     // Top Products is completely removed
     expect(screen.queryByText("Top Productos con Mayor Movimiento")).not.toBeInTheDocument();
 
-    // Quick Actions & Financial Alerts are removed
+    // There is no separate Quick Actions or Financial Alerts dashboard.
     expect(screen.queryByText("Acciones Rápidas")).not.toBeInTheDocument();
     expect(screen.queryByText("Emitir Nueva Factura")).not.toBeInTheDocument();
     expect(screen.queryByText("Salud Financiera & Alertas")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Registrar Nuevo Proveedor" }));
+    fireEvent.click(screen.getByRole("button", { name: "Crear Producto / SKU" }));
+    fireEvent.click(screen.getByRole("button", { name: "Registrar Factura" }));
+    expect(createProvider).toHaveBeenCalledOnce();
+    expect(createProduct).toHaveBeenCalledOnce();
+    expect(createInvoice).toHaveBeenCalledOnce();
   });
 
   it("renders scrollable containers for recent invoices and key providers, and shows progress bar explanation caption", async () => {
@@ -426,11 +441,12 @@ describe("OverviewTab Component", () => {
     // The select should contain available months (including 2024-01 from FAC-PAST)
     const selectContainer = screen.getByTestId("kpi-invoices-month-select");
     const nativeInput = selectContainer.querySelector("input") || selectContainer;
+    expect(screen.getByRole("combobox", { name: "Mes a consultar" })).toBeInTheDocument();
     
     // Change selected month to 2024-01
     fireEvent.change(nativeInput, { target: { value: "2024-01" } });
 
-    // Amount updates to 100000 (from FAC-PAST), using the host's number locale.
+    // Amount updates to 100000 (from FAC-PAST), using the application language.
     expect(screen.getByTestId("kpi-invoiced-current-month")).toHaveTextContent(pastMonthTotal);
   });
   it("does not present a partial page as inventory or monthly totals", async () => {
@@ -446,6 +462,28 @@ describe("OverviewTab Component", () => {
     renderOverviewTab(<OverviewTab businessId="biz-123" />);
     await waitFor(() => expect(businessServices.getInvoices).toHaveBeenCalledWith({ page: 1, limit: 10, q: { business_id_eq: "biz-123", is_active_eq: true, s: "created_at desc" } }));
     expect(screen.queryByText("INACTIVE-HISTORICAL")).not.toBeInTheDocument();
+  });
+
+  it("withdraws the cached recent invoices when the scoped read returns 403", async () => {
+    renderOverviewTab(<OverviewTab businessId="biz-123" />);
+    await screen.findByTestId("invoice-view-file-btn-inv-1");
+    vi.mocked(businessServices.getInvoices).mockRejectedValueOnce({
+      isAxiosError: true,
+      response: { status: 403 },
+    });
+    await act(async () => {
+      await queryClient.refetchQueries({
+        queryKey: invoiceKeys.list({
+          page: 1,
+          limit: 10,
+          q: { business_id_eq: "biz-123", is_active_eq: true, s: "created_at desc" },
+        }),
+        exact: true,
+      });
+    });
+    expect(await screen.findByRole("button", { name: "Reintentar" })).toBeInTheDocument();
+    expect(screen.queryByTestId("invoice-view-file-btn-inv-1")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("invoice-actions-btn-inv-1")).not.toBeInTheDocument();
   });
 
 });

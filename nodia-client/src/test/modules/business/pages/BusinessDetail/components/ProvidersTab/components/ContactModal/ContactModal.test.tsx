@@ -122,6 +122,11 @@ describe("ContactModal", () => {
     expect(
       screen.getByText("Completa la hora de fin; debe ser posterior al inicio"),
     ).toBeInTheDocument();
+    const monday = screen.getByRole("group", { name: "Lunes" });
+    await waitFor(() => expect(within(monday).getByLabelText("Hasta")).toHaveFocus());
+    const id = schedule.getAttribute("aria-controls");
+    expect(screen.getByRole("region", { name: /Horario de visitas/ })).toHaveAttribute("id", id);
+    expect(document.querySelectorAll(`[id="${id}"]`)).toHaveLength(1);
   });
   it("preserves entered values and the modal after a server rejection", async () => {
     save.mockRejectedValue({ isAxiosError: true, response: { status: 400 } });

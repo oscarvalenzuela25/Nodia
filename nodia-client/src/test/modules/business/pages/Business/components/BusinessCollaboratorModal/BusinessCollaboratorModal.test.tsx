@@ -1,6 +1,6 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import BusinessCollaboratorModal from "../../../../../../../modules/business/pages/Business/components/BusinessCollaboratorModal";
@@ -8,6 +8,7 @@ import * as userServices from "../../../../../../../modules/generalSettings/page
 import * as actionServices from "../../../../../../../modules/generalSettings/pages/Actions/infrastructure/services";
 import * as businessServices from "../../../../../../../modules/business/infrastructure/services";
 import useAuthStore from "../../../../../../../store/authStore";
+import EditorialThemeProvider from "../../../../../../../providers/EditorialThemeProvider";
 
 vi.mock("sileo", () => ({
   sileo: {
@@ -35,6 +36,7 @@ vi.mock(
 vi.mock(
   "../../../../../../../modules/business/infrastructure/services",
   () => ({
+    getBusinessById: vi.fn(),
     assignCollaborators: vi.fn(),
   })
 );
@@ -89,6 +91,16 @@ const mockBusinessActions = [
   },
 ];
 
+const business = {
+  id: "biz-1",
+  owner_id: "42",
+  name: "Mi Tienda",
+  is_active: true,
+  has_description: false,
+  created_at: "",
+  updated_at: "",
+};
+
 const createTestQueryClient = () =>
   new QueryClient({
     defaultOptions: {
@@ -99,14 +111,22 @@ const createTestQueryClient = () =>
     },
   });
 
+let queryClient: QueryClient;
+
 const renderWithClient = (ui: ReactElement) => {
-  const queryClient = createTestQueryClient();
+  queryClient = createTestQueryClient();
   return render(
     <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
   );
 };
 
 describe("BusinessCollaboratorModal", () => {
+  afterEach(async () => {
+    cleanup();
+    await queryClient?.cancelQueries();
+    queryClient?.clear();
+  });
+
   beforeEach(() => {
     useAuthStore.getState().login({
       token: "test-jwt",
@@ -123,6 +143,7 @@ describe("BusinessCollaboratorModal", () => {
       meta: { page: 1, limit: 10, total_items: 2, total_pages: 1 },
     });
     vi.mocked(businessServices.assignCollaborators).mockResolvedValue([]);
+    vi.mocked(businessServices.getBusinessById).mockResolvedValue({ ...business, collaborators: [] });
   });
 
   it("renders modal with header and add collaborator button", async () => {
@@ -145,6 +166,56 @@ describe("BusinessCollaboratorModal", () => {
 
     const saveBtn = screen.getByRole("button", { name: "Guardar" });
     expect(saveBtn).toBeDisabled();
+  });
+
+  it("blocks the unavailable catalog and returns focus to the selector after retry", async () => {
+    vi.mocked(userServices.getUsers).mockRejectedValueOnce(new Error("Unavailable catalog"));
+    const user = userEvent.setup();
+    renderWithClient(
+      <EditorialThemeProvider>
+        <BusinessCollaboratorModal
+          open
+          onClose={vi.fn()}
+          businessId="biz-1"
+          businessName="Mi Tienda"
+        />
+      </EditorialThemeProvider>
+    );
+    const selector = screen.getByRole("button", { name: "Seleccionar colaborador" });
+    const retry = await screen.findByRole("button", { name: "Reintentar" });
+    expect(selector).toHaveAttribute("aria-disabled", "true");
+    await user.click(retry);
+    await waitFor(() => expect(selector).toHaveFocus());
+    expect(selector).toHaveAttribute("aria-disabled", "false");
+    expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
+    expect(businessServices.assignCollaborators).not.toHaveBeenCalled();
+  });
+
+  it("requires current membership for an assignment and excludes active collaborators", async () => {
+    vi.mocked(businessServices.getBusinessById)
+      .mockResolvedValueOnce(business)
+      .mockResolvedValueOnce({
+        ...business,
+        collaborators: [{ id: "1", user_id: "user-1", position: null, action_ids: ["ba-1"], is_active: true }],
+      });
+    const user = userEvent.setup();
+    renderWithClient(
+      <EditorialThemeProvider>
+        <BusinessCollaboratorModal open onClose={vi.fn()} businessId="biz-1" businessName="Mi Tienda" />
+      </EditorialThemeProvider>
+    );
+
+    const retry = await screen.findByRole("button", { name: "Reintentar" });
+    const selector = screen.getByRole("button", { name: "Seleccionar colaborador" });
+    expect(selector).toHaveAttribute("aria-disabled", "true");
+    await user.click(retry);
+    await waitFor(() => expect(selector).toHaveFocus());
+    await user.keyboard("{Enter}");
+
+    expect(await screen.findByRole("option", { name: /Maria Gomez/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /Juan Perez/ })).not.toBeInTheDocument();
+    expect(businessServices.getBusinessById).toHaveBeenCalledTimes(2);
+    expect(businessServices.assignCollaborators).not.toHaveBeenCalled();
   });
 
   it("reveals action selection when a user is selected, and enforces at least 1 action before saving", async () => {
@@ -193,9 +264,7 @@ describe("BusinessCollaboratorModal", () => {
     expect(saveBtn).toBeDisabled();
 
     // Select an action
-    const actionsTrigger = screen.getByText(
-      "Selecciona las acciones permitidas..."
-    );
+    const actionsTrigger = screen.getByRole("button", { name: "Acciones de negocio asignadas" });
     await user.click(actionsTrigger);
 
     await waitFor(() => {

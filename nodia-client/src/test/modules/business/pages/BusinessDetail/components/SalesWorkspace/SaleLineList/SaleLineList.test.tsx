@@ -10,6 +10,19 @@ import { useSalePriceEditing } from "../../../../../../../../modules/business/in
 const line: CartLine = { product_id: "1", name: "Selected synthetic product", code: "HIDDEN-INVOICE", barcode: "000999", quantity: 2, expected_product_version: 1, expected_unit_price: "2000", regular_price: "1500", offer_price: "2000", price_source: "offer" };
 const defaults = { lines: [line], images: {}, disabled: false, imageLoading: false, imageError: false, imageFetching: false, retryImages: vi.fn(), quantityDrafts: {}, onStep: vi.fn(), onQuantity: vi.fn() };
 describe("SaleLineList", () => {
+  it("identifies an insufficient stock quantity on the field and retains the exact draft", () => {
+    const tracked = { ...line, stock_available: 2 };
+    const { rerender } = render(<SaleLineList {...defaults} lines={[tracked]} quantityDrafts={{ "1": "3" }} />);
+    const input = screen.getByRole("textbox", { name: "Cantidad" });
+    expect(input).toHaveValue("3");
+    expect(input).toBeInvalid();
+    expect(input).toHaveAccessibleDescription("Selected synthetic product Stock insuficiente. Disponible: 2.");
+
+    rerender(<SaleLineList {...defaults} lines={[tracked]} quantityDrafts={{ "1": "2" }} />);
+    expect(input).toBeValid();
+    expect(input).toHaveAccessibleDescription("Selected synthetic product");
+  });
+
   it("locks quantities, removal, review and other prices until the active editor saves or cancels", async () => {
     const onPrice = vi.fn().mockResolvedValueOnce(false).mockResolvedValueOnce(true);
     function Harness() {

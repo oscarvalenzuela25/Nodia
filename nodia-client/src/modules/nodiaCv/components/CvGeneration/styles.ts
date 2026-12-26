@@ -1,6 +1,45 @@
 import { alpha, getContrastRatio, type Theme } from "@mui/material/styles";
 import type { CvPdfTemplate } from "../../infrastructure/pdfVersions";
 
+export const cvWorkspaceGrid = {
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
+  columnGap: 2,
+  rowGap: 3,
+  alignItems: "start",
+  "@container (min-width: 54rem)": { gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)" },
+} as const;
+
+export const cvWorkspaceSection = {
+  minWidth: 0,
+  borderBlockStart: "1px solid",
+  borderColor: "divider",
+  pt: 2,
+} as const;
+
+export const cvWorkspaceHeading = ({ editorial }: Theme) => ({
+  fontFamily: editorial ? "var(--nodia-editorial-display)" : undefined,
+  fontSize: editorial ? "1.5rem" : undefined,
+  lineHeight: 1.15,
+  fontWeight: 700,
+  overflowWrap: "anywhere",
+} as const);
+
+export const cvModeChoice = {
+  minHeight: 44,
+  flex: { xs: 1, sm: "0 0 auto" },
+  minWidth: 0,
+  overflowWrap: "anywhere",
+  textTransform: "none",
+} as const;
+
+export const cvFieldsGrid = {
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
+  gap: 1.5,
+  "@container (min-width: 31rem)": { gridTemplateColumns: "repeat(2, minmax(0, 1fr))" },
+} as const;
+
 export const cvPrimaryHover = ({ palette }: Theme) => {
   const { dark, contrastText } = palette.primary;
   const { black, white } = palette.common;

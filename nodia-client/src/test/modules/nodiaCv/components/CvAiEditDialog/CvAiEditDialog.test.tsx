@@ -100,8 +100,13 @@ describe("CV AI edit", () => {
     expect(propose).toBeDisabled();
     await user.type(input, "Prioriza proyectos.");
     await user.click(propose);
-    expect(await dialog.findByText(project.text)).toBeVisible();
-    expect(dialog.getByText(fact.text)).toBeVisible();
+    const originalCv = within(await dialog.findByRole("region", { name: t("ai_edit.original_document") }));
+    const proposedCv = within(dialog.getByRole("region", { name: t("ai_edit.proposed_document") }));
+    expect(originalCv.getByText(fact.text)).toBeVisible();
+    expect(originalCv.queryByText(project.text)).not.toBeInTheDocument();
+    expect(proposedCv.getByText(project.text)).toBeVisible();
+    expect(proposedCv.queryByText(fact.text)).not.toBeInTheDocument();
+    expect(dialog.getByRole("heading", { name: t("ai_edit.changes") })).toHaveFocus();
     expect(onApply).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();
     const [post] = adapter.mock.calls.find(([config]) => config.method === "post")!;
@@ -163,7 +168,7 @@ describe("CV AI edit", () => {
     expect(await dialog.findByText(t("ai_edit.missing"))).toBeVisible();
     expect(sent).toBe(1);
     await user.click(dialog.getByRole("button", { name: t("ai_edit.resume") }));
-    await dialog.findByText(project.text);
+    expect(within(await dialog.findByRole("region", { name: t("ai_edit.proposed_document") })).getByText(project.text)).toBeVisible();
     const posts = adapter.mock.calls.filter(([config]) => config.method === "post");
     expect(posts).toHaveLength(2);
     expect(posts[0][0].data).toBe(posts[1][0].data);

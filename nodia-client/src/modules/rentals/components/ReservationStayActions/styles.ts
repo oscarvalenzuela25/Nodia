@@ -11,10 +11,9 @@ export const Information = styled("div")(({ theme }) => ({
 export const StaySchedule = styled("dl")(({ theme }) => ({
   display: "grid",
   gap: theme.spacing(0.5),
-  padding: theme.spacing(1.5, 2),
+  paddingBlock: theme.spacing(1.5),
   margin: 0,
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.shape.borderRadius,
+  borderBlock: `1px solid ${theme.palette.divider}`,
   "& dt": {
     color: theme.palette.text.secondary,
   },
@@ -23,7 +22,9 @@ export const StaySchedule = styled("dl")(({ theme }) => ({
   },
   "& dd:first-of-type": {
     color: theme.palette.text.primary,
+    fontFamily: "var(--nodia-editorial-display)",
     fontSize: theme.typography.h6.fontSize,
-    fontWeight: 700,
+    fontWeight: 600,
+    fontVariantNumeric: "tabular-nums",
   },
 }));

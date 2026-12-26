@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { defaultScheduler, notifyManager, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { InfiniteData } from "@tanstack/react-query";
@@ -24,6 +24,7 @@ import { sileo } from "sileo";
 
 vi.mock("sileo", () => ({sileo: {success: vi.fn(), error: vi.fn()}}));
 const originalAdapter = mainInstance.defaults.adapter;
+const mobileEditorialTheme = { ...mobileTestTheme, editorial: true };
 let client: QueryClient;
 let current: NodiaAiDetail;
 let other: NodiaAiDetail;
@@ -97,7 +98,7 @@ function Navigation() {
 }
 function openPage() {
   render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[`/nodia-ai?chat=${chatId}`]}><Navigation /><NodiaAI /></MemoryRouter></QueryClientProvider>, {
-    wrapper: ({ children }) => <ThemeProvider theme={mobileTestTheme}>{children}</ThemeProvider>,
+    wrapper: ({ children }) => <ThemeProvider theme={mobileEditorialTheme}>{children}</ThemeProvider>,
   });
 }
 async function readyComposer() {
@@ -123,9 +124,32 @@ beforeEach(() => {
   useAuthStore.setState({user: {id: "9", name: "Synthetic owner"}, token: "synthetic-test-only", expiresAt: Date.now() + 600000, sessionStatus: "authenticated", sessionVersion: 1, isRefreshing: false});
   setupTransport();
 });
-afterEach(() => { useGeneralSettingsStore.getState().clearContext(); client.clear(); mainInstance.defaults.adapter = originalAdapter; useAuthStore.setState({token: null, user: null, sessionStatus: "anonymous"}); });
+afterEach(async () => {
+  cleanup();
+  await client.cancelQueries();
+  client.clear();
+  useGeneralSettingsStore.getState().clearContext();
+  mainInstance.defaults.adapter = originalAdapter;
+  useAuthStore.setState({token: null, user: null, sessionStatus: "anonymous"});
+});
 
 describe("NodiaAI page with synthetic authenticated HTTP", () => {
+  it("creates eligibility and activity queries without updating the conversation during render", async () => {
+    current = { ...current, current_run: { ...run, state: "completed" } };
+    eventItems = [toolEvent];
+    const errors = vi.spyOn(console, "error");
+    try {
+      openPage();
+      await readyComposer();
+      expect(await screen.findByRole("button", { name: "Ver resultado de consulta" })).toBeInTheDocument();
+      expect(reads.some(({ url }) => url.endsWith("/eligibility"))).toBe(true);
+      expect(reads.some(({ url }) => url.endsWith("/events"))).toBe(true);
+      expect(errors.mock.calls.some(([message]) => String(message).includes("Cannot update a component"))).toBe(false);
+      expect(writes).toEqual([]);
+    } finally {
+      errors.mockRestore();
+    }
+  });
   it("opens mobile history from the header without a side rail and restores focus with the draft intact", async () => {
     const user = userEvent.setup(); openPage();
     const composer = await readyComposer();
@@ -658,6 +682,47 @@ describe("NodiaAI page with synthetic authenticated HTTP", () => {
     expect(composer).toHaveValue("AI35 retained draft after transient outage");
     expect(screen.getByText("AI35 retained historical content")).toBeInTheDocument();
     expect(writes).toEqual([]);
+  });
+  it("shows an empty chat only after its first detail read succeeds and returns focus after retry", async () => {
+    const base = mainInstance.defaults.adapter;
+    if (typeof base !== "function") throw new Error("Missing synthetic adapter");
+    mainInstance.defaults.adapter = async config => config.url === `/nodia-ai/conversations/${chatId}`
+      ? rejected(config, 503, "Synthetic initial read failure")
+      : base(config);
+
+    openPage();
+    const retry = await screen.findByRole("button", { name: i18n.t("nodiaAi:retry") });
+    expect(screen.queryByRole("heading", { name: i18n.t("nodiaAi:workspace.ready_title") })).not.toBeInTheDocument();
+
+    mainInstance.defaults.adapter = base;
+    retry.focus();
+    await userEvent.setup().keyboard("{Enter}");
+    expect(await screen.findByRole("heading", { name: i18n.t("nodiaAi:workspace.ready_title") })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("region", { name: i18n.t("nodiaAi:messages") })).toHaveFocus());
+    expect(writes).toEqual([]);
+  });
+  it("shows progress while the saved selection is being checked without reporting it missing", async () => {
+    const base = mainInstance.defaults.adapter;
+    if (typeof base !== "function") throw new Error("Missing synthetic adapter");
+    let resolveReads = () => {};
+    const pending = new Promise<void>(resolve => { resolveReads = resolve; });
+    mainInstance.defaults.adapter = async config => {
+      if (config.url?.endsWith("/connections") || config.url?.endsWith("/eligibility")) await pending;
+      return base(config);
+    };
+
+    try {
+      openPage();
+      const progress = await screen.findByRole("progressbar", { name: i18n.t("nodiaAi:checking_selection") });
+      expect(screen.queryByText(i18n.t("nodiaAi:configuration.selection_missing"))).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: i18n.t("nodiaAi:send") })).toBeDisabled();
+      resolveReads();
+      await waitFor(() => expect(progress).not.toBeInTheDocument());
+      expect(await readyComposer()).toBeEnabled();
+      expect(writes).toEqual([]);
+    } finally {
+      resolveReads();
+    }
   });
   it("labels a persisted partial answer without treating it as a new dispatch or blocking a separate new draft", async () => {
     messageItems = [{ message_id: messageId, run_id: null, seq: "1", role: "assistant", status: "partial", created_at: conversation.created_at, visibility: "visible", author_user_id: null, sealed_at: conversation.created_at, parts: [{ kind: "text", text: "AI35 partial saved answer" }] }];

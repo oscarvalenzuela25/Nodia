@@ -1,5 +1,5 @@
 import type { FC, MouseEvent } from "react";
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Box,
@@ -8,13 +8,10 @@ import {
   IconButton,
   Avatar,
   Typography,
-  Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
-  Paper,
   Tooltip,
   Menu,
   MenuItem,
@@ -43,6 +40,7 @@ import InputSearch from "../../../../components/inputs/InputSearch";
 import SelectMultipleInput from "../../../../components/inputs/SelectMultipleInput";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
 import MobileRecordCard from "../../../../components/MobileRecordCard";
+import EditorialThemeProvider from "../../../../providers/EditorialThemeProvider";
 import UserModal from "./components/UserModal";
 import type { UserFormData } from "./components/UserModal";
 import {
@@ -50,22 +48,25 @@ import {
   useCreateUser,
   useUpdateUser,
 } from "./infrastructure/useServices";
-import { useRoles, type Role } from "../Roles";
-import { useModules, type ModuleEntity } from "../Modules";
-import { formatEntityLabel } from "./utils";
-import type { RoleSummary, ModuleSummary, User } from "./types";
+import { useRoles } from "../Roles";
+import { useModules } from "../Modules";
+import { formatEntityLabel, type EntityWithTranslates } from "./utils";
+import type { User } from "./types";
+import {
+  CatalogSurface,
+  CatalogTitleContainer,
+  CatalogTitle,
+  CatalogToolbar,
+  CatalogFilters,
+  CatalogResults,
+  CatalogTableScroll,
+  CatalogPagination,
+} from "../../catalogStyles";
+import { PageSubtitle } from "../../styles";
 import {
   PageHeader,
-  PageTitleContainer,
-  PageTitle,
-  PageSubtitle,
-  FilterRow,
-  ActiveFilters,
-  TableTopBar,
+  UserTable,
   UserInfo,
-  StyledTableContainer,
-  ListPagination,
-  MobileList,
   AssignmentList,
 } from "./styles";
 
@@ -74,6 +75,11 @@ const Users: FC = () => {
 
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down("sm"));
+  const catalogId = useId();
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const focusOrigin = useRef<{ element?: HTMLElement; row?: string }>(undefined);
+  const menuId = `${catalogId}-menu`;
+  const rowActionId = (id: string) => `${catalogId}-actions-${id}`;
 
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [page, setPage] = useState<number>(0);
@@ -99,8 +105,16 @@ const Users: FC = () => {
 
   // User Create / Edit Modal state
   const [isUserModalOpen, setIsUserModalOpen] = useState<boolean>(false);
-  const [selectedUserForEdit, setSelectedUserForEdit] =
-    useState<UserFormData | null>(null);
+  const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const initialData = useMemo<UserFormData | null>(() => selectedUser && ({
+    id: selectedUser.id,
+    name: selectedUser.name,
+    email: selectedUser.email,
+    roles: selectedUser.roles.map((role) => typeof role === "string" ? role : role.id),
+    modules: (selectedUser.modules ?? []).map((module) => typeof module === "string" ? module : module.id),
+    isActive: selectedUser.is_active,
+    imageUrl: selectedUser.image_url ?? null,
+  }), [selectedUser]);
 
   // Table row actions menu
   const [actionMenuAnchor, setActionMenuAnchor] =
@@ -148,8 +162,8 @@ const Users: FC = () => {
     data: usersResponse,
     isLoading,
     isFetching,
+    isPlaceholderData,
     isError,
-    error,
     refetch,
   } = useUsers({
     page: page + 1,
@@ -195,10 +209,12 @@ const Users: FC = () => {
 
   const isBusy = isLoading || isFetching || isMutating;
 
-  const users: User[] = useMemo(
-    () => usersResponse?.data ?? [],
-    [usersResponse],
-  );
+  const users = usersResponse?.data ?? [];
+  const total = usersResponse?.meta.total_items ?? 0;
+  const lastPage = Math.max(0, Math.ceil(total / rowsPerPage) - 1);
+  if (usersResponse && !isPlaceholderData && !isFetching && !isError && page > lastPage) {
+    setPage(lastPage);
+  }
 
   const handleChangePage = (_: unknown, newPage: number) => {
     setPage(newPage);
@@ -224,24 +240,32 @@ const Users: FC = () => {
     setActionUser(null);
   };
 
-  const handleOpenCreateModal = () => {
-    setSelectedUserForEdit(null);
+  const handleOpenCreateModal = (event: MouseEvent<HTMLButtonElement>) => {
+    focusOrigin.current = { element: event.currentTarget };
+    setSelectedUser(null);
     setIsUserModalOpen(true);
+  };
+
+  const rememberRow = (user: User) => {
+    const active = titleRef.current?.ownerDocument.activeElement;
+    const trigger = actionMenuAnchor ?? (active instanceof HTMLElement ? active : undefined);
+    focusOrigin.current = { row: rowActionId(user.id), element: trigger };
+  };
+
+  const restoreCatalogueFocus = () => {
+    const origin = focusOrigin.current;
+    focusOrigin.current = undefined;
+    const title = titleRef.current;
+    if (!origin || !title) return;
+    const row = origin.row ? title.ownerDocument.getElementById(origin.row) : null;
+    const target = [origin.element, row].find(element => element?.isConnected && !element.matches(":disabled"));
+    (target ?? title).focus({ preventScroll: true });
   };
 
   const handleOpenEditModal = (user: User | null = actionUser) => {
     if (user) {
-      setSelectedUserForEdit({
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        roles: user.roles.map((r) => (typeof r === "string" ? r : r.id)),
-        modules: (user.modules ?? []).map((m) =>
-          typeof m === "string" ? m : m.id,
-        ),
-        isActive: user.is_active,
-        imageUrl: user.image_url ?? null,
-      });
+      rememberRow(user);
+      setSelectedUser(user);
       setIsUserModalOpen(true);
     }
     handleCloseActionMenu();
@@ -278,6 +302,7 @@ const Users: FC = () => {
   };
 
   const handleRequestToggleActive = (user: User) => {
+    rememberRow(user);
     setUserToToggle(user);
     setIsConfirmToggleOpen(true);
     handleCloseActionMenu();
@@ -314,6 +339,14 @@ const Users: FC = () => {
   };
 
   // Filter application
+  const handleOpenFilters = () => {
+    setDraftFilterNames(appliedFilterNames);
+    setDraftFilterEmails(appliedFilterEmails);
+    setDraftFilterRoles(appliedFilterRoles);
+    setDraftFilterModules(appliedFilterModules);
+    setDraftFilterActive(appliedFilterActive);
+  };
+
   const handleApplyFilters = () => {
     setAppliedFilterNames(draftFilterNames);
     setAppliedFilterEmails(draftFilterEmails);
@@ -360,7 +393,7 @@ const Users: FC = () => {
 
   // Helper to format role display name with translation as Translate (key)
   const getRoleFilterLabel = useCallback(
-    (role: RoleSummary | Role | string | undefined | null): string => {
+    (role: EntityWithTranslates | string): string => {
       return formatEntityLabel(role, i18n.language, (key) =>
         i18n.exists(`roles:role_names.${key}`)
           ? t(`roles:role_names.${key}`)
@@ -372,7 +405,7 @@ const Users: FC = () => {
 
   // Helper to format module display name with translation as Translate (key)
   const getModuleFilterLabel = useCallback(
-    (mod: ModuleSummary | ModuleEntity | string | undefined | null): string => {
+    (mod: EntityWithTranslates | string): string => {
       return formatEntityLabel(mod, i18n.language, (key) =>
         i18n.exists(`modules:module_names.${key}`)
           ? t(`modules:module_names.${key}`)
@@ -415,22 +448,105 @@ const Users: FC = () => {
     appliedFilterActive,
   ]);
 
+  const removeFilter = (apply: () => void) => {
+    titleRef.current?.focus({ preventScroll: true });
+    apply();
+    setPage(0);
+  };
+
+  const renderAssignments = (user: User, scope: "roles" | "modules") => {
+    const values = user[scope];
+    if (!values?.length) return t("users:empty_value");
+
+    const options = scope === "roles" ? filterRolesResponse?.data : filterModulesResponse?.data;
+    const label = scope === "roles" ? getRoleFilterLabel : getModuleFilterLabel;
+    return (
+      <AssignmentList>
+        {values.map((value) => {
+          const id = typeof value === "string" ? value : value.id;
+          const resolved = typeof value === "string"
+            ? options?.find((item) => item.id === value || item.key === value) ?? value
+            : value;
+          return (
+            <Chip
+              key={id}
+              label={label(resolved)}
+              size="small"
+              variant="outlined"
+              color={scope === "roles" ? "primary" : "secondary"}
+            />
+          );
+        })}
+      </AssignmentList>
+    );
+  };
+
+  const renderStatus = (user: User) => (
+    <Chip
+      size="small"
+      label={t(user.is_active ? "users:status.active" : "users:status.inactive")}
+      variant="outlined"
+      icon={user.is_active ? <CheckCircleOutlineOutlinedIcon /> : <BlockOutlinedIcon />}
+      sx={{
+        borderRadius: 0,
+        color: "text.primary",
+        width: "max-content",
+        maxWidth: "none",
+        "& .MuiChip-icon": { fontSize: 14, color: "inherit" },
+        "& .MuiChip-label": { px: 0.75 },
+      }}
+    />
+  );
+
+  const hasSearchFilters = Boolean(searchTerm.trim()) ||
+    activeFiltersCount > (appliedFilterActive !== null ? 1 : 0) || appliedFilterActive !== true;
+  const emptyState = (
+    <Box sx={{ px: 2, py: 5, textAlign: "center", display: "grid", justifyItems: "center", gap: 1 }}>
+      <Typography component="h2" variant="h6">{t(hasSearchFilters ? "users:no_matches.title" : "users:empty_state.title")}</Typography>
+      <Typography variant="body2" color="text.secondary">
+        {t(hasSearchFilters ? "users:no_matches.description" : "users:empty_state.description")}
+      </Typography>
+      {!hasSearchFilters && (
+        <Button
+          variant="contained"
+          startIcon={<PersonAddAlt1OutlinedIcon />}
+          onClick={handleOpenCreateModal}
+          disabled={isBusy}
+          sx={{ minHeight: 44, mt: 1 }}
+        >
+          {t("users:empty_state.cta")}
+        </Button>
+      )}
+    </Box>
+  );
+
   return (
-    <Box>
+    <CatalogSurface aria-labelledby={catalogId}>
       <PageHeader>
-        <PageTitleContainer>
-          <AddReactionOutlinedIcon color="primary" fontSize="large" />
-          <PageTitle>{t("users:title")}</PageTitle>
-        </PageTitleContainer>
+        <CatalogTitleContainer>
+          <CatalogTitle id={catalogId} ref={titleRef} tabIndex={-1}>{t("users:title")}</CatalogTitle>
+          <AddReactionOutlinedIcon color="primary" />
+        </CatalogTitleContainer>
         <PageSubtitle>{t("users:subtitle")}</PageSubtitle>
       </PageHeader>
 
-      <FilterRow>
+      <CatalogToolbar>
+        <InputSearch
+          value={searchTerm}
+          onChange={(value) => {
+            setSearchTerm(value);
+            setPage(0);
+          }}
+          variant="outlined"
+          placeholder={t("users:search_placeholder")}
+          fullWidth
+          disabled={isBusy}
+        />
         <Filter
           disabled={isBusy}
           applyDisabled={isBusy}
-          onOpen={() => setDraftFilterActive(appliedFilterActive)}
-            onFilter={handleApplyFilters}
+          onOpen={handleOpenFilters}
+          onFilter={handleApplyFilters}
           onClear={handleClearFilters}
           activeCount={activeFiltersCount}
           title={t("users:filter_modal_title")}
@@ -444,7 +560,6 @@ const Users: FC = () => {
             placeholder={t("users:form.name_placeholder")}
             disabled={isBusy || isLoadingFilterUsers || isFetchingFilterUsers}
           />
-
           <SelectMultipleInput
             label={t("users:form.email")}
             options={userEmailOptions}
@@ -453,7 +568,6 @@ const Users: FC = () => {
             placeholder={t("users:form.email_placeholder")}
             disabled={isBusy || isLoadingFilterUsers || isFetchingFilterUsers}
           />
-
           <SelectMultipleInput
             label={t("users:form.roles")}
             options={roleFilterOptions}
@@ -462,37 +576,38 @@ const Users: FC = () => {
             placeholder={t("users:form.roles_placeholder")}
             disabled={isBusy || isLoadingFilterRoles || isFetchingFilterRoles}
           />
-
           <SelectMultipleInput
             label={t("users:form.modules")}
             options={moduleFilterOptions}
             value={draftFilterModules}
             onChange={setDraftFilterModules}
             placeholder={t("users:form.modules_placeholder")}
-            disabled={
-              isBusy || isLoadingFilterModules || isFetchingFilterModules
-            }
+            disabled={isBusy || isLoadingFilterModules || isFetchingFilterModules}
           />
-
           <ActiveStatusSelect
             value={draftFilterActive === null ? "all" : draftFilterActive ? "active" : "inactive"}
             onChange={(value) => setDraftFilterActive(value === "all" ? null : value === "active")}
             disabled={isBusy}
           />
         </Filter>
-      </FilterRow>
+        <Button
+          variant="contained"
+          startIcon={<PersonAddAlt1OutlinedIcon />}
+          onClick={handleOpenCreateModal}
+          disabled={isBusy}
+        >
+          {t("users:new_user")}
+        </Button>
+      </CatalogToolbar>
 
       {activeFiltersCount > 0 && (
-        <ActiveFilters>
+        <CatalogFilters>
           {appliedFilterNames.map((name) => (
             <FilterChips
               disabled={isBusy}
               key={`name-${name}`}
               label={t("users:filter_chips.name", { value: name })}
-              onAction={() => {
-                setAppliedFilterNames((prev) => prev.filter((n) => n !== name));
-                setPage(0);
-              }}
+              onAction={() => removeFilter(() => setAppliedFilterNames((prev) => prev.filter((item) => item !== name)))}
             />
           ))}
           {appliedFilterEmails.map((email) => (
@@ -500,672 +615,267 @@ const Users: FC = () => {
               disabled={isBusy}
               key={`email-${email}`}
               label={t("users:filter_chips.email", { value: email })}
-              onAction={() => {
-                setAppliedFilterEmails((prev) =>
-                  prev.filter((e) => e !== email),
-                );
-                setPage(0);
-              }}
+              onAction={() => removeFilter(() => setAppliedFilterEmails((prev) => prev.filter((item) => item !== email)))}
             />
           ))}
-          {appliedFilterRoles.map((roleId) => {
-            const role = filterRolesResponse?.data?.find(
-              (r) => r.id === roleId,
-            );
-            const roleLabel = role ? getRoleFilterLabel(role) : roleId;
-            return (
-              <FilterChips
-                disabled={isBusy}
-                key={`role-${roleId}`}
-                label={t("users:filter_chips.role", { value: roleLabel })}
-                onAction={() => {
-                  setAppliedFilterRoles((prev) =>
-                    prev.filter((r) => r !== roleId),
-                  );
-                  setPage(0);
-                }}
-              />
-            );
-          })}
-          {appliedFilterModules.map((moduleId) => {
-            const mod = filterModulesResponse?.data?.find(
-              (m) => m.id === moduleId,
-            );
-            const modLabel = mod ? getModuleFilterLabel(mod) : moduleId;
-            return (
-              <FilterChips
-                disabled={isBusy}
-                key={`module-${moduleId}`}
-                label={t("users:filter_chips.module", { value: modLabel })}
-                onAction={() => {
-                  setAppliedFilterModules((prev) =>
-                    prev.filter((m) => m !== moduleId),
-                  );
-                  setPage(0);
-                }}
-              />
-            );
-          })}
+          {appliedFilterRoles.map((roleId) => (
+            <FilterChips
+              disabled={isBusy}
+              key={`role-${roleId}`}
+              label={t("users:filter_chips.role", {
+                value: roleFilterOptions.find((role) => role.value === roleId)?.label ?? roleId,
+              })}
+              onAction={() => removeFilter(() => setAppliedFilterRoles((prev) => prev.filter((item) => item !== roleId)))}
+            />
+          ))}
+          {appliedFilterModules.map((moduleId) => (
+            <FilterChips
+              disabled={isBusy}
+              key={`module-${moduleId}`}
+              label={t("users:filter_chips.module", {
+                value: moduleFilterOptions.find((module) => module.value === moduleId)?.label ?? moduleId,
+              })}
+              onAction={() => removeFilter(() => setAppliedFilterModules((prev) => prev.filter((item) => item !== moduleId)))}
+            />
+          ))}
           {appliedFilterActive !== null && (
             <FilterChips
               disabled={isBusy}
-              label={
-                appliedFilterActive
-                  ? t("users:filter_chips.active_only")
-                  : t("users:no")
-              }
-              onAction={() => {
-                setAppliedFilterActive(null);
-                setPage(0);
-              }}
+              label={t(appliedFilterActive ? "users:filter_chips.active_only" : "users:filter_chips.inactive_only")}
+              onAction={() => removeFilter(() => setAppliedFilterActive(null))}
             />
           )}
-        </ActiveFilters>
+        </CatalogFilters>
       )}
 
-      {isError && (
-        <Box sx={{ mb: 2.5 }}>
+      <CatalogResults aria-busy={isBusy}>
+        {isFetching && !isLoading && (
+          <LinearProgress
+            aria-label={t("users:refreshing")}
+            sx={{ position: "absolute", insetInline: 0, top: 0, height: 2, zIndex: 1 }}
+          />
+        )}
+        {isError && (
           <Alert
             severity="error"
+            sx={{ my: 2 }}
             action={
               <Button
                 color="inherit"
                 size="small"
                 disabled={isBusy}
-                onClick={() => refetch()}
+                onClick={() => {
+                  void refetch().then(result => {
+                    const title = titleRef.current;
+                    if (!result.isError && title?.ownerDocument.activeElement === title?.ownerDocument.body) title?.focus();
+                  });
+                }}
               >
-                {t("core:retry", "Reintentar")}
+                {t("core:retry")}
               </Button>
             }
           >
-            <AlertTitle>
-              {t("users:error_state.title", "Error al cargar los usuarios")}
-            </AlertTitle>
-            {error instanceof Error
-              ? error.message
-              : t(
-                  "users:error_state.description",
-                  "No se pudo obtener el listado de usuarios desde el servidor.",
-                )}
+            <AlertTitle>{t("users:error_state.title")}</AlertTitle>
+            {t("users:error_state.description")}
           </Alert>
-        </Box>
-      )}
-
-      <TableTopBar>
-        <Box sx={{ width: { xs: "100%", sm: "320px" } }}>
-          <InputSearch
-            value={searchTerm}
-            onChange={(val) => {
-              setSearchTerm(val);
-              setPage(0);
-            }}
-            placeholder={t("users:search_placeholder")}
-            fullWidth
-            disabled={isBusy}
-          />
-        </Box>
-        <Button
-          variant="contained"
-          color="primary"
-          startIcon={<PersonAddAlt1OutlinedIcon />}
-          onClick={handleOpenCreateModal}
-          disabled={isBusy}
-          sx={(theme) => ({
-            borderRadius: 2,
-            color: theme.palette.primary.contrastText,
-            minHeight: { xs: 44, sm: 36 },
-          })}
-        >
-          {t("users:new_user")}
-        </Button>
-      </TableTopBar>
-
-      <StyledTableContainer>
-        <Skeleton loading={isLoading} name="users-table">
-          {isFetching && !isLoading && (
-            <LinearProgress
-              sx={{
-                height: 3,
-              }}
-            />
-          )}
-          {isMobile ? (
-            <MobileList aria-label={t("users:title")}>
-              {!isLoading && !isError && users.length === 0 && (
-                <Box sx={{ py: 4, textAlign: "center" }}>
-                  <Typography variant="h6">
-                    {t("users:empty_state.title")}
-                  </Typography>
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{ my: 2 }}
-                  >
-                    {t("users:empty_state.description")}
-                  </Typography>
-                  <Button
-                    fullWidth
-                    variant="contained"
-                    startIcon={<PersonAddAlt1OutlinedIcon />}
+        )}
+        {(!isError || users.length > 0) && (
+          <Skeleton loading={isLoading} name="users-table">
+            {!isLoading && users.length === 0 ? emptyState : isMobile ? (
+              <Box aria-label={t("users:title")}>
+                {users.map((user) => (
+                  <MobileRecordCard
+                    key={user.id}
+                    title={user.name?.trim() || user.email}
+                    titleComponent="h2"
+                    subtitle={user.name?.trim() ? user.email : undefined}
                     disabled={isBusy}
-                    onClick={handleOpenCreateModal}
-                    sx={{ minHeight: 44 }}
-                  >
-                    {t("users:empty_state.cta")}
-                  </Button>
-                </Box>
-              )}
-              {users.map((user) => (
-                <MobileRecordCard
-                  key={user.id}
-                  title={user.name || user.email}
-                  disabled={isBusy}
-                  status={
-                    <Box
-                      sx={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: 1,
-                        mt: 1,
-                      }}
-                    >
-                      <Avatar
-                        src={user.image_url ?? undefined}
-                        sx={{
-                          width: 32,
-                          height: 32,
-                          fontSize: "0.875rem",
-                          bgcolor: "primary.light",
-                        }}
-                        aria-hidden="true"
-                      >
-                        {(user.name || user.email).charAt(0)}
+                    actionsTriggerId={rowActionId(user.id)}
+                    leadingAction={
+                      <Avatar src={user.image_url ?? undefined} aria-hidden="true" sx={{ width: 32, height: 32, fontSize: "0.875rem" }}>
+                        {(user.name?.trim() || user.email).charAt(0)}
                       </Avatar>
-                      <Chip
-                        size="small"
-                        label={t(
-                          user.is_active
-                            ? "users:status.active"
-                            : "users:status.inactive",
-                        )}
-                        color={user.is_active ? "success" : "default"}
-                      />
-                    </Box>
-                  }
-                  fields={[
-                    {
-                      key: "email",
-                      label: t("users:table.email"),
-                      value: user.email,
-                    },
-                    { key: "id", label: t("users:table.id"), value: user.id },
-                    {
-                      key: "roles",
-                      label: t("users:table.roles"),
-                      value: user.roles?.length ? (
-                        <AssignmentList>
-                          {user.roles.map((role) => {
-                            const resolved =
-                              typeof role === "string"
-                                ? (filterRolesResponse?.data?.find(
-                                    (item) =>
-                                      item.id === role || item.key === role,
-                                  ) ?? role)
-                                : role;
-                            return (
-                              <Chip
-                                key={typeof role === "string" ? role : role.id}
-                                label={getRoleFilterLabel(resolved)}
-                                size="small"
-                                variant="outlined"
-                                color="primary"
-                              />
-                            );
-                          })}
-                        </AssignmentList>
-                      ) : (
-                        t("users:empty_value")
-                      ),
-                    },
-                    {
-                      key: "modules",
-                      label: t("users:table.modules"),
-                      value: user.modules?.length ? (
-                        <AssignmentList>
-                          {user.modules.map((module) => {
-                            const resolved =
-                              typeof module === "string"
-                                ? (filterModulesResponse?.data?.find(
-                                    (item) =>
-                                      item.id === module || item.key === module,
-                                  ) ?? module)
-                                : module;
-                            return (
-                              <Chip
-                                key={
-                                  typeof module === "string"
-                                    ? module
-                                    : module.id
-                                }
-                                label={getModuleFilterLabel(resolved)}
-                                size="small"
-                                variant="outlined"
-                                color="secondary"
-                              />
-                            );
-                          })}
-                        </AssignmentList>
-                      ) : (
-                        t("users:empty_value")
-                      ),
-                    },
-                  ]}
-                  primaryAction={{
-                    key: "update",
-                    label: t("users:actions.update"),
-                    icon: <EditOutlinedIcon />,
-                    onClick: () => handleOpenEditModal(user),
-                  }}
-                  actions={[
-                    {
-                      key: "toggle",
-                      label: t(
-                        user.is_active ? "users:deactivate" : "users:activate",
-                      ),
-                      icon: user.is_active ? (
-                        <BlockOutlinedIcon color="error" />
-                      ) : (
-                        <CheckCircleOutlineOutlinedIcon color="success" />
-                      ),
-                      onClick: () => handleRequestToggleActive(user),
-                    },
-                    {
-                      key: "copy",
-                      label: t("users:copy"),
-                      icon: <ContentCopyIcon />,
-                      onClick: () => handleCopyId(user.id),
-                    },
-                  ]}
-                />
-              ))}
-            </MobileList>
-          ) : (
-            <TableContainer component={Paper} elevation={0}>
-              <Table>
-                <TableHead
-                  sx={{
-                    bgcolor: "primary.main",
-                    "& th": {
-                      color: "primary.contrastText",
-                      fontWeight: "bold",
-                    },
-                  }}
-                >
-                  <TableRow>
-                    <TableCell>{t("users:table.id")}</TableCell>
-                    <TableCell>{t("users:table.name")}</TableCell>
-                    <TableCell>{t("users:table.email")}</TableCell>
-                    <TableCell>{t("users:table.roles")}</TableCell>
-                    <TableCell>{t("users:table.modules")}</TableCell>
-                    <TableCell>{t("users:table.active")}</TableCell>
-                    <TableCell align="center">
-                      {t("users:table.actions")}
-                    </TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {!isLoading && !isError && users.length === 0 ? (
+                    }
+                    status={renderStatus(user)}
+                    fields={[
+                      { key: "id", label: t("users:table.id"), value: user.id, fullWidth: true },
+                      { key: "roles", label: t("users:table.roles"), value: renderAssignments(user, "roles") },
+                      { key: "modules", label: t("users:table.modules"), value: renderAssignments(user, "modules") },
+                    ]}
+                    primaryAction={{
+                      key: "update",
+                      label: t("users:actions.update"),
+                      icon: <EditOutlinedIcon />,
+                      onClick: () => handleOpenEditModal(user),
+                    }}
+                    actions={[
+                      {
+                        key: "toggle",
+                        label: t(user.is_active ? "users:deactivate" : "users:activate"),
+                        icon: user.is_active ? <BlockOutlinedIcon color="error" /> : <CheckCircleOutlineOutlinedIcon color="success" />,
+                        onClick: () => handleRequestToggleActive(user),
+                      },
+                      { key: "copy", label: t("users:copy"), icon: <ContentCopyIcon />, onClick: () => handleCopyId(user.id) },
+                    ]}
+                  />
+                ))}
+              </Box>
+            ) : (
+              <CatalogTableScroll role="region" aria-label={t("users:table.region")} tabIndex={0}>
+                <UserTable aria-labelledby={catalogId}>
+                  <colgroup>
+                    <col style={{ width: 196 }} />
+                    <col />
+                    <col style={{ width: "24%" }} />
+                    <col />
+                    <col />
+                    <col style={{ width: 104 }} />
+                    <col style={{ width: 76 }} />
+                  </colgroup>
+                  <TableHead>
                     <TableRow>
-                      <TableCell
-                        colSpan={7}
-                        align="center"
-                        sx={{ py: 6, color: "text.secondary" }}
-                      >
-                        <Box
-                          sx={{
-                            display: "flex",
-                            flexDirection: "column",
-                            alignItems: "center",
-                            gap: 1.5,
-                          }}
-                        >
-                          <Typography variant="h6" color="text.primary">
-                            {t(
-                              "users:empty_state.title",
-                              "No hay usuarios disponibles",
-                            )}
-                          </Typography>
-                          <Typography
-                            variant="body2"
-                            color="text.secondary"
-                            sx={{ maxWidth: 420 }}
-                          >
-                            {t(
-                              "users:empty_state.description",
-                              "No se encontraron usuarios actualmente. Comience agregando uno nuevo.",
-                            )}
-                          </Typography>
-                          <Button
-                            variant="contained"
-                            size="small"
-                            color="primary"
-                            startIcon={<PersonAddAlt1OutlinedIcon />}
-                            onClick={handleOpenCreateModal}
-                            disabled={isBusy}
-                            sx={(theme) => ({
-                              mt: 1,
-                              borderRadius: 2,
-                              color: theme.palette.primary.contrastText,
-                            })}
-                          >
-                            {t("users:empty_state.cta", "Crear primer usuario")}
-                          </Button>
-                        </Box>
-                      </TableCell>
+                      <TableCell scope="col">{t("users:table.id")}</TableCell>
+                      <TableCell scope="col">{t("users:table.name")}</TableCell>
+                      <TableCell scope="col">{t("users:table.email")}</TableCell>
+                      <TableCell scope="col">{t("users:table.roles")}</TableCell>
+                      <TableCell scope="col">{t("users:table.modules")}</TableCell>
+                      <TableCell scope="col">{t("users:table.active")}</TableCell>
+                      <TableCell scope="col" align="center">{t("users:table.actions")}</TableCell>
                     </TableRow>
-                  ) : (
-                    users.map((user) => (
-                      <TableRow
-                        key={user.id}
-                        hover
-                        sx={{
-                          "&:last-child td, &:last-child th": { border: 0 },
-                        }}
-                      >
-                        <TableCell
-                          sx={{
-                            color: "text.secondary",
-                            fontSize: "0.875rem",
-                            fontFamily: "monospace",
-                          }}
-                        >
-                          <Box
-                            sx={{
-                              display: "flex",
-                              alignItems: "center",
-                              gap: 1,
-                            }}
-                          >
-                            {user.id.includes("-")
-                              ? `${user.id.split("-")[0]}...`
-                              : user.id}
-                            <Tooltip
-                              title={t("users:copy")}
-                              arrow
-                              placement="top"
-                            >
+                  </TableHead>
+                  <TableBody>
+                    {users.map((user) => (
+                      <TableRow key={user.id} hover>
+                        <TableCell sx={{ color: "text.secondary" }}>
+                          <UserInfo>
+                            <Box component="span" sx={{ fontFamily: "monospace", fontSize: "0.75rem", minWidth: 0 }}>{user.id}</Box>
+                            <Tooltip title={t("users:copy")} arrow>
                               <IconButton
-                                size="small"
                                 onClick={() => handleCopyId(user.id)}
                                 disabled={isBusy}
                                 aria-label={t("users:copy")}
+                                sx={{ width: 44, height: 44, flexShrink: 0 }}
                               >
-                                <ContentCopyIcon
-                                  fontSize="small"
-                                  sx={{ fontSize: "1rem" }}
-                                />
+                                <ContentCopyIcon fontSize="small" />
                               </IconButton>
                             </Tooltip>
-                          </Box>
+                          </UserInfo>
                         </TableCell>
-                        <TableCell>
-                          {user.name ? (
-                            <UserInfo>
-                              <Avatar
-                                src={user.image_url ?? undefined}
-                                sx={{
-                                  width: 32,
-                                  height: 32,
-                                  fontSize: "0.875rem",
-                                  bgcolor: "primary.light",
-                                }}
-                              >
+                        <TableCell component="th" scope="row" id={`${rowActionId(user.id)}-name`}>
+                          <UserInfo>
+                            {user.name?.trim() && (
+                              <Avatar src={user.image_url ?? undefined} aria-hidden="true" sx={{ width: 32, height: 32, flexShrink: 0, fontSize: "0.875rem" }}>
                                 {user.name.charAt(0)}
                               </Avatar>
-                              <Typography
-                                variant="body2"
-                                sx={{ fontWeight: "medium" }}
-                              >
-                                {user.name}
-                              </Typography>
-                            </UserInfo>
-                          ) : (
-                            t("users:empty_value")
-                          )}
-                        </TableCell>
-                        <TableCell>{user.email}</TableCell>
-                        <TableCell>
-                          {user.roles && user.roles.length > 0 ? (
-                            <Box
-                              sx={{
-                                display: "flex",
-                                gap: 0.5,
-                                flexWrap: "wrap",
-                              }}
-                            >
-                              {user.roles.map((role) => {
-                                const roleKey =
-                                  typeof role === "string" ? role : role.key;
-                                const roleId =
-                                  typeof role === "string" ? role : role.id;
-                                const roleObj =
-                                  typeof role === "object"
-                                    ? role
-                                    : filterRolesResponse?.data?.find(
-                                        (r) => r.id === role || r.key === role,
-                                      );
-                                const roleLabel = getRoleFilterLabel(
-                                  roleObj ?? roleKey,
-                                );
-                                return (
-                                  <Chip
-                                    key={roleId || roleKey}
-                                    label={roleLabel}
-                                    size="small"
-                                    variant="outlined"
-                                    color="primary"
-                                  />
-                                );
-                              })}
+                            )}
+                            <Box component="span" sx={{ fontWeight: 600, minWidth: 0 }}>
+                              {user.name?.trim() || t("users:empty_value")}
                             </Box>
-                          ) : (
-                            t("users:empty_value")
-                          )}
+                          </UserInfo>
                         </TableCell>
-                        <TableCell>
-                          {user.modules && user.modules.length > 0 ? (
-                            <Box
-                              sx={{
-                                display: "flex",
-                                gap: 0.5,
-                                flexWrap: "wrap",
-                              }}
-                            >
-                              {user.modules.map((mod) => {
-                                const modKey =
-                                  typeof mod === "string" ? mod : mod.key;
-                                const modId =
-                                  typeof mod === "string" ? mod : mod.id;
-                                const modObj =
-                                  typeof mod === "object"
-                                    ? mod
-                                    : filterModulesResponse?.data?.find(
-                                        (m) => m.id === mod || m.key === mod,
-                                      );
-                                const modLabel = getModuleFilterLabel(
-                                  modObj ?? modKey,
-                                );
-                                return (
-                                  <Tooltip
-                                    key={modId || modKey}
-                                    title={modLabel !== modKey ? modKey : ""}
-                                    arrow
-                                  >
-                                    <Chip
-                                      label={modLabel}
-                                      size="small"
-                                      variant="outlined"
-                                      color="secondary"
-                                    />
-                                  </Tooltip>
-                                );
-                              })}
-                            </Box>
-                          ) : (
-                            t("users:empty_value")
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <Chip
-                            label={
-                              user.is_active ? t("users:yes") : t("users:no")
-                            }
-                            color={user.is_active ? "success" : "error"}
-                            size="small"
-                            variant={user.is_active ? "filled" : "outlined"}
-                            sx={
-                              user.is_active
-                                ? { color: "success.contrastText" }
-                                : {}
-                            }
-                          />
-                        </TableCell>
+                        <TableCell id={`${rowActionId(user.id)}-email`}>{user.email}</TableCell>
+                        <TableCell>{renderAssignments(user, "roles")}</TableCell>
+                        <TableCell>{renderAssignments(user, "modules")}</TableCell>
+                        <TableCell>{renderStatus(user)}</TableCell>
                         <TableCell align="center">
                           <IconButton
-                            size="small"
-                            color="primary"
+                            id={rowActionId(user.id)}
                             aria-label={t("users:table.actions")}
+                            aria-describedby={user.name?.trim()
+                              ? `${rowActionId(user.id)}-name ${rowActionId(user.id)}-email`
+                              : `${rowActionId(user.id)}-email`}
+                            aria-haspopup="menu"
+                            aria-controls={actionUser?.id === user.id ? menuId : undefined}
+                            aria-expanded={actionUser?.id === user.id}
                             disabled={isBusy}
-                            onClick={(e) => handleOpenActionMenu(e, user)}
+                            onClick={(event) => handleOpenActionMenu(event, user)}
+                            sx={{ width: 44, height: 44 }}
                           >
                             <MoreVertIcon fontSize="small" />
                           </IconButton>
                         </TableCell>
                       </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          )}
-        </Skeleton>
-        <ListPagination
-          getItemAriaLabel={(type) => t(`users:pagination.${type}`)}
-          component="div"
-          count={usersResponse?.meta?.total_items ?? users.length}
-          page={page}
-          onPageChange={handleChangePage}
-          rowsPerPage={rowsPerPage}
-          onRowsPerPageChange={handleChangeRowsPerPage}
-          rowsPerPageOptions={[5, 10, 25, 50]}
-          disabled={isBusy}
-          labelRowsPerPage={t("core:pagination.rows_per_page")}
-          labelDisplayedRows={({ from, to, count }) =>
-            `${from}–${to} ${t("core:pagination.of")} ${
-              count !== -1 ? count : `${t("core:pagination.more_than")} ${to}`
-            }`
-          }
-        />
-      </StyledTableContainer>
+                    ))}
+                  </TableBody>
+                </UserTable>
+              </CatalogTableScroll>
+            )}
+          </Skeleton>
+        )}
+        {usersResponse && (!isError || users.length > 0) && (
+          <CatalogPagination
+            getItemAriaLabel={(type) => t(`users:pagination.${type}`)}
+            component="div"
+            count={total}
+            page={Math.min(page, lastPage)}
+            onPageChange={handleChangePage}
+            rowsPerPage={rowsPerPage}
+            onRowsPerPageChange={handleChangeRowsPerPage}
+            rowsPerPageOptions={[5, 10, 25, 50]}
+            disabled={isBusy}
+            labelRowsPerPage={t("core:pagination.rows_per_page")}
+            labelDisplayedRows={({ from, to, count }) =>
+              `${from}–${to} ${t("core:pagination.of")} ${count}`
+            }
+          />
+        )}
+      </CatalogResults>
 
-      {/* Row Actions Menu */}
       <Menu
         anchorEl={actionMenuAnchor}
-        open={Boolean(actionMenuAnchor)}
+        open={Boolean(actionMenuAnchor?.isConnected)}
         onClose={handleCloseActionMenu}
         transformOrigin={{ horizontal: "right", vertical: "top" }}
         anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
         slotProps={{
-          paper: {
-            sx: (theme) => ({
-              borderRadius: 2,
-              minWidth: 160,
-              boxShadow: theme.shadows[3],
-              border: `1px solid ${
-                theme.palette.border?.default ?? theme.palette.divider
-              }`,
-            }),
-          },
-          list: {
-            sx: {
-              display: "flex",
-              flexDirection: "column",
-              gap: "8px",
-              p: 1,
-            },
-          },
+          paper: { sx: { minWidth: 184 } },
+          list: { id: menuId },
         }}
       >
-        <MenuItem
-          onClick={() => handleOpenEditModal()}
-          disabled={isBusy}
-          sx={{ borderRadius: 1 }}
-        >
-          <ListItemIcon>
-            <EditOutlinedIcon fontSize="small" color="primary" />
-          </ListItemIcon>
+        <MenuItem onClick={() => handleOpenEditModal()} disabled={isBusy} sx={{ minHeight: 44 }}>
+          <ListItemIcon><EditOutlinedIcon fontSize="small" /></ListItemIcon>
           <ListItemText primary={t("users:actions.update")} />
         </MenuItem>
         {actionUser && (
-          <MenuItem
-            disabled={isBusy}
-            onClick={() => handleRequestToggleActive(actionUser)}
-            sx={{ borderRadius: 1 }}
-          >
+          <MenuItem disabled={isBusy} onClick={() => handleRequestToggleActive(actionUser)} sx={{ minHeight: 44 }}>
             <ListItemIcon>
-              {actionUser.is_active ? (
-                <BlockOutlinedIcon fontSize="small" color="error" />
-              ) : (
-                <CheckCircleOutlineOutlinedIcon
-                  fontSize="small"
-                  color="success"
-                />
-              )}
+              {actionUser.is_active
+                ? <BlockOutlinedIcon fontSize="small" color="error" />
+                : <CheckCircleOutlineOutlinedIcon fontSize="small" color="success" />}
             </ListItemIcon>
-            <ListItemText
-              primary={
-                actionUser.is_active
-                  ? t("users:deactivate")
-                  : t("users:activate")
-              }
-            />
+            <ListItemText primary={t(actionUser.is_active ? "users:deactivate" : "users:activate")} />
           </MenuItem>
         )}
       </Menu>
 
-      {/* User Create / Edit Modal */}
       <UserModal
         open={isUserModalOpen}
         onClose={() => setIsUserModalOpen(false)}
+        onExited={restoreCatalogueFocus}
         onSubmit={handleSaveUser}
-        initialData={selectedUserForEdit}
+        initialData={initialData}
+        assignmentLabels={selectedUser ? { roles: selectedUser.roles, modules: selectedUser.modules ?? [] } : undefined}
         isSubmitting={isMutating}
       />
 
-      {/* Confirm User Active/Inactive Dialog */}
       <ConfirmDialog
         open={isConfirmToggleOpen}
         onClose={handleCloseConfirmToggle}
+        onExited={restoreCatalogueFocus}
         onConfirm={handleConfirmToggleActive}
         isLoading={isMutating}
         confirmDisabled={isBusy}
-        title={
-          userToToggle?.is_active
-            ? t("users:confirm_deactivate_title")
-            : t("users:confirm_activate_title")
-        }
-        message={
-          userToToggle?.is_active
-            ? t("users:confirm_deactivate_message", {
-                name: userToToggle?.name || userToToggle?.email,
-              })
-            : t("users:confirm_activate_message", {
-                name: userToToggle?.name || userToToggle?.email,
-              })
-        }
+        autoFocusCancel
+        closeOnEscape
+        title={t(userToToggle?.is_active ? "users:confirm_deactivate_title" : "users:confirm_activate_title")}
+        message={t(userToToggle?.is_active ? "users:confirm_deactivate_message" : "users:confirm_activate_message", {
+          name: userToToggle?.name || userToToggle?.email,
+        })}
       />
-    </Box>
+    </CatalogSurface>
   );
 };
 
-export default Users;
+export default function EditorialUsers() {
+  return <EditorialThemeProvider><Users /></EditorialThemeProvider>;
+}

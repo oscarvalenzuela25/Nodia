@@ -1,5 +1,6 @@
 import { Accordion } from "@mui/material";
 import { alpha, styled, type Theme } from "@mui/material/styles";
+import { clientEditorialTypography } from "../../../../theme/editorialTypography";
 import { AdaptiveDrawer } from "../AdaptiveWorkspace/styles";
 
 function scrollArea(theme: Theme) {
@@ -20,6 +21,7 @@ function scrollArea(theme: Theme) {
 
 export const ImportDrawer = styled(AdaptiveDrawer)(({ theme }) => ({
   "& .MuiDrawer-paper": {
+    ...(theme.editorial && clientEditorialTypography),
     width: "min(100%, 672px)",
     display: "grid",
     gridTemplateRows: "auto minmax(0, 1fr) auto",
@@ -35,10 +37,11 @@ export const Heading = styled("header")(({ theme }) => ({
   alignItems: "center",
   justifyContent: "space-between",
   gap: theme.spacing(1.5),
-  padding: theme.spacing(2, 2, 0.5),
+  padding: theme.spacing(2, 2, 1),
+  borderBottom: `1px solid ${theme.palette.divider}`,
   "& h2": { fontWeight: 700, minWidth: 0, overflowWrap: "anywhere" },
   "& button": { flex: "0 0 auto", width: 44, height: 44 },
-  [theme.breakpoints.up("sm")]: { padding: theme.spacing(2.5, 3, 0.5) },
+  [theme.breakpoints.up("sm")]: { padding: theme.spacing(2.5, 3, 1.5) },
 }));
 
 export const Body = styled("div")(({ theme }) => ({
@@ -73,6 +76,7 @@ export const Tools = styled("div")(({ theme }) => ({
 export const Actions = styled(Tools)(({ theme }) => ({
   justifyContent: "flex-end",
   backgroundColor: theme.palette.background.paper,
+  borderTop: `1px solid ${theme.palette.divider}`,
   padding: theme.spacing(1.5, 2, 2),
   paddingBottom: "max(" + theme.spacing(2) + ", env(safe-area-inset-bottom))",
   [theme.breakpoints.up("sm")]: {
@@ -96,12 +100,18 @@ export const Summary = styled("div")(({ theme }) => ({
   gap: theme.spacing(0.5),
   padding: theme.spacing(2),
   backgroundColor: theme.palette.action.hover,
-  borderRadius: theme.shape.borderRadius,
+  borderRadius: theme.editorial ? 0 : theme.shape.borderRadius,
+  ...(theme.editorial && {
+    borderBlockEnd: `1px solid ${theme.palette.divider}`,
+    backgroundColor: "transparent",
+    padding: theme.spacing(0, 0, 1.5),
+  }),
 }));
 
 export const PreviewDay = styled(Accordion)(({ theme }) => ({
   border: "1px solid " + theme.palette.divider,
-  borderRadius: theme.shape.borderRadius,
+  borderRadius: theme.editorial ? 0 : theme.shape.borderRadius,
+  "&:first-of-type, &:last-of-type": { borderRadius: theme.editorial ? 0 : undefined },
   "&::before": { display: "none" },
   "& .MuiAccordionSummary-root": { minHeight: 54, paddingInline: theme.spacing(2) },
   "& .MuiAccordionSummary-content": { minWidth: 0, marginBlock: theme.spacing(1.25) },

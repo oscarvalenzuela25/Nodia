@@ -13,9 +13,6 @@ import {
   Box,
   Button,
   Typography,
-  Stepper,
-  Step,
-  StepLabel,
 } from "@mui/material";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -53,6 +50,7 @@ import {
   QuoteSummary,
   WizardActions,
   WizardProgress,
+  WizardStep,
 } from "./styles";
 
 const steps = ["stay", "guest", "agreement"] as const;
@@ -343,6 +341,7 @@ export default function ReservationModal({
       onClose={() => {
         if (!busy) onClose();
       }}
+      closeDisabled={busy}
       title={t(
         initialData ? "rental:edit_reservation" : "rental:new_reservation",
       )}
@@ -398,25 +397,18 @@ export default function ReservationModal({
         }}
       >
         {creating && (
-          <Stepper
-            component={WizardProgress}
-            role="list"
-            aria-label={t("rental:wizard_progress")}
-            activeStep={step}
-            alternativeLabel
-          >
+          <WizardProgress role="list" aria-label={t("rental:wizard_progress")}>
             {steps.map((key, index) => (
-              <Step
-                component="li"
+              <WizardStep
                 key={key}
                 aria-current={index === step ? "step" : undefined}
                 tabIndex={index === step ? -1 : undefined}
                 ref={index === step ? activeStepRef : undefined}
               >
-                <StepLabel>{t(`rental:wizard_${key}`)}</StepLabel>
-              </Step>
+                {t(`rental:wizard_${key}`)}
+              </WizardStep>
             ))}
-          </Stepper>
+          </WizardProgress>
         )}
         {readError && (
           <Alert

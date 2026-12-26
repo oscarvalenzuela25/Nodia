@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { useLocation, useNavigate } from "react-router";
 import type { CredentialResponse } from "@react-oauth/google";
 import { isAxiosError } from "axios";
-import { useGoogleSignIn } from "../../../infrastructure/useServices";
+import { isSignOutPending, useGoogleSignIn, useIsSigningOut } from "../../../infrastructure/useServices";
 import { notifyAuthError } from "../../../../../services/authFeedback";
 import { loginReturnPath } from "../../../../../routes/loginReturnPath";
 
@@ -11,11 +11,12 @@ const useLogin = () => {
   const { state } = useLocation();
   const destination = loginReturnPath(state);
   const mutation = useGoogleSignIn();
+  const isSigningOut = useIsSigningOut();
   const submitting = useRef(false);
   const handleError = () => notifyAuthError(undefined, "auth:google_failed");
   const handleSuccess = ({ credential }: CredentialResponse) => {
+    if (submitting.current || isSignOutPending()) return;
     if (!credential) { handleError(); return; }
-    if (submitting.current) return;
     submitting.current = true;
     mutation.mutate(credential, {
       onSettled: () => { submitting.current = false; },
@@ -27,7 +28,7 @@ const useLogin = () => {
       },
     });
   };
-  return { handleSuccess, handleError, isPending: mutation.isPending };
+  return { handleSuccess, handleError, isPending: mutation.isPending, isSigningOut };
 };
 
 export default useLogin;

@@ -85,6 +85,8 @@
     "description": "No se pudo obtener el listado de acciones desde el servidor."
   },
   "notifications": {
+    "disabled_business_success": "Acción de negocio desactivada",
+    "disabled_business_error": "No se pudo desactivar la acción de negocio",
     "success_title": "Éxito",
     "error_title": "Error",
     "created_success": "Acción creada correctamente",
@@ -100,9 +102,9 @@
   "confirm_deactivate_title": "¿Desactivar acción?",
   "confirm_activate_title": "¿Activar acción?",
   "confirm_delete_title": "¿Eliminar acción de negocio?",
-  "confirm_deactivate_message": "¿Está seguro de que desea desactivar la acción \"{{name}}\"?",
-  "confirm_activate_message": "¿Está seguro de que desea activar la acción \"{{name}}\"?",
-  "confirm_delete_message": "¿Está seguro de que desea eliminar permanentemente la acción \"{{name}}\"?",
+  "confirm_deactivate_message": "¿Desactivar «{{name}}» en el catálogo {{catalog}}?",
+  "confirm_activate_message": "¿Activar «{{name}}» en el catálogo {{catalog}}?",
+  "confirm_delete_message": "La acción de negocio «{{name}}» quedará inactiva. Puedes reactivarla desde el catálogo de negocio.",
   "status": {
     "active": "Activo",
     "inactive": "Inactivo"
@@ -117,6 +119,11 @@
     "previous": "Página anterior",
     "first": "Primera página",
     "last": "Última página"
+  },
+  "view_mode_short": {
+    "split": "Dividida",
+    "system": "Sistema",
+    "business": "Negocio"
   },
   "view_mode_label": "Vista de acciones",
   "business_status_filter": "Estado de acciones de negocio",

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Chip, Stack } from "@mui/material";
 import { useTranslation } from "react-i18next";
+import { Temporal } from "temporal-polyfill";
 import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
 import RentalFilters from "../RentalFilters";
 import type {
@@ -11,7 +12,7 @@ import type {
 import { useRentalList, useRentalBusy } from "../../infrastructure/useServices";
 import { formatRentalAmount } from "../../utils/money";
 import RentalTable from "../RentalTable";
-import { Filters } from "./styles";
+import { Filters, StayInterval } from "./styles";
 import MobileRecordCard from "../../../../components/MobileRecordCard";
 export type ReservationTableProps = {
   property: RentalProperty;
@@ -39,6 +40,18 @@ export default function ReservationTable({
   const busy = useRentalBusy(property.id);
   const update = (changes: Partial<RentalQuery>) =>
     setQueryParams((previous) => ({ ...previous, ...changes }));
+  const stayDate = (day: string, time: string) => (
+    <time dateTime={`${day}T${time}`}>
+      {Temporal.PlainDate.from(day).toLocaleString(i18n.language, { dateStyle: "medium" })} · {time}
+    </time>
+  );
+  const status = (row: RentalReservation) => (
+    <Chip
+      size="small"
+      label={t(`rental:status_${row.status}`)}
+      color={row.status === "confirmed" ? "success" : "default"}
+    />
+  );
   return (
     <Stack spacing={3}>
       <Filters>
@@ -79,19 +92,31 @@ export default function ReservationTable({
         onPageChange={(value) => update({ page: value })}
         onLimitChange={(value) => update({ page: 1, limit: value })}
         query={query}
-        renderMobileRow={(reservation, disabled) => <MobileRecordCard title={reservation.guest_name} disabled={disabled}
-          status={<Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", rowGap: 1 }}>
-            <Chip size="small" label={t(`rental:status_${reservation.status}`)} color={reservation.status === "confirmed" ? "success" : "default"} />
-            {!reservation.is_active && <Chip size="small" label={t("rental:inactive")} />}
-          </Stack>}
-          fields={[
-            { key: "in", label: t("rental:check_in_on"), value: `${reservation.check_in_on} · ${reservation.check_in_time}` },
-            { key: "out", label: t("rental:check_out_on"), value: `${reservation.check_out_on} · ${reservation.check_out_time}` },
-            { key: "nights", label: t("rental:nights"), value: reservation.nights },
-            { key: "balance", label: t("rental:balance_due_amount"), value: formatRentalAmount(reservation.balance_due_amount, i18n.language) },
-          ]}
-          primaryAction={{ key: "detail", label: t("rental:open_detail"), onClick: () => onOpenReservation(reservation.id) }}
-          actions={[{ key: "edit", label: t("rental:edit"), onClick: () => onEditReservation(reservation) }]} />}
+        rowActionName={(row) => row.guest_name}
+        renderMobileRow={(row, disabled, _actions, trigger) => (
+          <MobileRecordCard
+            title={row.guest_name}
+            disabled={disabled}
+            status={(
+              <Stack direction="row" useFlexGap spacing={1} sx={{ flexWrap: "wrap" }}>
+                {status(row)}
+                {!row.is_active && <Chip size="small" label={t("rental:inactive")} />}
+              </Stack>
+            )}
+            fields={[
+              { key: "in", label: t("rental:check_in_on"), value: stayDate(row.check_in_on, row.check_in_time) },
+              { key: "out", label: t("rental:check_out_on"), value: stayDate(row.check_out_on, row.check_out_time) },
+              { key: "balance", label: t("rental:balance_due_amount"), value: formatRentalAmount(row.balance_due_amount, i18n.language) },
+              { key: "nights", label: t("rental:nights"), value: row.nights },
+            ]}
+            primaryAction={{
+              key: "detail",
+              label: t("rental:open_detail"),
+              onClick: () => onOpenReservation(row.id),
+            }}
+            actionsTrigger={trigger}
+          />
+        )}
         search={search}
         onSearchChange={(value) =>
           update({ page: 1, q: value ? { [searchBy]: value } : undefined })
@@ -106,33 +131,39 @@ export default function ReservationTable({
           {
             key: "stay",
             label: t("rental:stay"),
-            render: (r) =>
-              `${r.check_in_on} ${r.check_in_time} → ${r.check_out_on} ${r.check_out_time}`,
+            render: (r) => (
+              <StayInterval>
+                {stayDate(r.check_in_on, r.check_in_time)}
+                <span aria-hidden="true">→</span>
+                {stayDate(r.check_out_on, r.check_out_time)}
+              </StayInterval>
+            ),
           },
-          { key: "nights", label: t("rental:nights"), render: (r) => r.nights },
           {
             key: "status",
             label: t("rental:status"),
-            render: (r) => t(`rental:status_${r.status}`),
+            render: status,
           },
+          {
+            key: "money",
+            label: t("rental:balance_due_amount"),
+            align: "right",
+            render: (r) =>
+              formatRentalAmount(r.balance_due_amount, i18n.language),
+          },
+          { key: "nights", label: t("rental:nights"), render: (r) => r.nights },
           {
             key: "archive",
             label: t("rental:active"),
             render: (r) => t(r.is_active ? "rental:active" : "rental:inactive"),
           },
-          {
-            key: "money",
-            label: t("rental:balance_due_amount"),
-            render: (r) =>
-              formatRentalAmount(r.balance_due_amount, i18n.language),
-          },
         ]}
-        actions={(r) => [
-          {
+        actions={(r, cardLayout) => [
+          ...(!cardLayout ? [{
             key: "detail",
             label: t("rental:open_detail"),
             onClick: () => onOpenReservation(r.id),
-          },
+          }] : []),
           {
             key: "edit",
             label: t("rental:edit"),

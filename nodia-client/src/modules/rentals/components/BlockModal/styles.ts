@@ -10,9 +10,18 @@ export const Filters = styled("div")(({ theme }) => ({
 }));
 export const FormContainer = styled("form")(({ theme }) => ({
   minWidth: 0,
+  container: "rental-block-form / inline-size",
   display: "grid",
   gridTemplateColumns: "minmax(0,1fr)",
   gap: theme.spacing(2),
+}));
+export const IntervalFields = styled("div")(({ theme }) => ({
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
+  gap: theme.spacing(2),
+  "@container rental-block-form (min-width: 530px)": {
+    gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  },
 }));
 export const ModalActions = styled("div")(({ theme }) => ({
   display: "flex",

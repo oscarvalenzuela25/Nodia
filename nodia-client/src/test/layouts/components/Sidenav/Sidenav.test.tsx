@@ -7,6 +7,8 @@ import useGeneralSettingsStore from "../../../../../src/store/generalSettings/ge
 
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
+import { useState } from "react";
+import { createTheme, ThemeProvider } from "@mui/material/styles";
 import i18n from "../../../../translate";
 
 // UI tests provide the current synthetic context explicitly. Actor/query
@@ -46,7 +48,7 @@ describe("Sidenav", () => {
     }
     matchDesktop(desktop);
     const router = createMemoryRouter([{
-      path: "*", element: <Sidenav mobileOpen={!desktop} desktopCollapsed={desktop} onDrawerToggle={vi.fn()} />,
+      path: "*", element: <Sidenav mobileOpen={!desktop} desktopCollapsed={desktop} onDrawerClose={vi.fn()} />,
     }]);
     render(<RouterProvider router={router} />);
     const home = screen.getByRole(demo ? "link" : "button", { name: "Inicio" });
@@ -67,7 +69,7 @@ describe("Sidenav", () => {
     vi.stubEnv("VITE_DEMO_MODE", "true");
     useAuthStore.getState().logout();
     const toggle = vi.fn();
-    const router = createMemoryRouter([{ path: "*", element: <Sidenav mobileOpen onDrawerToggle={toggle} /> }]);
+    const router = createMemoryRouter([{ path: "*", element: <Sidenav mobileOpen onDrawerClose={toggle} /> }]);
     render(<RouterProvider router={router} />);
     const providers = screen.getByRole("link", { name: "Proveedores de IA" });
     const ecommerce = screen.getByRole("link", { name: "Ecommerce" });
@@ -88,6 +90,42 @@ describe("Sidenav", () => {
     expect(toggle).toHaveBeenCalledTimes(2);
   });
 
+  it("names the editorial drawer and restores focus from its visible close action", async () => {
+    const editorialTheme = Object.assign(createTheme(), { editorial: true });
+    const user = userEvent.setup();
+    function Fixture() {
+      const [open, setOpen] = useState(false);
+      return <>
+        <button onClick={() => setOpen(true)}>Abrir</button>
+        <Sidenav mobileOpen={open} onDrawerClose={() => setOpen(false)} mobileDrawerId="fixture-drawer" />
+      </>;
+    }
+    const router = createMemoryRouter([{ path: "/", element: <Fixture /> }]);
+    render(<ThemeProvider theme={editorialTheme}><RouterProvider router={router} /></ThemeProvider>);
+
+    const open = screen.getByRole("button", { name: "Abrir" });
+    await user.click(open);
+    expect(screen.getByRole("dialog", { name: "Navegación principal" })).toHaveAttribute("id", "fixture-drawer");
+    const close = screen.getByRole("button", { name: "Cerrar" });
+    expect(close).toHaveFocus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(open).toHaveFocus();
+  });
+
+  it("omits unresolvable destinations and their empty navigation groups", () => {
+    act(() => useGeneralSettingsStore.getState().setContext({ roles: [], actions: [], modules: [{
+      module_group_key: "legacy", translates: [{ key: "name", es: "Grupo legado", en: "Legacy group" }],
+      modules: [{ key: "legacy_without_destination", translates: [{ key: "name", es: "Módulo legado", en: "Legacy module" }] }],
+    }] }));
+    const router = createMemoryRouter([{ path: "/", element: <Sidenav mobileOpen onDrawerClose={vi.fn()} /> }]);
+    render(<RouterProvider router={router} />);
+
+    expect(screen.getByRole("button", { name: "Inicio" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("button", { name: "Módulo legado" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Grupo legado" })).not.toBeInTheDocument();
+  });
+
   it("retains the canonical parent selection on internal pages and selects only a more specific module when present", async () => {
     const modules = [
       { key: "nodia_teacher", link: "/nodia-teacher", translates: [{ key: "key", es: "Nodia Teacher", en: "Nodia Teacher" }] },
@@ -97,7 +135,7 @@ describe("Sidenav", () => {
     act(() => useGeneralSettingsStore.getState().setContext({ roles: [], actions: [], modules: [
       { module_group_key: "original-group", translates: [], modules },
     ] }));
-    const router = createMemoryRouter([{ path: "*", element: <Sidenav mobileOpen onDrawerToggle={vi.fn()} /> }],
+    const router = createMemoryRouter([{ path: "*", element: <Sidenav mobileOpen onDrawerClose={vi.fn()} /> }],
       { initialEntries: ["/nodia-teacher/new"] });
     render(<RouterProvider router={router} />);
     const teacher = screen.getByRole("link", { name: "Nodia Teacher" });
@@ -123,7 +161,7 @@ describe("Sidenav", () => {
   });
 
   it("shows NodiaAI only after the ordinary user's current context assigns its module", async () => {
-    const router = createMemoryRouter([{ path: "*", element: <Sidenav mobileOpen onDrawerToggle={vi.fn()} /> }]);
+    const router = createMemoryRouter([{ path: "*", element: <Sidenav mobileOpen onDrawerClose={vi.fn()} /> }]);
     render(<RouterProvider router={router} />);
     expect(screen.queryByRole("button", { name: "NodiaAI" })).not.toBeInTheDocument();
     act(() => useGeneralSettingsStore.getState().setContext({ roles: ["admin"], actions: [], modules: [{
@@ -153,7 +191,7 @@ describe("Sidenav", () => {
       });
     });
     const renderNavigation = (collapsed: boolean) => (
-      <Sidenav mobileOpen onDrawerToggle={vi.fn()} desktopCollapsed={collapsed} />
+      <Sidenav mobileOpen onDrawerClose={vi.fn()} desktopCollapsed={collapsed} />
     );
     const router = createMemoryRouter([{ path: "*", element: renderNavigation(true) }]);
     const view = render(<RouterProvider router={router} />);
@@ -215,7 +253,7 @@ describe("Sidenav", () => {
     await act(async () => { await i18n.changeLanguage("es"); });
     act(() => useGeneralSettingsStore.getState().setContext({ roles: [], actions: [], modules: [tools, admin] }));
     const toggle = vi.fn();
-    const router = createMemoryRouter([{ path: "*", element: <Sidenav mobileOpen={false} onDrawerToggle={toggle} /> }],
+    const router = createMemoryRouter([{ path: "*", element: <Sidenav mobileOpen={false} onDrawerClose={toggle} /> }],
       { initialEntries: ["/roles/detail"] });
     render(<RouterProvider router={router} />);
 
@@ -250,7 +288,7 @@ describe("Sidenav", () => {
     useGeneralSettingsStore.getState().setContext({ roles: [], actions: [], modules: [{
       module_group_key: "settings", translates: [], modules: [{ key: "users", translates: [] }],
     }] });
-    const router = createMemoryRouter([{ path: "/", element: <Sidenav mobileOpen onDrawerToggle={vi.fn()} /> }]);
+    const router = createMemoryRouter([{ path: "/", element: <Sidenav mobileOpen onDrawerClose={vi.fn()} /> }]);
     render(<RouterProvider router={router} />);
     expect(screen.getByText("Inicio")).toBeInTheDocument();
     expect(screen.queryByText("Usuarios")).not.toBeInTheDocument();
@@ -266,7 +304,7 @@ describe("Sidenav", () => {
           element: (
             <Sidenav
               mobileOpen={true}
-              onDrawerToggle={vi.fn()}
+              onDrawerClose={vi.fn()}
               desktopCollapsed={false}
             />
           ),
@@ -277,8 +315,9 @@ describe("Sidenav", () => {
 
     render(<RouterProvider router={router} />);
 
-    // Check for logo title
-    expect(screen.getByRole("heading", { name: "Nodia" })).toBeInTheDocument();
+    // The brand is visible and leaves the page heading to the route content.
+    expect(screen.getByText("Nodia", { exact: true })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Nodia", level: 1 })).not.toBeInTheDocument();
 
     // Inicio is ALWAYS present by default
     expect(screen.getByText("Inicio")).toBeInTheDocument();
@@ -329,7 +368,7 @@ describe("Sidenav", () => {
           element: (
             <Sidenav
               mobileOpen={true}
-              onDrawerToggle={vi.fn()}
+              onDrawerClose={vi.fn()}
               desktopCollapsed={false}
             />
           ),
@@ -398,7 +437,7 @@ describe("Sidenav", () => {
           element: (
             <Sidenav
               mobileOpen={true}
-              onDrawerToggle={vi.fn()}
+              onDrawerClose={vi.fn()}
               desktopCollapsed={false}
             />
           ),
@@ -458,7 +497,7 @@ describe("Sidenav", () => {
           element: (
             <Sidenav
               mobileOpen={true}
-              onDrawerToggle={vi.fn()}
+              onDrawerClose={vi.fn()}
               desktopCollapsed={false}
             />
           ),
@@ -516,7 +555,7 @@ describe("Sidenav", () => {
           element: (
             <Sidenav
               mobileOpen={true}
-              onDrawerToggle={vi.fn()}
+              onDrawerClose={vi.fn()}
               desktopCollapsed={false}
             />
           ),
@@ -544,7 +583,7 @@ describe("Sidenav", () => {
           element: (
             <Sidenav
               mobileOpen={true}
-              onDrawerToggle={handleDrawerToggle}
+              onDrawerClose={handleDrawerToggle}
               desktopCollapsed={false}
             />
           ),

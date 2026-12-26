@@ -15,6 +15,38 @@ vi.mock("../../../../../modules/teacher/infrastructure/services", () => ({
   readTeacherData: vi.fn(), readTeacher: vi.fn(), readTeacherReceipt: vi.fn(), sendTeacher: vi.fn(),
 }));
 
+it("keeps the study search focused while results for a typed term are in flight", async () => {
+  const auth = useAuthStore.getState();
+  auth.login({ token: "synthetic-never-sent", expiresAt: Date.now() + 900_000, user: { id: "1", name: "Synthetic QA" } });
+  const client = new QueryClient();
+  const response = { data: [], meta: { page: 1, limit: 10, total_items: 0, total_pages: 1 } };
+  let release = () => {};
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  vi.mocked(readTeacherData).mockClear().mockImplementation(async (_path, _signal, params) => {
+    if (params?.q === "Red") await pending;
+    return response;
+  });
+  const router = createMemoryRouter([{ path: "/nodia-teacher", element: <Teacher /> }], { initialEntries: ["/nodia-teacher"] });
+  const view = render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
+  try {
+    const input = await screen.findByPlaceholderText("Buscar por título o tema");
+    const user = userEvent.setup();
+    await user.type(input, "Red");
+    await waitFor(() => expect(readTeacherData).toHaveBeenCalledWith("sessions", expect.any(AbortSignal), expect.objectContaining({ q: "Red" })));
+    expect(input).toBeEnabled();
+    expect(input).toHaveFocus();
+    await user.type(input, "es");
+    expect(input).toHaveValue("Redes");
+  } finally {
+    view.unmount();
+    router.dispose();
+    release();
+    await client.cancelQueries();
+    client.clear();
+    auth.logout();
+  }
+});
+
 it("opens an existing plan while a missing receipt still protects the previous write", async () => {
   const auth = useAuthStore.getState();
   auth.login({ token: "synthetic-never-sent", expiresAt: Date.now() + 900_000, user: { id: "1", name: "Synthetic QA" } });
@@ -43,6 +75,52 @@ it("opens an existing plan while a missing receipt still protects the previous w
   } finally {
     view.unmount();
     router.dispose();
+    client.clear();
+    forgetRequest();
+  }
+});
+
+it("folds the planning conversation with a saved draft and reopens the same editor", async () => {
+  useAuthStore.getState().login({ token: "synthetic-never-sent", expiresAt: Date.now() + 900_000, user: { id: "1", name: "Synthetic QA" } });
+  const sessionId = "fixture-review";
+  const draft = "Aclaremos el objetivo antes de aceptar.";
+  const session: Session = {
+    id: sessionId, title: "Redes", topic: "DNS", objective: "Comprender DNS", state: "draft", revision: 1,
+    updated_at: "2026-11-18T00:00:00.000Z", declared_base: null, context: null, explanation_language: "es",
+    requested_organization: "topics", requested_day_count: null, setup_draft_text: draft, setup_draft_revision: 1,
+    dispatch_limit: 200, dispatches_used: 1, selection: null, latest_job_id: null,
+    active_jobs: [], active_attempts: [], allowed_actions: {}, section_states: [],
+    cursor: { revision: 1, phase: "setup", plan_revision_id: null, section_id: null, unit_id: null,
+      content_version_id: null, attempt_id: null, item_id: null, block_id: null },
+    current_plan: null, latest_proposal: { ...planFixture, state: "draft" },
+  };
+  vi.mocked(sendTeacher).mockClear();
+  vi.mocked(readTeacherData).mockImplementation(async path => {
+    if (path === `sessions/${sessionId}`) return structuredClone(session);
+    if (path.endsWith("/messages")) return { data: [], meta: { page: 1, limit: 50, total_items: 0, total_pages: 0 } };
+    if (path.includes("/plan-proposals/")) return structuredClone(session.latest_proposal);
+    if (path === "connections") return { items: [], next_cursor: null };
+    throw new Error(`Unexpected Teacher read ${path}`);
+  });
+  const client = new QueryClient();
+  const router = createMemoryRouter([{ path: "/nodia-teacher/:sessionId", element: <Teacher /> }], { initialEntries: [`/nodia-teacher/${sessionId}`] });
+  const view = render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
+  try {
+    const user = userEvent.setup();
+    const editor = await screen.findByRole("textbox", { name: "Mensaje para Teacher" });
+    expect(editor).toHaveValue(draft);
+    await user.click(screen.getByRole("button", { name: "Ocultar conversación de planificación" }));
+    expect(screen.queryByRole("textbox", { name: "Mensaje para Teacher" })).not.toBeInTheDocument();
+    const collapsed = screen.getByRole("button", { name: "Ver conversación de planificación" });
+    expect(collapsed).toHaveAttribute("aria-expanded", "false");
+    await user.click(collapsed);
+    expect(screen.getByRole("textbox", { name: "Mensaje para Teacher" })).toBe(editor);
+    expect(editor).toHaveValue(draft);
+    expect(sendTeacher).not.toHaveBeenCalled();
+  } finally {
+    view.unmount();
+    router.dispose();
+    await client.cancelQueries();
     client.clear();
     forgetRequest();
   }

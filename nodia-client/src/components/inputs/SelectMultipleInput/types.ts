@@ -19,6 +19,8 @@ export type SelectMultipleInputProps = {
   onLoadMore?: () => void;
   hasMore?: boolean;
   loadingOptions?: boolean;
+  searchWhileLoading?: boolean;
+  emptyOptionsContent?: ReactNode;
   required?: boolean;
   error?: boolean;
   helperText?: ReactNode;

@@ -1,84 +1,57 @@
-import { alpha, styled } from "@mui/material/styles";
-import { Box, Paper } from "@mui/material";
+import { styled } from "@mui/material/styles";
+import { Box } from "@mui/material";
+import { CatalogSurface } from "../../catalogStyles";
 
-export const PageContainer = styled(Box)(({ theme }) => ({
-  width: "100%",
+export const PageContainer = styled(CatalogSurface)(({ theme }) => ({
   display: "flex",
   flexDirection: "column",
-  gap: theme.spacing(3), // 24px vertical gap between main panels
+  gap: theme.spacing(3),
+  width: "100%",
 }));
 
-export const HeaderPanel = styled(Paper)(({ theme }) => ({
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  flexWrap: "wrap",
-  gap: theme.spacing(3),
-  padding: theme.spacing(2),
-  [theme.breakpoints.up("sm")]: { padding: theme.spacing(3) },
-  [theme.breakpoints.up("md")]: { padding: theme.spacing(4) },
-  borderRadius: Number(theme.shape.borderRadius) * 2,
-  border: `1px solid ${theme.palette.divider}`,
-  backgroundColor: theme.palette.background.paper,
-  backgroundImage: `linear-gradient(110deg, ${alpha(theme.palette.primary.main, 0.055)}, transparent 68%)`,
-  boxShadow: theme.shadows[1],
-  [theme.breakpoints.down("sm")]: {
-    padding: theme.spacing(1.5),
-    gap: theme.spacing(2),
-  },
+export const HeaderPanel = styled(Box)(({ theme }) => ({
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
+  gap: theme.spacing(1.5),
 }));
 
 export const HeaderTitleBox = styled(Box)(({ theme }) => ({
-  display: "flex",
-  flexDirection: "column",
-  gap: theme.spacing(1),
-  flex: 1,
-  minWidth: 280,
-  [theme.breakpoints.down("sm")]: { minWidth: 0 },
+  display: "grid",
+  gap: theme.spacing(0.75),
+  minWidth: 0,
 }));
 
-export { PageTitleContainer, PageTitle, PageSubtitle } from "../../styles";
+export { CatalogTitleContainer as PageTitleContainer, CatalogTitle as PageTitle } from "../../catalogStyles";
+export { PageSubtitle } from "../../styles";
 
 export const HeaderActionsBox = styled(Box)(({ theme }) => ({
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "flex-end",
-  gap: theme.spacing(2), // 16px gap between search/selector and buttons
-  width: "auto",
-  minWidth: 360,
-  maxWidth: 480,
-  [theme.breakpoints.down("sm")]: {
-    minWidth: "100%",
-    maxWidth: "100%",
-    width: "100%",
-    alignItems: "stretch",
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 22rem) minmax(0, 1fr)",
+  alignItems: "center",
+  gap: theme.spacing(1.5),
+  "& .MuiOutlinedInput-root": { minHeight: 44 },
+  [theme.breakpoints.down("md")]: {
+    gridTemplateColumns: "minmax(0, 1fr)",
   },
 }));
 
 export const HeaderButtonsRow = styled(Box)(({ theme }) => ({
   display: "flex",
-  flexDirection: "row",
   alignItems: "center",
-  gap: theme.spacing(1.5),
-  flexWrap: "nowrap",
   justifyContent: "flex-end",
-  width: "100%",
-  "& > button": {
-    flexShrink: 0,
-    whiteSpace: "nowrap",
-  },
+  flexWrap: "wrap",
+  gap: theme.spacing(1.5),
+  "& > button": { minHeight: 44 },
   [theme.breakpoints.down("sm")]: {
-    gap: theme.spacing(1),
-    flexWrap: "wrap",
-    flexDirection: "column",
-    justifyContent: "stretch",
-    "& > button": { width: "100%", minHeight: 44, whiteSpace: "normal" },
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr)",
+    "& > button": { width: "100%" },
   },
 }));
 
 export const CardsGrid = styled(Box)(({ theme }) => ({
   display: "grid",
-  gridTemplateColumns: "1fr",
-  rowGap: theme.spacing(3), // 24px vertical gap
-  width: "100%",
+  gridTemplateColumns: "minmax(0, 1fr)",
+  borderBlockStart: `1px solid ${theme.palette.divider}`,
+  minWidth: 0,
 }));

@@ -13,7 +13,7 @@ import type { Plan, Outline } from "../../infrastructure/schemas";
 import { outlineSchema } from "../../infrastructure/schemas";
 import { Actions } from "../../pages/Teacher/styles";
 import PlanStructureEditor from "../PlanStructureEditor";
-import { AdjustmentPanel, Decision, EditActions, MetricRow, OutlineSection, ReviewHeader, ReviewSummary, SectionNumber, SectionSummary, UnitList } from "./styles";
+import { AdjustmentPanel, Decision, EditActions, MetricRow, OutlineSection, ReviewHeader, ReviewSummary, ReviewSurface, SectionNumber, SectionSummary, UnitList } from "./styles";
 
 type Props = { plan: Plan; busy: boolean; canAccept: boolean; canAdjust: boolean; futureRevision?: boolean; onSave: (outline: Outline) => Promise<void>; onAccept: () => Promise<void>; onAdjust: (text: string) => Promise<void> };
 export default function PlanReview({ plan, busy, canAccept, canAdjust, futureRevision = false, onSave, onAccept, onAdjust }: Props) {
@@ -67,8 +67,8 @@ export default function PlanReview({ plan, busy, canAccept, canAdjust, futureRev
     {t("teacher:review_ui.request_adjustment")}
   </Button>;
 
-  return <Stack component="section" aria-labelledby={`${id}-title`} sx={{ gap: { xs: 2, sm: 3 }, minWidth: 0 }}>
-    <ReviewHeader data-editing={editing || undefined}>
+  return <ReviewSurface aria-labelledby={`${id}-title`}>
+    <ReviewHeader>
       <Stack sx={{ gap: 0.5, minWidth: 0 }}>
         <Stack direction="row" sx={{ columnGap: 1.5, alignItems: "baseline", flexWrap: "wrap" }}>
           <Typography variant="overline" color="primary">{t("teacher:revision", { revision: plan.revision_no })}</Typography>
@@ -164,5 +164,5 @@ export default function PlanReview({ plan, busy, canAccept, canAdjust, futureRev
     <Box id={`${id}-editor`} hidden={!editing}>
       <PlanStructureEditor value={draft} onChange={changeDraft} busy={busy} onValidation={setPolicyValid} />
     </Box>
-  </Stack>;
+  </ReviewSurface>;
 }

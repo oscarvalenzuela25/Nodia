@@ -114,14 +114,14 @@ describe("InvoiceModal Component", () => {
     );
 
     // Upload an invoice file
-    const file = new File(["dummy invoice content"], "factura-proveedor-001.pdf", {
+    const file = new File(["%PDF-1.4\n%%EOF"], "factura-proveedor-001.pdf", {
       type: "application/pdf",
     });
     const fileInput = screen.getByTestId("invoice-file-input") as HTMLInputElement;
     await user.upload(fileInput, file);
 
     // Card with selected file name should appear
-    expect(screen.getByTestId("invoice-file-selected")).toBeInTheDocument();
+    expect(await screen.findByTestId("invoice-file-selected")).toBeInTheDocument();
     expect(screen.getByText("factura-proveedor-001.pdf")).toBeInTheDocument();
 
     // Fill form fields manually
@@ -157,11 +157,11 @@ describe("InvoiceModal Component", () => {
       />
     );
 
-    const file = new File(["dummy invoice"], "factura.png", { type: "image/png" });
+    const file = new File([Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10])], "factura.png", { type: "image/png" });
     const fileInput = screen.getByTestId("invoice-file-input") as HTMLInputElement;
     await user.upload(fileInput, file);
 
-    expect(screen.getByTestId("invoice-file-selected")).toBeInTheDocument();
+    expect(await screen.findByTestId("invoice-file-selected")).toBeInTheDocument();
 
     // Click remove
     const removeBtn = screen.getByTestId("remove-invoice-file");
@@ -170,6 +170,7 @@ describe("InvoiceModal Component", () => {
     // Dropzone returns
     expect(screen.queryByTestId("invoice-file-selected")).not.toBeInTheDocument();
     expect(screen.getByTestId("invoice-dropzone")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Adjuntar archivo" })).toHaveFocus();
   });
 
   it("pre-fills existing invoice data in edit mode including existing file path", async () => {
@@ -221,18 +222,34 @@ describe("InvoiceModal Component", () => {
     const fileInput = screen.getByTestId("invoice-file-input") as HTMLInputElement;
 
     // 1. Upload image
-    const imgFile = new File(["fake image"], "boleta.jpg", { type: "image/jpeg" });
+    const imgFile = new File([Uint8Array.from([255, 216, 255])], "boleta.jpg", { type: "image/jpeg" });
     await user.upload(fileInput, imgFile);
 
-    expect(screen.getByRole("img", { name: "boleta.jpg" })).toBeInTheDocument();
+    expect(await screen.findByRole("img", { name: "boleta.jpg" })).toBeInTheDocument();
     expect(screen.getByText("boleta.jpg")).toBeInTheDocument();
 
     // 2. Upload PDF directly overwriting image
-    const pdfFile = new File(["fake pdf"], "boleta_final.pdf", { type: "application/pdf" });
+    const pdfFile = new File(["%PDF-1.4\n%%EOF"], "boleta_final.pdf", { type: "application/pdf" });
     await user.upload(fileInput, pdfFile);
 
+    expect(await screen.findByText("boleta_final.pdf")).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: "boleta.jpg" })).not.toBeInTheDocument();
-    expect(screen.getByText("boleta_final.pdf")).toBeInTheDocument();
+  });
+
+  it("reports an invalid replacement and submits the previous valid attachment", async () => {
+    render(<InvoiceModal open onClose={mockOnClose} onSubmit={mockOnSubmit} />);
+    const fileInput = screen.getByTestId("invoice-file-input") as HTMLInputElement;
+    const file = new File(["%PDF-1.4\n%%EOF"], "previa.pdf", { type: "application/pdf" });
+    await user.upload(fileInput, file);
+    await screen.findByText("previa.pdf");
+
+    await user.upload(fileInput, new File(["not a pdf"], "incorrecta.pdf", { type: "application/pdf" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Elige un PDF, PNG, JPG o WEBP válido de hasta 10 MB.");
+    expect(screen.getByText("previa.pdf")).toBeInTheDocument();
+    expect(screen.queryByText("incorrecta.pdf")).not.toBeInTheDocument();
+
+    await user.click(screen.getByTestId("save-invoice-btn"));
+    await waitFor(() => expect(mockOnSubmit).toHaveBeenCalledWith(expect.objectContaining({ file })));
   });
 
   it("accepts an invoice without a code or folio and retains the selected local issue date", async () => {

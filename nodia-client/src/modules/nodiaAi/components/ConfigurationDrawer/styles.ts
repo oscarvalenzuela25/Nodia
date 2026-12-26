@@ -1,8 +1,10 @@
 import { Box, Drawer } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
+import { clientEditorialTypography } from "../../../../theme/editorialTypography";
 
 export const SettingsDrawer = styled(Drawer)(({ theme }) => ({
   "& .MuiDrawer-paper": {
+    ...(theme.editorial && clientEditorialTypography),
     width: "min(100vw, 440px)",
     maxWidth: "100vw",
     boxSizing: "border-box",
@@ -27,6 +29,9 @@ export const Header = styled(Box)(({ theme }) => ({
   padding: theme.spacing(3),
   borderBottom: `1px solid ${theme.palette.divider}`,
   "& .MuiIconButton-root": { minWidth: 44, minHeight: 44 },
+  ...(theme.editorial && {
+    "& h2": { fontFamily: "var(--nodia-editorial-display)", fontWeight: 700 },
+  }),
   [theme.breakpoints.down("sm")]: { padding: theme.spacing(2) },
 }));
 

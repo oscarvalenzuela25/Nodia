@@ -1,6 +1,7 @@
 import { aiProviderProposal, aiProviderReview } from "../../modules/nodiaAi/infrastructure/aiProviderFixtures";
 import { coreUserProposal, coreUserReview, coreRoleProposal, coreRoleReview, coreDeleteProposal, coreDeleteReview } from "../../modules/nodiaAi/infrastructure/coreFixtures";
 import { businessProductProposal, businessProductReview, businessContactProposal, businessInvoiceProposal } from "./business-fixtures";
+import { report as syntheticReport } from "../../modules/nodiaAi/infrastructure/reportFixtures";
 // Synthetic browser-only transport. Never imported by the production route.
 import { AxiosError } from "axios";
 import type { AxiosAdapter, AxiosResponse } from "axios";
@@ -19,8 +20,8 @@ export const BASE_SELECTION: NodiaAiSelection = { connection_id: "90000000991", 
 const AGENTIC_SELECTION = { ...BASE_SELECTION, mode: "agentic" as const, model_id: "qa-synthetic-agentic", effort_id: "qa-deliberate" };
 const API_SELECTION: NodiaAiSelection = { ...BASE_SELECTION, mode: "api_key", model_id: "qa-synthetic-api", effort_id: null };
 const timestamp = "2026-10-16T00:00:00Z";
-export const QA_MODEL_LABEL = "Modelo sintÃ©tico alternativo / Synthetic alternative model";
-export const QA_HISTORY_TITLE = "QA sintÃ©tico: productos, reservas y finanzas / Synthetic QA: products, reservations and finances";
+export const QA_MODEL_LABEL = "Modelo sintético alternativo / Synthetic alternative model";
+export const QA_HISTORY_TITLE = "QA sintético: productos, reservas y finanzas / Synthetic QA: products, reservations and finances";
 const modeMetadata = { configuration: "configured", authentication: "unknown", inference: "unknown", tools: "unknown", observed_at: null, block_reason: null };
 
 // Synthetic projection only. The real server computes this from its native
@@ -50,6 +51,12 @@ function projectProviderFixture(changes: NodiaAiPublicProposal["steps"][number][
 }
 
 export function installFixture(scenario: string | null) {
+  const observationScenario = scenario === "observation" || scenario === "report" || scenario === "artifact";
+  const resultRef = {
+    tool_call_id: "10000000-0000-4000-8000-000000000006",
+    tool_name: scenario === "report" ? "nodia_reports_run" : scenario === "artifact" ? "nodia_products_export_csv" : "qa_synthetic_businesses_list",
+    contract_hash: "a".repeat(64),
+  };
   const redesignedChat = scenario === "chat-redesign" || scenario === "history-filters";
   const requests: { method: string; path: string }[] = [];
   // Browser-only upload storage: no network, cloud files or provider qualification.
@@ -99,12 +106,12 @@ export function installFixture(scenario: string | null) {
   const initialRef = { proposal_id: reviewedProposal.proposal_id, revision: reviewedProposal.revision, hash: reviewedProposal.hash };
   let conversation: NodiaAiConversation = {
     conversation_id: CHAT_ID, owner_user_id: "90000000991", title: QA_HISTORY_TITLE,
-    is_pinned: false, is_archived: false, revision: 1, selection: scenario === "observation" || proposalScenario ? AGENTIC_SELECTION : BASE_SELECTION,
+    is_pinned: false, is_archived: false, revision: 1, selection: observationScenario || proposalScenario ? AGENTIC_SELECTION : BASE_SELECTION,
     routing: { schema_version: 1, enabled: false, revision: 1, target: null },
     last_owner_message_at: timestamp, expires_at: "2099-01-01T00:00:00Z", created_at: timestamp, updated_at: timestamp,
     read_only: scenario === "read-only",
   };
-  let run: NodiaAiRun | null = scenario === "chat-running" || scenario === "unknown" || scenario === "observation" || proposalScenario || scenario === "clarification" ? {
+  let run: NodiaAiRun | null = scenario === "chat-running" || scenario === "unknown" || observationScenario || proposalScenario || scenario === "clarification" ? {
     run_id: "10000000-0000-4000-8000-000000000002", conversation_id: CHAT_ID,
     user_message_id: "10000000-0000-4000-8000-000000000003", assistant_message_id: null,
     revision: 1, selection: BASE_SELECTION, catalog_version: "qa-synthetic-catalog",
@@ -115,9 +122,9 @@ export function installFixture(scenario: string | null) {
   } : null;
   const messages: NodiaAiMessagePage = { conversation_id: CHAT_ID, next_cursor: null, items: [
     { message_id: "10000000-0000-4000-8000-000000000003", run_id: null, seq: "1", role: "user", status: "sealed", visibility: "visible", author_user_id: "90000000991", sealed_at: timestamp, created_at: timestamp,
-      parts: [{ kind: "text", text: "[QA SINTÃ‰TICO / SYNTHETIC QA] MuÃ©strame el total por proveedor del mes. Esta conversaciÃ³n y sus datos existen solamente en el adaptador de pruebas." }] },
+      parts: [{ kind: "text", text: "[QA SINTÉTICO / SYNTHETIC QA] Muéstrame el total por proveedor del mes. Esta conversación y sus datos existen solamente en el adaptador de pruebas." }] },
     { message_id: "10000000-0000-4000-8000-000000000004", run_id: null, seq: "2", role: "assistant", status: "sealed", visibility: "visible", author_user_id: null, sealed_at: timestamp, created_at: timestamp,
-      parts: [{ kind: "text", text: "[RESPUESTA SINTÃ‰TICA / SYNTHETIC RESPONSE] Este contenido permite revisar lectura, contraste y scroll. No se consultÃ³ Gemini ni una base de datos.\n\n" + "Detalle sintÃ©tico de prueba con texto extenso que conserva la informaciÃ³n al cambiar de ancho. / Synthetic detail retained across viewport changes.\n".repeat(12) }] },
+      parts: [{ kind: "text", text: "[RESPUESTA SINTÉTICA / SYNTHETIC RESPONSE] Este contenido permite revisar lectura, contraste y scroll. No se consultó Gemini ni una base de datos.\n\n" + "Detalle sintético de prueba con texto extenso que conserva la información al cambiar de ancho. / Synthetic detail retained across viewport changes.\n".repeat(12) }] },
   ] };
   if (redesignedChat || scenario === "chat-running") {
     conversation = { ...conversation, title: "Tu espacio de trabajo · QA" };
@@ -154,6 +161,8 @@ export function installFixture(scenario: string | null) {
       || nextFailure === "selection" && path.endsWith("/selection")
       || nextFailure === "detail" && path.endsWith(`/${CHAT_ID}`)
       || nextFailure === "proposal" && path.includes("/proposals/")
+      || nextFailure === "report" && path === `/nodia-ai/tool-calls/${resultRef.tool_call_id}/result` && method === "GET"
+      || nextFailure === "artifact" && path === `/nodia-ai/artifacts/${resultRef.tool_call_id}` && method === "GET"
       || nextFailure === "attachment-intent" && path.endsWith("/attachments") && method === "POST"
       || nextFailure === "attachment-upload" && path.includes("/attachments/") && path.endsWith("/content") && method === "PUT"
       || nextFailure === "attachment-review" && path.includes("/attachments/") && path.endsWith("/interpretation") && method === "PATCH"
@@ -161,7 +170,7 @@ export function installFixture(scenario: string | null) {
       || nextFailure === "proposal-edit" && path.includes("/proposals/") && method === "PATCH";
     if (failureMatches) {
       nextFailure = null;
-      throw new AxiosError("Synthetic fixture failure", "ERR_BAD_RESPONSE", config, undefined, response({ message: "Fallo sintÃ©tico recuperable / Recoverable synthetic failure" }, 503));
+      throw new AxiosError("Synthetic fixture failure", "ERR_BAD_RESPONSE", config, undefined, response({ message: "Fallo sintético recuperable / Recoverable synthetic failure" }, 503));
     }
     if (method === "GET" && path.endsWith("/attachments/capabilities")) return response({
       limits: { file_bytes: 20971520, files_per_message: 4, message_files_bytes: 41943040, audio_seconds: 300, pdf_pages: 50, image_pixels: 40000000 },
@@ -214,11 +223,11 @@ export function installFixture(scenario: string | null) {
     if (method === "GET" && path === "/nodia-ai/preferences") return response({ items: [], next_cursor: null });
     if (method === "GET" && path === "/nodia-ai/preferences/catalog") return response({ items: [] });
     if (method === "GET" && path.endsWith("/connections")) return response({ next_cursor: null, items: [{
-      connection_id: BASE_SELECTION.connection_id, label: redesignedChat ? "Nodia · QA" : "ConexiÃ³n sintÃ©tica QA / Synthetic QA connection", provider_key: "gemini", is_active: true, is_default: true, default_mode: "agentic",
+      connection_id: BASE_SELECTION.connection_id, label: redesignedChat ? "Nodia · QA" : "Conexión sintética QA / Synthetic QA connection", provider_key: "gemini", is_active: true, is_default: true, default_mode: "agentic",
       modes: [
         { ...modeMetadata, mode: "agentic", configured_selection: BASE_SELECTION, models: [
-          { model_id: BASE_SELECTION.model_id, label: redesignedChat ? "Modelo de prueba" : "Modelo Agentic base sintÃ©tico / Synthetic base Agentic model", efforts: [] },
-          { model_id: AGENTIC_SELECTION.model_id, label: "Modelo Agentic sintÃ©tico / Synthetic Agentic model", efforts: [{ effort_id: "qa-deliberate", label: "Intensidad sintÃ©tica / Synthetic intensity" }] },
+          { model_id: BASE_SELECTION.model_id, label: redesignedChat ? "Modelo de prueba" : "Modelo Agentic base sintético / Synthetic base Agentic model", efforts: [] },
+          { model_id: AGENTIC_SELECTION.model_id, label: "Modelo Agentic sintético / Synthetic Agentic model", efforts: [{ effort_id: "qa-deliberate", label: "Intensidad sintética / Synthetic intensity" }] },
           { model_id: "qa-synthetic-alternative", label: QA_MODEL_LABEL, efforts: [] },
         ] },
         { ...modeMetadata, mode: "api_key", configured_selection: API_SELECTION, models: [{ model_id: API_SELECTION.model_id, label: "Modelo API sintético / Synthetic API model", efforts: [] }] },
@@ -229,14 +238,18 @@ export function installFixture(scenario: string | null) {
       return response({ status: "accepted", run });
     }
     if (scenario === "chat-running" && run && method === "GET" && path === `/nodia-ai/runs/${run.run_id}`) return response(run);
-    if (method === "GET" && path.endsWith("/events")) return response({ conversation_id: CHAT_ID, items: scenario === "observation" ? [{
+    if (method === "GET" && path.endsWith("/events")) return response({ conversation_id: CHAT_ID, items: observationScenario ? [{
       event_id: "10000000-0000-4000-8000-000000000005", conversation_id: CHAT_ID, run_id: run!.run_id,
       seq: "1", cursor: "synthetic-checkpoint", created_at: timestamp, kind: "tool_completed",
-      payload: { state: "completed", error: null, result_ref: { tool_call_id: "10000000-0000-4000-8000-000000000006", tool_name: "qa_synthetic_businesses_list", contract_hash: "a".repeat(64) } },
+      payload: { state: "completed", error: null, result_ref: resultRef },
     }] : proposalScenario ? [{
       event_id: "10000000-0000-4000-8000-000000000005", conversation_id: CHAT_ID, run_id: run!.run_id,
       seq: "1", cursor: "synthetic-checkpoint", created_at: timestamp, kind: "proposal_ready",
       payload: initialRef,
+    }] : scenario === "chat-running" && run ? [{
+      event_id: "10000000-0000-4000-8000-000000000005", conversation_id: CHAT_ID, run_id: run.run_id,
+      seq: "1", cursor: "synthetic-checkpoint", created_at: timestamp, kind: "run_changed",
+      payload: { revision: 1, state: "running", error: null },
     }] : [], next_cursor: "synthetic-checkpoint", cursor_state: "current", has_more: false });
     if (method === "GET" && path.endsWith(`/proposals/${reviewedProposal.proposal_id}`) && proposalScenario) {
       const revision = config.params?.revision === undefined ? reviewedProposal.revision : Number(config.params.revision);
@@ -281,10 +294,18 @@ export function installFixture(scenario: string | null) {
       observedExecution = { ...observedExecution, revision: observedExecution.revision + 1, state: observedExecution.steps.some(step => step.state === "completed") ? "partially_completed" : "cancelled", can_resume: false, steps: observedExecution.steps.map(step => step.state === "completed" ? step : { ...step, state: "cancelled", error: null }) };
       return response({ status: "accepted", execution: observedExecution });
     }
+    if (method === "GET" && scenario === "report" && path === `/nodia-ai/tool-calls/${resultRef.tool_call_id}/result`) return response(syntheticReport);
+    if (method === "GET" && scenario === "artifact" && path === `/nodia-ai/artifacts/${resultRef.tool_call_id}`) {
+      const contentType = "text/csv;charset=utf-8";
+      return {
+        ...response(new Blob(["name,quantity\nSynthetic tea,2\n"], { type: contentType })),
+        headers: { "content-type": contentType, "content-disposition": 'attachment; filename="products.csv"' },
+      };
+    }
     if (method === "GET" && path.endsWith("/observation") && scenario === "observation") return response({
-      result_ref: { tool_call_id: "10000000-0000-4000-8000-000000000006", tool_name: "qa_synthetic_businesses_list", contract_hash: "a".repeat(64) },
+      result_ref: resultRef,
       observed_at: timestamp, source: { module_key: "businesses", resource_key: "businesses", operation_key: "list", description_key: "synthetic.qa.source" },
-      summary: { total: 0, returned: 0 }, navigation: [{ kind: "business_detail", id: "10000000-0000-4000-8000-000000000007", module_route: "/business", label: "Negocio sintÃ©tico / Synthetic business" }],
+      summary: { total: 0, returned: 0 }, navigation: [{ kind: "business_detail", id: "10000000-0000-4000-8000-000000000007", module_route: "/business", label: "Negocio sintético / Synthetic business" }],
     });
     if (method === "GET" && path.endsWith("/eligibility")) {
       const params = config.params as Partial<NodiaAiSelection>;

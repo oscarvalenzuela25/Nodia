@@ -25,11 +25,13 @@ export const RequiredStar = styled("span")(({ theme }) => ({
 }));
 
 export const StyledTextField = styled(TextField)(({ theme }) => {
-  const borderColor = theme.palette.border?.default ?? theme.palette.divider;
+  const borderColor = theme.editorial
+    ? theme.palette.text.secondary
+    : theme.palette.border?.default ?? theme.palette.divider;
 
   return {
     "& .MuiOutlinedInput-root": {
-      borderRadius:
+      borderRadius: theme.editorial ? undefined :
         typeof theme.shape.borderRadius === "number"
           ? theme.shape.borderRadius * 1.5
           : 8,
@@ -40,7 +42,7 @@ export const StyledTextField = styled(TextField)(({ theme }) => {
       ),
       "& fieldset": {
         borderColor,
-        borderWidth: "1.5px",
+        borderWidth: theme.editorial ? "1px" : "1.5px",
       },
       "&:hover fieldset": {
         borderColor: theme.palette.text.secondary,

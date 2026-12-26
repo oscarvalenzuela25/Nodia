@@ -1,125 +1,108 @@
-import { styled, alpha } from "@mui/material/styles";
-import {
-  Box,
-  TableCell,
-  TableRow,
-  TablePagination,
-} from "@mui/material";
+import { styled } from "@mui/material/styles";
+import { Box, Table, TableCell, TableRow, ToggleButtonGroup } from "@mui/material";
 
-export const PageHeader = styled(Box)(({ theme }) => ({
-  marginBottom: theme.spacing(2),
-  display: "flex",
-  flexDirection: "column",
-  gap: theme.spacing(0.75),
-}));
-
-export {
-  PageTitleContainer,
-  PageTitle,
-  PageSubtitle,
-  StyledTableContainer,
-  SectionCard as GroupsSectionCard,
-  SectionHeader as GroupsSectionHeader,
-} from "../../styles";
-
-export const HeaderRow = styled(Box)(({ theme }) => ({
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "flex-start",
-  gap: theme.spacing(2),
-  flexWrap: "wrap",
-  marginBottom: theme.spacing(2.5),
-}));
-
-export const ViewModeContainer = styled(Box)(({ theme }) => {
-  const isDark = theme.palette.mode === "dark";
-  const borderColor = theme.palette.border?.default ?? theme.palette.divider;
-
-  return {
-    display: "flex",
-    alignItems: "center",
-    gap: theme.spacing(0.5),
-    backgroundColor: isDark
-      ? alpha(theme.palette.background.paper, 0.7)
-      : alpha(theme.palette.grey[100], 0.9),
-    padding: "4px",
-    borderRadius:
-      typeof theme.shape.borderRadius === "number"
-        ? theme.shape.borderRadius * 2
-        : 12,
-    border: `1px solid ${borderColor}`,
-    [theme.breakpoints.down("sm")]: {
-      width: "100%",
-      "& .MuiToggleButtonGroup-root": { width: "100%" },
-      "& button": { flex: 1, minHeight: 44 },
-    },
-  };
-});
-
-export const GroupsHeaderInfo = styled(Box)(({ theme }) => ({
-  display: "flex",
-  alignItems: "center",
+export const CatalogSection = styled("section")(({ theme }) => ({
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
   gap: theme.spacing(1.5),
   minWidth: 0,
-  "& > div": { minWidth: 0 },
+  marginBlockStart: theme.spacing(3),
 }));
 
-export const GroupsHeaderActions = styled(Box)(({ theme }) => ({
+export const CatalogSectionHeading = styled(Box)(({ theme }) => ({
   display: "flex",
-  alignItems: "center",
+  alignItems: "start",
   gap: theme.spacing(1.5),
-  flexWrap: "wrap",
+  minWidth: 0,
+  "& > div": { flex: 1, minWidth: 0 },
   [theme.breakpoints.down("sm")]: {
-    width: "100%",
-    "& > button:not(.MuiIconButton-root)": { width: "100%", minHeight: 44 },
-    "& > span": { marginLeft: "auto" },
-    "& .MuiIconButton-root": { width: 44, height: 44 },
+    display: "grid",
+    gridTemplateColumns: "minmax(0, 1fr) auto",
+    "& > button": { gridColumn: "1 / -1", gridRow: 2 },
+    "& > span": { gridColumn: 2, gridRow: 1 },
   },
 }));
 
-export const FilterRow = styled(Box)(({ theme }) => ({
-  [theme.breakpoints.down("sm")]: { "& > button": { minHeight: 44 } },
-  marginBottom: theme.spacing(2),
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
+export const CatalogDataTable = styled(Table)(({ theme }) => ({
+  tableLayout: "fixed",
+  "& thead": { backgroundColor: theme.palette.background.default },
+  "& thead .MuiTableCell-root": {
+    backgroundColor: theme.palette.background.default,
+    color: theme.palette.text.secondary,
+    fontSize: theme.typography.pxToRem(13),
+    fontWeight: 600,
+    whiteSpace: "nowrap",
+  },
+  "&& .MuiTableCell-root": { verticalAlign: "middle" },
+  "& .MuiTableCell-root:last-child:not([colspan])": { paddingInline: theme.spacing(0.5) },
 }));
 
-export const ActiveFilters = styled(Box)(({ theme }) => ({
-  display: "flex",
-  flexWrap: "wrap",
-  gap: theme.spacing(1.5),
-  marginBottom: theme.spacing(3),
+export const CatalogSectionTitle = styled("h2")({
+  fontFamily: "var(--nodia-editorial-display)",
+  fontSize: "1.75rem",
+  fontWeight: 600,
+  lineHeight: 1.1,
+  margin: 0,
+  overflowWrap: "anywhere",
+});
+
+export const PerspectiveControls = styled(ToggleButtonGroup)(({ theme }) => ({
+  maxWidth: "100%",
+  "& .MuiToggleButton-root": {
+    minHeight: 44,
+    minWidth: 0,
+    borderRadius: 0,
+    fontWeight: 600,
+    textTransform: "none",
+    lineHeight: 1.15,
+    gap: theme.spacing(0.75),
+  },
+  [theme.breakpoints.down("sm")]: {
+    width: "100%",
+    "& .MuiToggleButton-root": { flex: 1, paddingInline: theme.spacing(0.5) },
+    "& .MuiToggleButton-root > svg": { display: "none" },
+  },
 }));
 
-export const GroupSectionHeading = styled(Box)(({ theme }) => ({
-  display: "flex",
+export const GroupToolbar = styled(Box)(({ theme }) => ({
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 20rem) 1fr auto",
   alignItems: "center",
-  justifyContent: "flex-start",
-  flexWrap: "wrap",
   gap: theme.spacing(1.5),
-  minWidth: 0,
-  padding: theme.spacing(1.5, 2),
-  backgroundColor: alpha(theme.palette.primary.main, theme.palette.mode === "dark" ? 0.14 : 0.07),
-  borderBottom: `1px solid ${theme.palette.divider}`,
-  "& h3": { minWidth: 0, overflowWrap: "anywhere" },
+  "& > :last-child": { gridColumn: 3 },
+  "& .MuiOutlinedInput-root": { minHeight: 44 },
+  [theme.breakpoints.down("sm")]: {
+    gridTemplateColumns: "minmax(0, 1fr)",
+    "& > :last-child": { gridColumn: 1 },
+  },
+}));
+
+export const GroupSectionHeading = styled("h3")(({ theme }) => ({
+  fontFamily: "var(--nodia-editorial-display)",
+  fontSize: "1.125rem",
+  fontWeight: 600,
+  lineHeight: 1.25,
+  paddingBlock: theme.spacing(0.75),
+  margin: 0,
+  overflowWrap: "anywhere",
 }));
 
 export const DragHandleCell = styled(TableCell)(({ theme, variant }) => ({
-  position: "sticky",
-  left: 0,
-  zIndex: variant === "head" ? 3 : 2,
-  width: 56,
-  minWidth: 56,
-  padding: theme.spacing(0.5),
-  textAlign: "center",
-  backgroundColor: variant === "head" ? theme.palette.primary.main : theme.palette.background.paper,
-  borderRight: `1px solid ${theme.palette.divider}`,
+  "&&": {
+    position: "sticky",
+    insetInlineStart: 0,
+    zIndex: variant === "head" ? 3 : 2,
+    padding: theme.spacing(0.5),
+    verticalAlign: "middle",
+    textAlign: "center",
+    backgroundColor: theme.palette.background.default,
+    borderInlineEnd: `1px solid ${theme.palette.divider}`,
+  },
 }));
 
 export const DragOrderTableRow = styled(TableRow)(({ theme }) => ({
-  "&&[data-order-placement='before'] > td": { borderTop: `3px solid ${theme.palette.primary.main}` },
-  "&&[data-order-placement='after'] > td": { borderBottom: `3px solid ${theme.palette.primary.main}` },
+  "&&[data-order-placement='before'] > .MuiTableCell-root": { borderTop: `3px solid ${theme.palette.primary.main}` },
+  "&&[data-order-placement='after'] > .MuiTableCell-root": { borderBottom: `3px solid ${theme.palette.primary.main}` },
   "&[data-order-dragging='true']": { opacity: 0.65 },
 }));
 
@@ -129,45 +112,3 @@ export const DragOrderCard = styled(Box)(({ theme }) => ({
   "&[data-order-placement='after']": { boxShadow: `0 3px ${theme.palette.primary.main}` },
   "&[data-order-dragging='true']": { opacity: 0.65 },
 }));
-
-export const TableTopBar = styled(Box)(({ theme }) => ({
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  marginBottom: theme.spacing(2.5),
-  gap: theme.spacing(2),
-  flexWrap: "wrap",
-  [theme.breakpoints.down("sm")]: {
-    flexDirection: "column",
-    alignItems: "stretch",
-    "& > *": {
-      width: "100%",
-    },
-    "& button": {
-      width: "100%",
-    },
-  },
-}));
-
-export const KeyBadge = styled(Box)(({ theme }) => {
-  const isDark = theme.palette.mode === "dark";
-  return {
-    display: "inline-flex",
-    alignItems: "center",
-    fontFamily: "monospace",
-    fontSize: "0.8125rem",
-    fontWeight: 600,
-    padding: "3px 8px",
-    borderRadius: "6px",
-    backgroundColor: isDark
-      ? alpha(theme.palette.secondary.main, 0.15)
-      : alpha(theme.palette.secondary.main, 0.08),
-    color: isDark
-      ? theme.palette.secondary.light
-      : theme.palette.secondary.dark,
-    border: `1px solid ${alpha(theme.palette.secondary.main, 0.25)}`,
-    letterSpacing: "0.2px",
-  };
-});
-
-export const ListPagination = TablePagination;

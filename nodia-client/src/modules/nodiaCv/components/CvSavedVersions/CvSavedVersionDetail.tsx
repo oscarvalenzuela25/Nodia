@@ -13,7 +13,6 @@ import { useTranslation } from "react-i18next";
 import { Skeleton } from "boneyard-js/react";
 import { Link } from "react-router";
 import { sileo } from "sileo";
-import BaseModal from "../../../../components/BaseModal";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
 import useAuthStore from "../../../../store/authStore";
 import { cvPdfErrorMessage, notifyCvPdfError } from "../../infrastructure/pdfFeedback";
@@ -23,11 +22,11 @@ import {
 } from "../../infrastructure/pdfVersions";
 import { useProfileScope } from "../../infrastructure/profiles";
 import { cvHttpStatus } from "../../infrastructure/useCvGenerationWorkflow";
-import { cvPrimaryHover } from "../CvGeneration/styles";
 import CvRequirements from "../CvRequirements/CvRequirements";
 import CvSavedTemplatePreview from "./CvSavedTemplatePreview";
 import CvVersionLanguageSelect from "./CvVersionLanguageSelect";
-import { versionActionPanel, versionPanelButton } from "./styles";
+import CvVersionRenameButton from "./CvVersionRenameButton";
+import { CvVersionDetailModal, versionActionPanel, versionPanelButton } from "./styles";
 import { cvPublishedVersionPath, cvVersionLabel } from "./versionPresentation";
 
 type Props = {
@@ -36,13 +35,12 @@ type Props = {
   onMissing: () => void;
   onDuplicate: () => void;
   onDelete: () => void;
+  onRename?: (version: CvVersionSummary) => void;
   onDenial: () => void;
   onEdit: (version: CvVersionSummary, language: CvVersionLanguage) => void;
 };
 type Action = "duplicate" | "publish" | "unpublish" | "sync";
-const button = { minHeight: 44, width: { xs: "100%", sm: "auto" } };
-
-export default function CvSavedVersionDetail({ target, onClose, onMissing, onDuplicate, onDelete, onDenial, onEdit }: Props) {
+export default function CvSavedVersionDetail({ target, onClose, onMissing, onDuplicate, onDelete, onRename, onDenial, onEdit }: Props) {
   const { t, i18n } = useTranslation("nodiaCv");
   const { scope, active } = useProfileScope();
   const cache = useQueryClient();
@@ -50,6 +48,8 @@ export default function CvSavedVersionDetail({ target, onClose, onMissing, onDup
   const [confirmation, setConfirmation] = useState<Action>();
   const [error, setError] = useState<unknown>(null);
   const [working, setWorking] = useState(false);
+  const management = useRef<HTMLDivElement>(null);
+  const focusAfterAction = useRef<"publication" | "sync" | null>(null);
   const lock = useRef(false);
   const duplicateKey = useRef<string | null>(null);
   const key = [...scope, "version", target.id] as const;
@@ -85,6 +85,15 @@ export default function CvSavedVersionDetail({ target, onClose, onMissing, onDup
   useEffect(() => {
     if (localized.error) reportError(localized.error);
   }, [localized.error, reportError]);
+
+  useEffect(() => {
+    if (confirmation || pending || !focusAfterAction.current) return;
+    const frame = requestAnimationFrame(() => {
+      management.current?.querySelector<HTMLElement>(`[data-cv-management="${focusAfterAction.current}"]`)?.focus();
+      focusAfterAction.current = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [confirmation, pending]);
 
   async function loadPreview(template: CvPdfTemplate, signal: AbortSignal) {
     if (!selected || !active) throw new Error("Missing Nodia CV version");
@@ -122,6 +131,7 @@ export default function CvSavedVersionDetail({ target, onClose, onMissing, onDup
       if (!authorized()) return;
       void cache.invalidateQueries({ queryKey: [...scope, "versions"] });
       sileo.success({ title: t(`version_actions.${confirmation}_done`) });
+      if (confirmation !== "duplicate") focusAfterAction.current = confirmation === "sync" ? "sync" : "publication";
       setConfirmation(undefined);
       if (confirmation === "duplicate") onDuplicate();
     } catch (failure) {
@@ -142,22 +152,16 @@ export default function CvSavedVersionDetail({ target, onClose, onMissing, onDup
     : null;
   return (
     <>
-      <BaseModal open size="lg" title={cvVersionLabel(data ?? target, t)}
+      <CvVersionDetailModal open size="lg" title={cvVersionLabel(data ?? target, t)}
         onClose={() => { if (!working) onClose(); }} showCloseButton={!working} disableEscapeKeyDown={working}
         subtitle={t("version_preview_context", {
           profile: (data ?? target).profile_name, language: t(`document_language.${language}`),
         })}
         actions={
-          <Stack direction={{ xs: "column", sm: "row" }} sx={{ width: "100%", gap: 1, flexWrap: "wrap" }}>
-            <Button variant="contained" startIcon={<EditOutlined />}
-              disabled={!canAct} onClick={() => { if (data) onEdit(data, language); }} sx={button}>
-              {t("version_actions.edit")}
-            </Button>
-            <Button variant="outlined" startIcon={<ContentCopyOutlined />} disabled={!canAct}
-              onClick={() => ask("duplicate")} sx={button}>{t("version_actions.duplicate")}</Button>
-            <Button variant="outlined" color="error" startIcon={<DeleteOutlined />} disabled={!canAct}
-              onClick={onDelete} sx={{ ...button, ml: { sm: "auto" } }}>{t("version_delete")}</Button>
-          </Stack>
+          <Button variant="contained" startIcon={<EditOutlined />}
+            disabled={!canAct} onClick={() => { if (data) onEdit(data, language); }} sx={versionPanelButton}>
+            {t("version_actions.edit")}
+          </Button>
         }>
         {detail.isLoading && <Skeleton loading name="nodia-cv-version-details"><Box sx={{ height: 144 }} /></Skeleton>}
         {detail.error && <Alert severity="error" action={!unavailable && (
@@ -165,33 +169,6 @@ export default function CvSavedVersionDetail({ target, onClose, onMissing, onDup
         )}>{cvPdfErrorMessage(detail.error)}</Alert>}
         {active && !unavailable && data && (
           <Stack spacing={2} sx={{ minWidth: 0 }}>
-            <Stack direction={{ xs: "column", sm: "row" }} useFlexGap sx={versionActionPanel}>
-              {publicPath ? (
-                <Button component={Link} to={publicPath}
-                  variant="contained" endIcon={<OpenInNewOutlined />} disabled={!canAct}
-                  target="_blank" rel="noopener noreferrer" sx={[versionPanelButton, cvPrimaryHover]}>
-                  {t("version_actions.open_public")}
-                </Button>
-              ) : (
-                <Button variant="contained" startIcon={<PublicOutlined />} disabled={!canAct}
-                  onClick={() => ask("publish")} sx={[versionPanelButton, cvPrimaryHover]}>
-                  {t("version_actions.publish")}
-                </Button>
-              )}
-              {data.kind === "profile" && (
-                <Button variant="outlined" startIcon={<SyncOutlined />} disabled={!canAct}
-                  onClick={() => ask("sync")} sx={versionPanelButton}>{t("version_actions.sync")}</Button>
-              )}
-              {publicPath && (
-                <Button variant="outlined" color="error" startIcon={<PublicOffOutlined />} disabled={!canAct}
-                  onClick={() => ask("unpublish")} sx={{ ...versionPanelButton, ml: { sm: "auto" } }}>
-                  {t("version_actions.unpublish")}
-                </Button>
-              )}
-            </Stack>
-            {data.kind === "profile" && <Typography variant="body2" color="text.secondary">
-              {syncTime ? t("version_actions.synced_at", { date: syncTime }) : t("version_actions.never_synced")}
-            </Typography>}
             <CvVersionLanguageSelect languages={languages} value={language} disabled={pending} onChange={setLanguageChoice} />
             {localized.isLoading && <LinearProgress aria-label={t("versions_refreshing")} />}
             {localized.error && <Alert severity="error" action={
@@ -203,12 +180,49 @@ export default function CvSavedVersionDetail({ target, onClose, onMissing, onDup
                 load={loadPreview} describeError={cvPdfErrorMessage} onError={reportError} disabled={pending} />
             )}
             {selected && selected.kind !== "profile" && <CvRequirements analysis={selected.analysis} />}
+            <Stack ref={management} direction="row" useFlexGap sx={{ ...versionActionPanel, alignItems: "center" }}>
+              {onRename && <CvVersionRenameButton label={cvVersionLabel(data, t)} disabled={!canAct} onClick={() => onRename(data)} />}
+              <Button variant="outlined" startIcon={<ContentCopyOutlined />} disabled={!canAct}
+                onClick={() => ask("duplicate")} sx={versionPanelButton}>{t("version_actions.duplicate")}</Button>
+              {publicPath ? (
+                <Button component={Link} to={publicPath} data-cv-management="publication"
+                  variant="outlined" endIcon={<OpenInNewOutlined />} disabled={!canAct}
+                  target="_blank" rel="noopener noreferrer" sx={versionPanelButton}>
+                  {t("version_actions.open_public")}
+                </Button>
+              ) : (
+                <Button variant="outlined" startIcon={<PublicOutlined />} disabled={!canAct} data-cv-management="publication"
+                  onClick={() => ask("publish")} sx={versionPanelButton}>
+                  {t("version_actions.publish")}
+                </Button>
+              )}
+              {data.kind === "profile" && (
+                <Button variant="outlined" startIcon={<SyncOutlined />} disabled={!canAct} data-cv-management="sync"
+                  onClick={() => ask("sync")} sx={versionPanelButton}>{t("version_actions.sync")}</Button>
+              )}
+              {publicPath && (
+                <Button variant="outlined" color="error" startIcon={<PublicOffOutlined />} disabled={!canAct}
+                  onClick={() => ask("unpublish")} sx={versionPanelButton}>
+                  {t("version_actions.unpublish")}
+                </Button>
+              )}
+              <Button variant="outlined" color="error" startIcon={<DeleteOutlined />} disabled={!canAct}
+                onClick={onDelete} sx={versionPanelButton}>{t("version_delete")}</Button>
+            </Stack>
+            {data.kind === "profile" && <Typography variant="body2" color="text.secondary">
+              {syncTime ? t("version_actions.synced_at", { date: syncTime }) : t("version_actions.never_synced")}
+            </Typography>}
           </Stack>
         )}
-      </BaseModal>
+      </CvVersionDetailModal>
       {confirmation && (
         <ConfirmDialog open autoFocusCancel title={t(`version_actions.${confirmation}`)}
-          message={t(`version_actions.${confirmation}_confirm`)} confirmText={t(`version_actions.${confirmation}`)}
+          message={<>
+            {t(`version_actions.${confirmation}_confirm`)}
+            <Typography component="span" sx={{ display: "block", mt: 1, fontWeight: 700 }}>
+              {t("version_action_target", { version: cvVersionLabel(data ?? target, t), profile: (data ?? target).profile_name })}
+            </Typography>
+          </>} confirmText={t(`version_actions.${confirmation}`)}
           onClose={() => { if (!working) setConfirmation(undefined); }} onConfirm={confirm} isLoading={working}>
           {error !== null && <Alert severity="error" sx={{ mt: 1 }}>{cvPdfErrorMessage(error)}</Alert>}
         </ConfirmDialog>

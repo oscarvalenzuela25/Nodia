@@ -34,6 +34,7 @@ describe("sale line price editor", () => {
     render(<SaleLinePrice line={line} disabled={false} onSave={save} onEditingChange={editing} />);
     fireEvent.click(screen.getByRole("button", { name: "Editar precio Synthetic product" }));
     fireEvent.change(screen.getByLabelText("Precio CLP"), { target: { value: "1.5" } });
+    expect(screen.getByLabelText("Precio CLP")).toHaveAccessibleDescription("Ingrese un importe entero CLP válido.");
     expect(screen.getByRole("button", { name: "Aplicar a esta venta" })).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
     expect(save).not.toHaveBeenCalled();

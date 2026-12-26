@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Alert, Box, Button, LinearProgress, Stack, Typography } from "@mui/material";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
@@ -12,14 +12,17 @@ import type { CvDraftFact } from "../../infrastructure/generationSchema";
 import type { TrackedCvGeneration } from "../../infrastructure/generations";
 import { useCvAiEdit, type CvAiEditApplyResult } from "../../infrastructure/useCvAiEdit";
 import type { CvGenerationView } from "../../infrastructure/useCvGenerationWorkflow";
-import { aiEditAction, aiEditList } from "./styles";
+import CvDraftDocument from "../CvGeneration/CvDraftDocument";
+import { cvPreviewPresentation } from "../CvGeneration/previewPresentation";
+import { cvWorkspaceHeading, cvWorkspaceSection } from "../CvGeneration/styles";
+import { aiEditAction, aiEditComparison, aiEditList } from "./styles";
 
 type Props = {
   base: CvGenerationView;
   selection: NodiaAiSelection;
   connectionLabel?: string;
   onApply: (next: TrackedCvGeneration) => Promise<CvAiEditApplyResult>;
-  onClose: () => void;
+  onClose: (outcome?: "applied") => void;
   onDenial: () => void;
 };
 
@@ -43,6 +46,8 @@ export function CvAiEditDialog({ base, selection, connectionLabel, onApply, onCl
   const { t, i18n } = useTranslation("nodiaCv");
   const formId = useId();
   const inputId = useId();
+  const comparisonTitle = useRef<HTMLHeadingElement>(null);
+  const [applied, setApplied] = useState(false);
   const edit = useCvAiEdit(base, selection, onDenial);
   const { control, handleSubmit, formState: { isValid } } = useForm({
     resolver: zodResolver(cvAiEditFormSchema),
@@ -55,6 +60,14 @@ export function CvAiEditDialog({ base, selection, connectionLabel, onApply, onCl
     !edit.tracked || edit.unresolved || edit.invalid || Boolean(edit.error)
   );
   const displayedModel = edit.observedModel ?? selection;
+  const proposed = edit.proposal && { ...edit.proposal, profile: base.profile };
+  const presentationT = i18n.getFixedT(base.receipt.language, "nodiaCv");
+  const originalDocument = proposed && cvPreviewPresentation(base, presentationT);
+  const proposedDocument = proposed && cvPreviewPresentation(proposed, presentationT);
+  const showComparison = Boolean(originalDocument && proposedDocument);
+  useEffect(() => {
+    if (showComparison) comparisonTitle.current?.focus();
+  }, [showComparison]);
   const label = displayedModel.connection_id === selection.connection_id ? connectionLabel : undefined;
   const effort = displayedModel.effort_id;
   const effortKey = `nodiaAi:effort_levels.${effort}`;
@@ -69,7 +82,7 @@ export function CvAiEditDialog({ base, selection, connectionLabel, onApply, onCl
     if (edit.dismiss()) onClose();
   };
   const apply = async () => {
-    if (await edit.apply(onApply)) onClose();
+    if (await edit.apply(onApply)) setApplied(true);
   };
   const send = handleSubmit(
     ({ instructions }) => edit.propose(instructions),
@@ -78,16 +91,17 @@ export function CvAiEditDialog({ base, selection, connectionLabel, onApply, onCl
 
   return (
     <BaseModal
-      open
-      size="md"
+      open={!applied}
+      size={showComparison ? "lg" : "md"}
       title={t("ai_edit.open")}
       subtitle={selectionLabel}
       onClose={close}
+      onExited={applied ? () => onClose("applied") : undefined}
       disableEscapeKeyDown={busy}
       showCloseButton={!busy}
       actions={
         <>
-          <Button variant="outlined" onClick={close} disabled={busy} sx={aiEditAction}>
+          <Button autoFocus={!edit.canEdit} variant="outlined" onClick={close} disabled={busy} sx={aiEditAction}>
             {t("ai_edit.keep")}
           </Button>
           {checkNeeded && (
@@ -125,6 +139,7 @@ export function CvAiEditDialog({ base, selection, connectionLabel, onApply, onCl
               onChange={field.onChange}
               onBlur={field.onBlur}
               required
+              autoFocus={edit.canEdit}
               disabled={!edit.canEdit}
               multiline
               minRows={4}
@@ -162,7 +177,7 @@ export function CvAiEditDialog({ base, selection, connectionLabel, onApply, onCl
         )}
         {edit.proposal && edit.changes && (
           <Stack component="section" spacing={1.25} aria-labelledby={formId + "-changes"}>
-            <Typography id={formId + "-changes"} component="h3" variant="subtitle1" sx={{ fontWeight: 700 }}>
+            <Typography ref={comparisonTitle} tabIndex={-1} id={formId + "-changes"} component="h3" variant="subtitle1" sx={cvWorkspaceHeading}>
               {t("ai_edit.changes")}
             </Typography>
             <ChangedFacts title={t("ai_edit.added")} items={edit.changes.added} />
@@ -175,6 +190,20 @@ export function CvAiEditDialog({ base, selection, connectionLabel, onApply, onCl
                   {edit.changes.sectionOrder.map(section => (
                     <Typography component="li" variant="body2" key={section}>{t(`document_sections.${section}`)}</Typography>
                   ))}
+                </Box>
+              </Box>
+            )}
+            {proposed && originalDocument && proposedDocument && (
+              <Box sx={{ containerType: "inline-size", minWidth: 0 }}>
+                <Box sx={aiEditComparison}>
+                  <Stack component="section" aria-labelledby={formId + "-original"} spacing={1} sx={cvWorkspaceSection}>
+                    <Typography id={formId + "-original"} component="h4" variant="subtitle2">{t("ai_edit.original_document")}</Typography>
+                    <CvDraftDocument view={base} presentation={originalDocument} activeRequirement={null} />
+                  </Stack>
+                  <Stack component="section" aria-labelledby={formId + "-proposed"} spacing={1} sx={cvWorkspaceSection}>
+                    <Typography id={formId + "-proposed"} component="h4" variant="subtitle2">{t("ai_edit.proposed_document")}</Typography>
+                    <CvDraftDocument view={proposed} presentation={proposedDocument} activeRequirement={null} />
+                  </Stack>
                 </Box>
               </Box>
             )}

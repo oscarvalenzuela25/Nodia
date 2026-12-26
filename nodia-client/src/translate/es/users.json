@@ -1,13 +1,13 @@
 {
   "title": "Usuarios",
-  "subtitle": "Gestiona los usuarios de la plataforma, asigna roles y permisos para mantener el control.",
+  "subtitle": "Administra cuentas y sus asignaciones de roles y módulos.",
   "new_user": "Nuevo usuario",
   "create_modal_title": "Nuevo Usuario",
   "edit_modal_title": "Actualizar Usuario",
   "create_user_button": "Crear Usuario",
   "update_user_button": "Actualizar Usuario",
   "filter_modal_title": "Filtros de usuarios",
-  "filter_modal_subtitle": "Filtra la lista de usuarios por nombre, correo, roles o estado activo.",
+  "filter_modal_subtitle": "Combina nombre, correo, roles, módulos y actividad.",
   "search_placeholder": "Buscar por nombre...",
   "form": {
     "active": "Activo",
@@ -15,14 +15,25 @@
     "name_placeholder": "Ingresa el nombre",
     "email": "Correo Electrónico",
     "email_placeholder": "correo@ejemplo.com",
+    "email_required": "Ingresa el correo electrónico.",
+    "email_invalid": "Ingresa un correo electrónico válido.",
     "roles": "Roles",
     "roles_placeholder": "Seleccionar roles...",
+    "roles_loading": "Cargando roles…",
+    "roles_empty": "No hay roles disponibles para asignar.",
+    "roles_error": "No se pudieron cargar los roles.",
+    "roles_retry": "Reintentar carga de roles",
     "modules": "Módulos",
     "modules_placeholder": "Seleccionar módulos...",
+    "modules_loading": "Cargando módulos…",
+    "modules_empty": "No hay módulos disponibles para asignar.",
+    "modules_error": "No se pudieron cargar los módulos.",
+    "modules_retry": "Reintentar carga de módulos",
     "image_url": "URL de imagen",
     "image_url_placeholder": "https://ejemplo.com/imagen.jpg"
   },
   "table": {
+    "region": "Tabla de usuarios",
     "id": "Id",
     "name": "Nombre",
     "email": "Correo Electrónico",
@@ -39,7 +50,8 @@
     "email": "Email: {{value}}",
     "role": "Rol: {{value}}",
     "module": "Módulo: {{value}}",
-    "active_only": "Solo activos"
+    "active_only": "Solo activos",
+    "inactive_only": "Solo inactivos"
   },
   "yes": "Sí",
   "no": "No",
@@ -61,6 +73,11 @@
     "description": "No se encontraron usuarios actualmente. Comience agregando uno nuevo.",
     "cta": "Crear primer usuario"
   },
+  "no_matches": {
+    "title": "No hay usuarios que coincidan",
+    "description": "Cambia la búsqueda o los filtros para encontrar otros resultados."
+  },
+  "refreshing": "Actualizando catálogo de usuarios",
   "error_state": {
     "title": "Error al cargar los usuarios",
     "description": "No se pudo obtener el listado de usuarios desde el servidor."

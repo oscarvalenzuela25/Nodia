@@ -53,7 +53,7 @@ describe("RouteContent", () => {
     render(<RouterProvider router={router} />);
     expect(await screen.findByRole("status")).toBeVisible();
     await act(async () => { reject(new Error("Synthetic module failure")); });
-    expect(await screen.findByRole("heading", { name: "Algo salio mal" })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Algo salió mal" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Reintentar" })).toBeVisible();
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
     expect(screen.queryByText("Synthetic module failure")).not.toBeInTheDocument();

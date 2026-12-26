@@ -1,5 +1,6 @@
 import { useCallback, useMemo } from "react";
 import useAuth from "../../hooks/useAuth";
+import useAuthStore, { hasValidatedSession } from "../authStore";
 import useGeneralSettingsStore from "./generalSettingsStore";
 import { canAccessModule, getModulePath, normalizeModulePath } from "./helpers";
 import { useAuthorizationContext } from "../../services/authorizationService";
@@ -40,17 +41,23 @@ export const useUserModules = (): ModuleGroupContext[] => {
 
 /** Navigation only exposes assignments belonging to a validated session. */
 export const useVisibleModules = (): ModuleGroupContext[] => {
-  const { isSessionValid, user } = useAuth();
-  const { data: context } = useAuthorizationContext({ enabled: isSessionValid && Boolean(user?.id) });
+  const hasUser = useAuthStore((state) => Boolean(state.user?.id));
+  const { data } = useAuthorizationContext({ enabled: hasUser });
+  return useVisibleModulesFromContext(data);
+};
+
+/** Reuse the current actor's query when the caller also needs its read state. */
+export const useVisibleModulesFromContext = (context?: AuthorizationContextResponse): ModuleGroupContext[] => {
+  const canShow = useAuthStore((state) => Boolean(state.user?.id) && hasValidatedSession(state));
   return useMemo(
     () => {
-      if (!isSessionValid || !user?.id || !context) return [];
+      if (!canShow || !context) return [];
       const canOpenNodiaAi = canAccessModule(context, NODIA_AI_ROUTE);
       return context.modules.map(group => ({ ...group,
         modules: group.modules.filter(module => normalizeModulePath(getModulePath(module)) !== NODIA_AI_ROUTE || canOpenNodiaAi),
       })).filter(group => group.modules.length > 0);
     },
-    [isSessionValid, user?.id, context],
+    [canShow, context],
   );
 };
 

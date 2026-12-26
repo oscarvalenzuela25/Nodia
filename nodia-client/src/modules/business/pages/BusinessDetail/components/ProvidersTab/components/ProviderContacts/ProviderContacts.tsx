@@ -1,7 +1,7 @@
 import BusinessPagination from "../../../../../../components/BusinessPagination";
 import { useMediaQuery, useTheme } from "@mui/material";
 import MobileRecordCard from "../../../../../../../../components/MobileRecordCard";
-import { useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import type { MouseEvent } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
@@ -9,7 +9,6 @@ import {
   Alert,
   Box,
   Button,
-  Chip,
   IconButton,
   LinearProgress,
   Table,
@@ -34,11 +33,13 @@ import BlockOutlinedIcon from "@mui/icons-material/BlockOutlined";
 import CheckCircleOutlinedIcon from "@mui/icons-material/CheckCircleOutlined";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { Skeleton } from "boneyard-js/react";
+import { isAxiosError } from "axios";
 import { sileo } from "sileo";
 import InputSearch from "../../../../../../../../components/inputs/InputSearch";
 import ConfirmDialog from "../../../../../../../../components/ConfirmDialog";
 import { whatsAppClickToChatUrl } from "../../../../../../../../utils/whatsApp";
 import { demoSupplierErrorKey } from "../../../../../../infrastructure/demoSuppliers";
+import { StatusDot } from "../../../../styles";
 import { useContactMutations, useContacts } from "./infrastructure/useServices";
 import {
   CONTACT_DAYS,
@@ -46,7 +47,16 @@ import {
   type ProviderContactRow,
 } from "./types";
 import ContactModal from "../ContactModal";
-import { ContactPanel, ContactTableContainer, ContactToolbar } from "./styles";
+import {
+  ContactActionButton,
+  ContactChannel,
+  ContactHeading,
+  ContactPanel,
+  ContactSchedule,
+  ContactTableContainer,
+  ContactToolbar,
+  ContactWorkspace,
+} from "./styles";
 
 export type ProviderContactsProps = { providerId: string; providerName: string; onBack: () => void; demoBusinessId?: string };
 export default function ProviderContacts({
@@ -55,10 +65,16 @@ export default function ProviderContacts({
   onBack,
   demoBusinessId,
 }: ProviderContactsProps) {
-  const { t, i18n } = useTranslation(["provider_contacts", "core"]);
+  const { t, i18n } = useTranslation(["provider_contacts", "core", "layout"]);
   const demo = Boolean(demoBusinessId);
   const visitDateFormatter = new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: "medium", timeZone: "UTC" });
   const mobile = useMediaQuery(useTheme().breakpoints.down("sm"));
+  const viewId = useId();
+  const heading = useRef<HTMLHeadingElement>(null);
+  const retry = useRef<HTMLButtonElement>(null);
+  const lastLocalError = useRef(0);
+  const restoreTo = useRef<string | null>(null);
+  const activityTransition = useRef(false);
   const [page, setPage] = useState(0);
   const [limit, setLimit] = useState(25);
   const [search, setSearch] = useState("");
@@ -86,12 +102,64 @@ export default function ProviderContacts({
   const saving = useRef(false);
   const query = useContacts(providerId, { page: page + 1, limit, search }, demoBusinessId);
   const mutations = useContactMutations(providerId, demoBusinessId);
-  const busy =
-    query.isLoading ||
-    query.isFetching ||
+  const mutating =
     mutations.create.isPending ||
     mutations.update.isPending ||
     mutations.toggle.isPending;
+  const busy = query.isFetching || mutating;
+  const status = isAxiosError(query.error) ? query.error.response?.status : undefined;
+  const denied = status === 401 || status === 403 || status === 404;
+  const controlsDisabled = busy || denied;
+  const readError = demo ? demoSupplierErrorKey(query.error) ?? "provider_contacts:load_error" : "provider_contacts:load_error";
+  const actionId = (contactId: string) => `${viewId}-action-${contactId}`;
+  const openEditor = (contact: ProviderContactRow | null, trigger = actionId(contact?.id ?? "new")) => {
+    restoreTo.current = trigger;
+    setEditing(contact);
+  };
+  const openActivity = (contact: ProviderContactRow) => {
+    restoreTo.current = actionId(contact.id);
+    activityTransition.current = true;
+    setToggling(contact);
+  };
+
+  useEffect(() => {
+    heading.current?.focus();
+  }, [providerId]);
+
+  useEffect(() => {
+    if (!demo || !query.isError || lastLocalError.current === query.errorUpdatedAt) return;
+    lastLocalError.current = query.errorUpdatedAt;
+    sileo.error({ title: t("core:server_error_toast"), description: t(readError) });
+  }, [demo, query.errorUpdatedAt, query.isError, readError, t]);
+
+  const restoreContactFocus = useCallback(() => {
+    const doc = heading.current?.ownerDocument;
+    if (!doc || busy || !restoreTo.current) return;
+    const trigger = doc.getElementById(restoreTo.current);
+    const target = trigger && !trigger.matches(":disabled") ? trigger : heading.current;
+    const focused = doc.activeElement;
+    if (focused === doc.body || focused === trigger) {
+      target?.focus({ preventScroll: target !== heading.current });
+    }
+    restoreTo.current = null;
+  }, [busy]);
+
+  useEffect(() => {
+    if (editing !== undefined || toggling || activityTransition.current) return;
+    const frame = requestAnimationFrame(restoreContactFocus);
+    return () => cancelAnimationFrame(frame);
+  }, [editing, restoreContactFocus, toggling]);
+
+  async function retryContacts(origin: HTMLButtonElement) {
+    const result = await query.refetch();
+    requestAnimationFrame(() => {
+      const doc = heading.current?.ownerDocument;
+      if (doc && (doc.activeElement === doc.body || doc.activeElement === origin)) {
+        const target = result.isError ? retry.current : heading.current;
+        target?.focus();
+      }
+    });
+  }
   async function save(values: ContactValues, requestKey: string, visitDate?: string | null) {
     if (saving.current) return;
     saving.current = true;
@@ -138,12 +206,13 @@ export default function ProviderContacts({
         <span>
           <IconButton
             component="a"
-            href={busy ? undefined : href}
+            href={controlsDisabled ? undefined : href}
             target="_blank"
             rel="noopener noreferrer"
             size="small"
-            disabled={busy}
+            disabled={controlsDisabled}
             aria-label={label}
+            sx={{ width: 44, height: 44 }}
           >
             {icon}
           </IconButton>
@@ -153,7 +222,7 @@ export default function ProviderContacts({
   }
   const renderName = (contact: ProviderContactRow) => (
     <>
-      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+      <Typography component="span" variant="body2" sx={{ display: "block", fontWeight: 600, overflowWrap: "anywhere" }}>
         {contact.name}
       </Typography>
       {contact.description && (
@@ -162,7 +231,6 @@ export default function ProviderContacts({
           color="text.secondary"
           sx={{
             display: "block",
-            maxWidth: 220,
             overflowWrap: "anywhere",
           }}
         >
@@ -175,26 +243,18 @@ export default function ProviderContacts({
     <>
       {contact.phone.length ? (
         contact.phone.map((phone) => (
-          <Box
-            key={phone.number}
-            sx={{
-              display: "flex",
-              alignItems: "center",
-              gap: 0.5,
-              whiteSpace: "nowrap",
-            }}
-          >
-            <Typography variant="body2">{phone.number}</Typography>
-            <IconButton
+          <ContactChannel key={phone.number}>
+            <Typography variant="body2" sx={{ fontVariantNumeric: "tabular-nums" }}>{phone.number}</Typography>
+            <ContactActionButton
               size="small"
-              disabled={busy}
+              disabled={controlsDisabled}
               aria-label={t("provider_contacts:copy_phone", {
                 number: phone.number,
               })}
               onClick={() => void copy(phone.number)}
             >
               <ContentCopyOutlinedIcon fontSize="small" />
-            </IconButton>
+            </ContactActionButton>
             {!demo && linkButton(
               t("provider_contacts:whatsapp", {
                 number: phone.number,
@@ -202,7 +262,7 @@ export default function ProviderContacts({
               whatsAppClickToChatUrl(phone.number),
               <WhatsAppIcon fontSize="small" sx={{ color: "success.main" }} />,
             )}
-          </Box>
+          </ContactChannel>
         ))
       ) : (
         <Typography variant="body2" color="text.secondary">
@@ -214,30 +274,24 @@ export default function ProviderContacts({
   const renderEmail = (contact: ProviderContactRow) => (
     <>
       {contact.email ? (
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 0.5,
-          }}
-        >
+        <ContactChannel>
           <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
             {contact.email}
           </Typography>
-          <IconButton
+          <ContactActionButton
             size="small"
-            disabled={busy}
+            disabled={controlsDisabled}
             aria-label={t("provider_contacts:copy_email")}
             onClick={() => void copy(contact.email!)}
           >
             <ContentCopyOutlinedIcon fontSize="small" />
-          </IconButton>
+          </ContactActionButton>
           {!demo && linkButton(
             t("provider_contacts:send_email"),
             `mailto:${encodeURIComponent(contact.email)}`,
             <MailOutlinedIcon fontSize="small" />,
           )}
-        </Box>
+        </ContactChannel>
       ) : (
         <Typography variant="body2" color="text.secondary">
           {t("provider_contacts:no_email")}
@@ -251,32 +305,28 @@ export default function ProviderContacts({
         {t("provider_contacts:demo_visit_date_value", { date: visitDateFormatter.format(new Date(contact.visit_date)) })}
       </Typography>}
       {CONTACT_DAYS.some((day) => contact.schedule[day]?.length) ? (
-        CONTACT_DAYS.flatMap((day) =>
-          (contact.schedule[day] ?? []).map((range) => (
-            <Box key={`${day}-${range.from}`} sx={{ mb: 0.5 }}>
-              <Typography variant="caption" sx={{ fontWeight: 600 }}>
-                {range.from === null
-                  ? t("provider_contacts:day_pending", {
-                      day: t(`provider_contacts:days.${day}`),
-                    })
-                  : t("provider_contacts:day_range", {
-                      day: t(`provider_contacts:days.${day}`),
-                      from: range.from,
-                      to: range.to,
-                    })}
-              </Typography>
-              {range.description && (
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ display: "block" }}
-                >
-                  {range.description}
+        <ContactSchedule>
+          {CONTACT_DAYS.map((day) => {
+            const range = contact.schedule[day]?.[0];
+            return range && (
+              <div key={day}>
+                <Typography component="dt" variant="caption" sx={{ fontWeight: 600 }}>
+                  {t(`provider_contacts:days.${day}`)}
                 </Typography>
-              )}
-            </Box>
-          )),
-        )
+                <Typography component="dd" variant="caption">
+                  {range.from === null
+                    ? t("provider_contacts:time_pending")
+                    : `${range.from}–${range.to}`}
+                </Typography>
+                {range.description && (
+                  <Typography component="dd" variant="caption" color="text.secondary">
+                    {range.description}
+                  </Typography>
+                )}
+              </div>
+            );
+          })}
+        </ContactSchedule>
       ) : (
         <Typography variant="body2" color="text.secondary">
           {t("provider_contacts:no_schedule")}
@@ -285,47 +335,36 @@ export default function ProviderContacts({
     </>
   );
   const renderStatus = (contact: ProviderContactRow) => (
-    <>
-      <Chip
-        size="small"
-        label={t(
-          contact.is_active
-            ? "provider_contacts:active"
-            : "provider_contacts:inactive",
-        )}
-        color={contact.is_active ? "success" : "default"}
-        variant="outlined"
-      />
-    </>
+    <Typography component="span" variant="caption" sx={{ display: "inline-flex", gap: 0.75, alignItems: "center", color: "text.secondary" }}>
+      <StatusDot active={contact.is_active} aria-hidden="true" />
+      {t(contact.is_active ? "provider_contacts:active" : "provider_contacts:inactive")}
+    </Typography>
   );
-  const contacts = query.data?.data ?? [];
+  const contacts = denied ? [] : query.data?.data ?? [];
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
+    <ContactWorkspace aria-labelledby={viewId}>
+      <Button
+        startIcon={<ArrowBackOutlinedIcon />}
+        onClick={onBack}
+        disabled={mutating}
+        sx={{ justifySelf: "start", minHeight: 44 }}
+      >
+        {t("provider_contacts:back")}
+      </Button>
       <ContactToolbar>
+        <ContactHeading id={viewId} ref={heading} tabIndex={-1}>
+          {t("provider_contacts:title", { name: providerName })}
+        </ContactHeading>
         <Button
-          startIcon={<ArrowBackOutlinedIcon />}
-          onClick={onBack}
-          disabled={busy}
-        >
-          {t("provider_contacts:back")}
-        </Button>
-        <Button
+          id={actionId("new")}
           variant="contained"
           startIcon={<AddOutlinedIcon />}
-          onClick={() => setEditing(null)}
-          disabled={busy}
+          onClick={() => openEditor(null)}
+          disabled={controlsDisabled}
         >
           {t("provider_contacts:new")}
         </Button>
       </ContactToolbar>
-      <Box>
-        <Typography variant="h6" sx={{ fontWeight: 700 }}>
-          {t("provider_contacts:title", { name: providerName })}
-        </Typography>
-        <Typography variant="body2" color="text.secondary">
-          {t("provider_contacts:subtitle")}
-        </Typography>
-      </Box>
       <Box sx={{ width: { xs: "100%", sm: 320 }, maxWidth: "100%" }}>
         <InputSearch
           value={search}
@@ -333,7 +372,7 @@ export default function ProviderContacts({
             setSearch(value);
             setPage(0);
           }}
-          disabled={busy}
+          disabled={controlsDisabled}
           placeholder={t("provider_contacts:search")}
         />
       </Box>
@@ -342,26 +381,23 @@ export default function ProviderContacts({
           severity="error"
           action={
             <Button
+              ref={retry}
               color="inherit"
               disabled={busy}
-              onClick={() => void query.refetch()}
+              onClick={event => void retryContacts(event.currentTarget)}
             >
               {t("core:retry")}
             </Button>
           }
         >
-          {t(demo ? demoSupplierErrorKey(query.error) ?? "provider_contacts:load_error" : "provider_contacts:load_error")}
+          {t(readError)}
         </Alert>
       )}
-      <ContactPanel elevation={0}>
-        {(query.isFetching ||
-          mutations.create.isPending ||
-          mutations.update.isPending ||
-          mutations.toggle.isPending) &&
-          !query.isLoading && <LinearProgress sx={{ height: 2 }} />}
+      <ContactPanel>
+        {busy && !query.isLoading && <LinearProgress aria-label={t("provider_contacts:loading")} sx={{ height: 2 }} />}
         {mobile ? (
           <Skeleton loading={query.isLoading}>
-            <Box sx={{ display: "grid", gap: 2 }}>
+            <Box sx={{ display: "grid" }}>
               {query.isLoading ? (
                 <Typography>{t("provider_contacts:loading")}</Typography>
               ) : (
@@ -369,28 +405,28 @@ export default function ProviderContacts({
                   <MobileRecordCard
                     key={contact.id}
                     title={contact.name}
-                    disabled={busy}
+                    subtitle={contact.description ?? undefined}
+                    disabled={controlsDisabled}
                     status={renderStatus(contact)}
+                    actionsTriggerId={actionId(contact.id)}
                     fields={[
-                      {
-                        key: "name",
-                        label: t("provider_contacts:name"),
-                        value: renderName(contact),
-                      },
                       {
                         key: "phones",
                         label: t("provider_contacts:phones"),
                         value: renderPhones(contact),
+                        fullWidth: true,
                       },
                       {
                         key: "email",
                         label: t("provider_contacts:email"),
                         value: renderEmail(contact),
+                        fullWidth: true,
                       },
                       {
                         key: "schedule",
                         label: t("provider_contacts:schedule"),
                         value: renderSchedule(contact),
+                        fullWidth: true,
                       },
                     ]}
                     actions={[
@@ -398,7 +434,7 @@ export default function ProviderContacts({
                         key: "edit",
                         label: t("provider_contacts:edit"),
                         icon: <EditOutlinedIcon />,
-                        onClick: () => setEditing(contact),
+                        onClick: () => openEditor(contact),
                       },
                       {
                         key: "toggle",
@@ -412,7 +448,7 @@ export default function ProviderContacts({
                         ) : (
                           <CheckCircleOutlinedIcon color="success" />
                         ),
-                        onClick: () => setToggling(contact),
+                        onClick: () => openActivity(contact),
                       },
                     ]}
                   />
@@ -425,7 +461,7 @@ export default function ProviderContacts({
             <Table sx={{ minWidth: 650 }}>
               <TableHead>
                 <TableRow>
-                  {["name", "phones", "email", "schedule", "status"].map(
+                  {["name", "phones", "email", "schedule"].map(
                     (key) => (
                       <TableCell key={key}>
                         {t(`provider_contacts:${key}`)}
@@ -439,7 +475,7 @@ export default function ProviderContacts({
                 {query.isLoading
                   ? [0, 1, 2].map((row) => (
                       <TableRow key={row}>
-                        {[0, 1, 2, 3, 4, 5].map((col) => (
+                        {[0, 1, 2, 3, 4].map((col) => (
                           <TableCell key={col}>
                             <Skeleton loading>
                               <Typography>
@@ -452,8 +488,9 @@ export default function ProviderContacts({
                     ))
                   : contacts.map((contact) => (
                       <TableRow key={contact.id} hover>
-                        <TableCell sx={{ minWidth: 160 }}>
+                        <TableCell component="th" scope="row" sx={{ minWidth: 160 }}>
                           {renderName(contact)}
+                          {renderStatus(contact)}
                         </TableCell>
                         <TableCell>{renderPhones(contact)}</TableCell>
                         <TableCell sx={{ minWidth: 220 }}>
@@ -462,17 +499,20 @@ export default function ProviderContacts({
                         <TableCell sx={{ minWidth: 180 }}>
                           {renderSchedule(contact)}
                         </TableCell>
-                        <TableCell>{renderStatus(contact)}</TableCell>
                         <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
-                          <IconButton
+                          <ContactActionButton
                             size="small"
-                            disabled={busy}
+                            disabled={controlsDisabled}
+                            id={actionId(contact.id)}
+                            aria-haspopup="menu"
+                            aria-expanded={menuContact?.id === contact.id && actionMenuAnchorEl !== null}
+                            aria-controls={menuContact?.id === contact.id && actionMenuAnchorEl !== null ? `${viewId}-menu` : undefined}
                             onClick={(e) => handleOpenActionMenu(e, contact)}
                             data-testid={`contact-actions-btn-${contact.id}`}
-                            aria-label={t("core:actions", "Acciones")}
+                            aria-label={t("layout:mobile_cards.actions", { name: contact.name })}
                           >
                             <MoreVertIcon fontSize="small" />
-                          </IconButton>
+                          </ContactActionButton>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -497,12 +537,9 @@ export default function ProviderContacts({
               )}
             </Typography>
             {!search && (
-              <Button
-                sx={{ mt: 2, width: { xs: "100%", sm: "auto" } }}
-                disabled={busy}
-                onClick={() => setEditing(null)}
-                startIcon={<AddOutlinedIcon />}
-              >
+              <Button id={actionId("empty")} disabled={controlsDisabled}
+                sx={{ mt: 2, minHeight: 44, width: { xs: "100%", sm: "auto" } }}
+                onClick={() => openEditor(null, actionId("empty"))} startIcon={<AddOutlinedIcon />}>
                 {t("provider_contacts:new")}
               </Button>
             )}
@@ -510,11 +547,11 @@ export default function ProviderContacts({
         )}
         <BusinessPagination
           component="div"
-          count={query.data?.meta.total_items ?? 0}
-          page={page}
+          count={denied ? 0 : query.data?.meta.total_items ?? 0}
+          page={denied ? 0 : page}
           rowsPerPage={limit}
           rowsPerPageOptions={[25, 50, 100]}
-          disabled={busy}
+          disabled={controlsDisabled}
           onPageChange={(_, value) => setPage(value)}
           onRowsPerPageChange={(e) => {
             setLimit(Number(e.target.value));
@@ -532,7 +569,7 @@ export default function ProviderContacts({
           key={editing?.id ?? "new"}
           providerName={providerName}
           contact={editing ?? undefined}
-          busy={busy}
+          busy={controlsDisabled}
           demo={demo}
           onSave={save}
           onClose={() => setEditing(undefined)}
@@ -541,9 +578,15 @@ export default function ProviderContacts({
       <ConfirmDialog
         open={!!toggling}
         onClose={() => {
-          if (!busy) setToggling(null);
+          if (!mutating) setToggling(null);
         }}
-        onCancel={() => setToggling(null)}
+        closeOnEscape
+        autoFocusCancel
+        onExited={() => {
+          activityTransition.current = false;
+          restoreContactFocus();
+        }}
+        confirmDisabled={controlsDisabled}
         onConfirm={toggle}
         title={t(
           toggling?.is_active
@@ -556,23 +599,22 @@ export default function ProviderContacts({
         isLoading={mutations.toggle.isPending}
       />
 
-      {/* 3-Dots Action Menu */}
       <Menu
         anchorEl={actionMenuAnchorEl}
-        open={Boolean(actionMenuAnchorEl)}
+        open={!mobile && Boolean(actionMenuAnchorEl?.isConnected)}
         onClose={handleCloseActionMenu}
         transformOrigin={{ horizontal: "right", vertical: "top" }}
         anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
         slotProps={{
           paper: {
             sx: (theme) => ({
-              borderRadius: 2,
               minWidth: 160,
-              boxShadow: theme.shadows[3],
               border: `1px solid ${theme.palette.divider}`,
             }),
           },
           list: {
+            id: `${viewId}-menu`,
+            "aria-labelledby": menuContact ? actionId(menuContact.id) : undefined,
             sx: {
               display: "flex",
               flexDirection: "column",
@@ -584,10 +626,11 @@ export default function ProviderContacts({
       >
         <MenuItem
           onClick={() => {
-            if (menuContact) setEditing(menuContact);
+            if (menuContact && !controlsDisabled) openEditor(menuContact);
             handleCloseActionMenu();
           }}
-          sx={{ borderRadius: 1 }}
+          disabled={controlsDisabled}
+          sx={{ minHeight: 44 }}
           data-testid="menu-item-edit-contact"
         >
           <ListItemIcon>
@@ -599,10 +642,11 @@ export default function ProviderContacts({
         {menuContact && (
           <MenuItem
             onClick={() => {
-              setToggling(menuContact);
+              if (!controlsDisabled) openActivity(menuContact);
               handleCloseActionMenu();
             }}
-            sx={{ borderRadius: 1 }}
+            disabled={controlsDisabled}
+            sx={{ minHeight: 44 }}
             data-testid="menu-item-toggle-contact"
           >
             <ListItemIcon>
@@ -622,6 +666,6 @@ export default function ProviderContacts({
           </MenuItem>
         )}
       </Menu>
-    </Box>
+    </ContactWorkspace>
   );
 }

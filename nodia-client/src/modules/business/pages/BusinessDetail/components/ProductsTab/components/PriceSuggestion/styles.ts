@@ -3,7 +3,16 @@ import { Box, IconButton } from "@mui/material";
 
 const wideSuggestion = "@container price-suggestion (min-width: 280px)";
 
-export const Suggestion = styled(Box)({ containerType: "inline-size", containerName: "price-suggestion", minWidth: 0 });
+export const Suggestion = styled(Box)(({ theme }) => ({
+  containerType: "inline-size",
+  containerName: "price-suggestion",
+  minWidth: 0,
+  ...(theme.editorial && {
+    borderBlockEnd: `1px solid ${theme.palette.divider}`,
+    paddingBlockEnd: theme.spacing(0.5),
+    fontVariantNumeric: "tabular-nums",
+  }),
+}));
 
 export const SuggestionLayout = styled(Box)(({ theme }) => ({
   display: "grid",
@@ -39,7 +48,7 @@ export const ApplyButtonSlot = styled("span")({
 export const ApplyButton = styled(IconButton)(({ theme }) => ({
   width: 44,
   height: 44,
-  borderRadius: theme.shape.borderRadius,
+  borderRadius: theme.editorial ? 0 : theme.shape.borderRadius,
   backgroundColor: theme.palette.primary.main,
   color: theme.palette.primary.contrastText,
   "&:hover": { backgroundColor: theme.palette.primary.dark },

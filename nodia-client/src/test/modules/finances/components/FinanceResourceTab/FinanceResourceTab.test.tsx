@@ -125,19 +125,18 @@ describe("FinanceResourceTab", () => {
       });
       render(<FinanceResourceTab resource="obligations" />);
       expect(screen.getAllByText(expected).length).toBeGreaterThan(0);
+      const action = screen.getByRole("button", { name: "finance:register_payment" });
+      expect(action.closest("td")).toHaveTextContent(expected);
+      if (canPay) expect(action).toBeEnabled();
+      else expect(action).toBeDisabled();
       await userEvent.click(
         screen.getByRole("button", {
           name: "finance:row_actions:Categoría personal",
         }),
       );
-      const action = screen.getByRole("menuitem", {
+      expect(screen.queryByRole("menuitem", {
         name: "finance:register_payment",
-      });
-      if (canPay) {
-        expect(action).not.toHaveAttribute("aria-disabled", "true");
-      } else {
-        expect(action).toHaveAttribute("aria-disabled", "true");
-      }
+      })).not.toBeInTheDocument();
     },
   );
   beforeEach(() => {

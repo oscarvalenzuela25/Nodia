@@ -45,7 +45,7 @@ describe("Monthly cash cards", () => {
     query.summary = december;
     render(<CashMonthlyCards businessId="business-a" />);
     expect(useCashMonthlySummary).toHaveBeenCalledWith({ businessId: "business-a", actorId: "1", sessionVersion: 9 });
-    expect(screen.getAllByText(/diciembre.*2025/i)).toHaveLength(2);
+    expect(screen.getByText(/diciembre.*2025/i)).toBeVisible();
     expect(screen.getByText(/9\.009\.999\.999\.999\.099/)).toBeVisible();
     expect(screen.getByText(/CLP\s+0$/)).toBeVisible();
   });

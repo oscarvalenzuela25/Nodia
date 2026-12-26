@@ -41,8 +41,9 @@ export default function CalendarPlanCard({ plan, selected, disabled, canDuplicat
         sx={{
           gridArea: "card", minWidth: 0, minHeight: 44, justifyContent: "flex-start", textAlign: "start",
           p: 1.5, paddingInlineEnd: theme => `calc(${menuTargetSize}px + ${theme.spacing(1.5)})`,
-          borderRadius: theme => theme.spacing(2), borderColor: selected ? "primary.main" : "divider",
+          borderRadius: theme => theme.editorial ? 0 : theme.spacing(2), borderColor: selected ? "primary.main" : "divider",
           bgcolor: selected ? "action.selected" : "background.paper", textTransform: "none",
+          borderInlineStartWidth: selected ? 2 : 1,
           "&:hover": { borderColor: "primary.main" },
           "&.Mui-disabled": { borderColor: selected ? "primary.main" : "divider" },
           "&.Mui-focusVisible": { outline: "2px solid", outlineOffset: -2, outlineColor: "primary.main" },

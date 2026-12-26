@@ -1,4 +1,4 @@
-import { Alert, Button, Chip, LinearProgress, Typography } from "@mui/material";
+import { Alert, Button, Chip, GlobalStyles, LinearProgress, Typography } from "@mui/material";
 import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
 import BaseModal from "../../../../components/BaseModal";
@@ -12,11 +12,15 @@ import { formatRentalInstant } from "../../utils/dates";
 import {
   DetailActions,
   DetailGrid,
+  DetailHeading,
   DetailList,
   DetailPanel,
   DetailPanels,
   DetailSkeleton,
+  DetailSummary,
+  SummaryFacts,
   SummaryTags,
+  detailFeedbackStyles,
 } from "./styles";
 
 export type ReservationDetailProps = {
@@ -58,11 +62,13 @@ export default function ReservationDetail({
       onClose={() => {
         if (!busy) onClose();
       }}
+      closeDisabled={busy}
       title={t("rental:reservation_detail")}
       subtitle={row?.guest_name}
       size="lg"
       disableEscapeKeyDown={busy}
     >
+      <GlobalStyles styles={detailFeedbackStyles} />
       <DetailList>
         {query.isFetching && !query.isLoading && (
           <LinearProgress aria-label={t("rental:reservation_detail")} />
@@ -79,32 +85,44 @@ export default function ReservationDetail({
             {t("rental:load_error")}
           </Alert>
         )}
-        <Skeleton loading={query.isLoading && !row}>
-          {query.isLoading && !row && <DetailSkeleton aria-hidden />}
+        <Skeleton
+          loading={query.isLoading && !row}
+          fallback={<DetailSkeleton aria-hidden />}
+        >
           {!row && !query.isLoading && !query.isError && (
             <Typography color="text.secondary">{t("rental:empty")}</Typography>
           )}
           {row && (
-            <DetailPanel>
+            <DetailSummary>
               <SummaryTags>
                 <Chip label={t(`rental:status_${row.status}`)} />
                 <Chip variant="outlined" label={t(`rental:channel_${row.channel}`)} />
                 {!row.is_active && <Chip variant="outlined" label={t("rental:inactive")} />}
               </SummaryTags>
-              <DetailGrid>
+              <SummaryFacts>
                 <div>
                   <dt>{t("rental:check_in_on")}</dt>
-                  <dd>{formatInstant(row.check_in_at)}</dd>
+                  <dd><time dateTime={row.check_in_at}>{formatInstant(row.check_in_at)}</time></dd>
                 </div>
                 <div>
                   <dt>{t("rental:check_out_on")}</dt>
-                  <dd>{formatInstant(row.check_out_at)}</dd>
+                  <dd><time dateTime={row.check_out_at}>{formatInstant(row.check_out_at)}</time></dd>
                 </div>
-              </DetailGrid>
+                <div data-reservation-balance>
+                  <dt>{t("rental:balance_due_amount")}</dt>
+                  <dd>{formatAmount(row.balance_due_amount)}</dd>
+                </div>
+                {row.status === "cancelled" && (
+                  <div data-reservation-balance>
+                    <dt>{t("rental:refund_due_amount")}</dt>
+                    <dd>{formatAmount(row.refund_due_amount)}</dd>
+                  </div>
+                )}
+              </SummaryFacts>
               <Typography variant="body2" color="text.secondary">
                 {t("rental:nights_count", { count: row.nights })} · {property.timezone}
               </Typography>
-            </DetailPanel>
+            </DetailSummary>
           )}
         </Skeleton>
         {row && (
@@ -137,9 +155,6 @@ export default function ReservationDetail({
                   {t("rental:complete_stay")}
                 </Button>
               )}
-              <Button variant="outlined" disabled={actionsDisabled} onClick={() => onEdit(row)}>
-                {t("rental:edit")}
-              </Button>
               <Button
                 variant="outlined"
                 disabled={actionsDisabled}
@@ -147,9 +162,12 @@ export default function ReservationDetail({
               >
                 {t("rental:payments_and_refunds")}
               </Button>
+              <Button variant="text" disabled={actionsDisabled} onClick={() => onEdit(row)}>
+                {t("rental:edit")}
+              </Button>
               {row.turnover_id && (
                 <Button
-                  variant="outlined"
+                  variant="text"
                   disabled={actionsDisabled}
                   onClick={() => onOpenTurnover(row.turnover_id!)}
                 >
@@ -169,11 +187,13 @@ export default function ReservationDetail({
             </DetailActions>
             <DetailPanels>
               <DetailPanel>
-                <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 700 }}>
+                <DetailHeading>
                   {t("rental:payments_and_refunds")}
-                </Typography>
+                </DetailHeading>
                 <DetailGrid>
-                  {(["balance_due_amount", "refund_due_amount", "received_amount", "refunded_amount"] as const)
+                  {(row.status === "cancelled"
+                    ? (["received_amount", "refunded_amount"] as const)
+                    : (["refund_due_amount", "received_amount", "refunded_amount"] as const))
                     .map((name) => (
                       <div key={name}>
                         <dt>{t(`rental:${name}`)}</dt>
@@ -183,9 +203,9 @@ export default function ReservationDetail({
                 </DetailGrid>
               </DetailPanel>
               <DetailPanel>
-                <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 700 }}>
+                <DetailHeading>
                   {t("rental:wizard_agreement")}
-                </Typography>
+                </DetailHeading>
                 <DetailGrid>
                   {(["total_amount", "expected_amount", "deposit_amount", "commission_amount"] as const)
                     .map((name) => (
@@ -207,9 +227,9 @@ export default function ReservationDetail({
                 </DetailGrid>
               </DetailPanel>
               <DetailPanel>
-                <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 700 }}>
+                <DetailHeading>
                   {t("rental:wizard_guest")}
-                </Typography>
+                </DetailHeading>
                 <DetailGrid>
                   <div>
                     <dt>{t("rental:guest_contact")}</dt>
@@ -231,9 +251,9 @@ export default function ReservationDetail({
               </DetailPanel>
               {row.policy_snapshot && (
                 <DetailPanel>
-                  <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 700 }}>
+                  <DetailHeading>
                     {t("rental:frozen_policy")}
-                  </Typography>
+                  </DetailHeading>
                   {row.policy_snapshot.kind === "direct" ? (
                     <>
                       <Typography>{row.policy_snapshot.policy_name}</Typography>

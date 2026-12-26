@@ -3,8 +3,8 @@ import { alpha, styled } from "@mui/material/styles";
 
 export const ConversationHeader = styled(Box)(({ theme }) => ({
   display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap",
-  gap: theme.spacing(2), padding: theme.spacing(3, 3, 2),
-  [theme.breakpoints.down("sm")]: { padding: theme.spacing(2), "& > span": { width: "100%" }, "& button": { width: "100%" } },
+  gap: theme.spacing(2), paddingBlock: theme.spacing(1.5), marginBlockEnd: theme.spacing(1.5), borderBlock: `1px solid ${theme.palette.divider}`,
+  [theme.breakpoints.down("sm")]: { "& > span": { width: "100%" }, "& button": { width: "100%" } },
 }));
 
 export const History = styled(Stack)(({ theme }) => ({
@@ -36,11 +36,10 @@ export const MessageAvatar = styled(MuiAvatar, { shouldForwardProp: prop => prop
 }));
 
 export const Bubble = styled(Box, { shouldForwardProp: prop => prop !== "isOwner" })<{ isOwner: boolean }>(({ theme, isOwner }) => ({
-  minWidth: 0, padding: theme.spacing(1.5, 2), borderRadius: isOwner ? "20px 6px 20px 20px" : "6px 20px 20px 20px",
+  minWidth: 0, padding: theme.spacing(1.5, 2), borderRadius: isOwner ? theme.spacing(.5) : 0,
   background: isOwner ? (theme.palette.mode === "dark" ? theme.palette.primary.dark : theme.palette.primary.main) : theme.palette.background.paper,
   color: isOwner ? theme.palette.getContrastText(theme.palette.mode === "dark" ? theme.palette.primary.dark : theme.palette.primary.main) : theme.palette.text.primary,
-  border: `1px solid ${isOwner ? "transparent" : alpha(theme.palette.text.primary, .07)}`,
-  boxShadow: `0 4px 16px ${alpha(isOwner ? theme.palette.primary.main : "#000", isOwner ? .14 : .035)}`,
+  border: `1px solid ${isOwner ? "transparent" : theme.palette.divider}`,
   "& p": { whiteSpace: "pre-wrap", overflowWrap: "anywhere", fontSize: ".9375rem", lineHeight: 1.7, margin: 0 },
   [theme.breakpoints.down("sm")]: { padding: theme.spacing(1.25, 1.5) },
 }));

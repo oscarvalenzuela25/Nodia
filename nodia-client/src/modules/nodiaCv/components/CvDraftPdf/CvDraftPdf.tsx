@@ -258,8 +258,7 @@ export default function CvDraftPdf({
       <Typography component="h3" variant="subtitle1" sx={{ fontWeight: 750 }}>{t("pdf_panel_title")}</Typography>
       <Stack spacing={1} sx={{ alignItems: { sm: "flex-start" } }}>
         <Box role="group" aria-label={t("pdf_template")} sx={{
-          display: "grid", gap: 0.75, width: "100%", gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-          "@container (min-width: 510px)": { gridTemplateColumns: "repeat(5, minmax(0, 1fr))" },
+          display: "grid", gap: 0.75, width: "100%", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 8rem), 1fr))",
         }}>
           {cvPdfTemplateSchema.options.map((option) => (
             <ToggleButton key={option} value={option} size="small" color="primary"

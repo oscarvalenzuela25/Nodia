@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Alert, Box, Button, LinearProgress, Typography } from "@mui/material";
 import { Skeleton } from "boneyard-js/react";
@@ -24,6 +24,7 @@ function AttachmentPreview({ blob, name }: { blob: Blob; name: string }) {
 /** Fetch private metadata and bytes only after explicit intent, with current server authorization. */
 export default function AttachmentMessage({ id, conversationId, kind }: { id: string; conversationId: string; kind: "image" | "pdf" | "audio" }) {
   const { t } = useTranslation("nodiaAi");
+  const filenameId = useId();
   const { user, sessionVersion } = useAuth();
   const scope = JSON.stringify([user?.id, sessionVersion, conversationId, id, kind]);
   const [openedScope, setOpenedScope] = useState<string | null>(null);
@@ -106,13 +107,13 @@ export default function AttachmentMessage({ id, conversationId, kind }: { id: st
       if (currentScope.current === scope) setDownloadScope(null);
     }
   };
-  if (!open) return <Button variant="contained" onClick={() => setOpenedScope(scope)}>{t(`attachments.kinds.${kind}`)} · {t("attachments.view")}</Button>;
+  if (!open) return <Button variant="outlined" onClick={() => setOpenedScope(scope)}>{t(`attachments.kinds.${kind}`)} · {t("attachments.view")}</Button>;
   return <AttachmentCard>
     {metadata.isFetching && !metadata.isLoading && <LinearProgress aria-label={t("refreshing")} />}
     {metadata.isError && <Alert severity="error" action={<Button variant="contained" disabled={metadata.isFetching} onClick={() => void metadata.refetch()}>{t("retry")}</Button>}>{t("attachments.unavailable")}</Alert>}
     <Skeleton loading={metadata.isLoading}>
       {!metadata.isError && metadata.data && <Box sx={{ minWidth: 0 }}>
-        <Typography variant="body2">{metadata.data.attachment.file_name}</Typography>
+        <Typography id={filenameId} variant="body2" sx={{ fontWeight: 600 }}>{metadata.data.attachment.file_name}</Typography>
         <Typography variant="caption" color="text.secondary">{metadata.data.attachment.byte_count === null ? t("attachments.size_unknown") : t("attachments.bytes", { count: metadata.data.attachment.byte_count })}</Typography>
         {metadata.data.attachment.page_count !== null && <Typography variant="caption" component="p">{t("attachments.pages", { count: metadata.data.attachment.page_count })}</Typography>}
         {metadata.data.attachment.duration_seconds !== null && <Typography variant="caption" component="p">{t("attachments.seconds", { count: metadata.data.attachment.duration_seconds })}</Typography>}
@@ -123,6 +124,8 @@ export default function AttachmentMessage({ id, conversationId, kind }: { id: st
         {kind === "audio" && !metadata.data.preview && <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>{t("attachments.audio_preview_unavailable")}</Typography>}
       </Box>}
     </Skeleton>
-    <Button variant="contained" disabled={!metadata.data || metadata.isFetching || metadata.isError || downloading} onClick={() => void download()}>{t("attachments.download")}</Button>
+    <Button variant="outlined" aria-describedby={!metadata.isError && metadata.data ? filenameId : undefined}
+      sx={{ alignSelf: "flex-start" }}
+      disabled={!metadata.data || metadata.isFetching || metadata.isError || downloading} onClick={() => void download()}>{t("attachments.download")}</Button>
   </AttachmentCard>;
 }

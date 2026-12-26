@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import i18n from "../../../../translate";
-import { buildCartTicket, buildSavedSaleTicket } from "../../../../modules/business/infrastructure/saleTicket";
+import { buildCartTicket, buildSaleRecordTicket, buildSavedSaleTicket } from "../../../../modules/business/infrastructure/saleTicket";
 import type { CartLine, Sale, SaleItem } from "../../../../modules/business/infrastructure/salesTypes";
 
 const cartLine = (attributes: Partial<CartLine> = {}): CartLine => ({
@@ -128,5 +128,16 @@ describe("ticket snapshots", () => {
     expect(() => buildSavedSaleTicket({ sale: saved({ total_amount: "11249" }), language: "es" })).toThrow();
     expect(() => buildSavedSaleTicket({ sale: saved({ items: [item({ unit_price: "9999" })] }), language: "es" })).toThrow();
     expect(() => buildSavedSaleTicket({ sale: saved({ total_amount: "22500", items: [item(), item({ id: "second", product_id: "second" })] }), language: "es" })).toThrow("invalid_ticket");
+  });
+
+  it("renders the retained lines of a cancelled transaction only as historical detail", () => {
+    const record = { sale: saved({ status: "cancelled", cancellation_reason: "Synthetic correction" }), language: "es" };
+    expect(buildSaleRecordTicket(record)).toMatchObject({
+      title: "Detalle de venta",
+      total: "$11.250",
+      footer: "",
+      lines: [expect.objectContaining({ name: "Frozen kilos", subtotal: "$11.250" })],
+    });
+    expect(() => buildSavedSaleTicket(record)).toThrow("ticket_sale_not_completed");
   });
 });

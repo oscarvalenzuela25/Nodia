@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   CashMovementDialog,
   type ManualCashMovement,
@@ -68,8 +68,10 @@ const record: ManualCashMovement = {
   version: 1,
 };
 
+let client: QueryClient;
+
 function renderEditor(editor: Parameters<typeof CashMovementDialog>[0]["editor"]) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   const onClose = vi.fn();
   render(
     <QueryClientProvider client={client}>
@@ -80,6 +82,12 @@ function renderEditor(editor: Parameters<typeof CashMovementDialog>[0]["editor"]
 }
 
 describe("CashMovementDialog", () => {
+  afterEach(async () => {
+    cleanup();
+    await client?.cancelQueries();
+    client?.clear();
+  });
+
   beforeEach(async () => {
     await i18n.changeLanguage("es");
     vi.resetAllMocks();
@@ -133,7 +141,9 @@ describe("CashMovementDialog", () => {
     expect(screen.getByLabelText(/descripción/i)).not.toBeRequired();
     await user.type(screen.getByLabelText(/importe clp/i), "9999999999999");
     await user.type(screen.getByLabelText(/descripción/i), "Mi borrador de ingreso");
-    await user.click(screen.getByRole("button", { name: "Nueva categoría" }));
+    const add = screen.getByRole("button", { name: "Nueva categoría" });
+    await waitFor(() => expect(add).toBeEnabled());
+    await user.click(add);
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
     expect(screen.queryByLabelText(/importe clp/i)).not.toBeInTheDocument();
     await user.type(screen.getByLabelText(/nombre/i), "Caja diaria");
@@ -142,6 +152,7 @@ describe("CashMovementDialog", () => {
     await user.click(save);
     await waitFor(() => expect(sendCashMutation).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(save).toBeEnabled());
+    expect(save).toHaveFocus();
     expect(screen.getByLabelText(/nombre/i)).toHaveValue("Caja diaria");
     expect(screen.getByLabelText(/descripción/i)).toHaveValue("");
     expect(sendCashMutation).toHaveBeenLastCalledWith(scope.businessId, expect.any(String), {

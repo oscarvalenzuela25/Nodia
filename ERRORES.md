@@ -22,6 +22,697 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
   recorre ambos estados y el QA visual los coteja en claro y oscuro.
   [QA de DB](docs/QA/nodiaDB.md#regresión-editorial).
 
+## CLIENT-UI-01 · Las acciones de Notificaciones perdían el foco
+
+- **Detectado en QA local del 2026-12-25, base C5 `2799844d6b3383aaf8f3f28e`.**
+  Tras activar, desactivar o reintentar por teclado, `document.activeElement`
+  apuntaba a `BODY` en Edge a 390 y 1440 px. El chip de estado quedaba
+  junto al título en inglés y debajo en español a 390 px.
+- **Causa verificada.** La consulta o escritura deshabilita el botón y el
+  estado nuevo puede retirarlo del DOM. La vista carecía de destino de
+  retorno. El chip participaba en la misma fila flexible que el título.
+- **Corrección.** Mantener el bloqueo nativo, recuperar el foco en el botón
+  disponible o el encabezado de dispositivo y dar al estado su propia línea.
+  El retorno respeta cualquier otro foco adquirido durante la operación.
+- **Prevención.** Probar el destino de foco al desbloquear, reemplazar o
+  retirar una acción. Cotejar el eje y la línea de estado en ambos idiomas.
+  [Recibo C6](docs/evidence/nodia-client-editorial-notifications-20261225.md).
+
+## CLIENT-UI-02 · El alta ofrecía colaboradores ya asignados
+
+- **Detectado en QA local del 2026-12-25, candidato `db1cf90ffa92605387435d55`.**
+  Tras guardar una asignación y reabrir «Agregar colaborador», el selector
+  volvió a ofrecer a la misma persona. El QA reprodujo la apertura sin
+  enviar otra escritura.
+- **Causa verificada.** `GET /business` incluye `collaborators_count`.
+  La colección `collaborators` se obtiene en `GET /business/:id`. El editor
+  del listado trataba la ausencia de la colección como una lista vacía.
+- **Corrección.** Consultar el detalle al abrir el alta del listado,
+  bloquear la selección mientras se verifica y excluir las identidades de
+  las asignaciones vigentes. Mantener reintento para la lectura fallida.
+- **Prevención.** Probar el alta con la forma real del listado, comprobar
+  la colección en el detalle y reabrir tras guardar con el mismo negocio.
+  [Recibo de Negocios](docs/evidence/nodia-client-editorial-business-directory-20261225.md).
+
+## CLIENT-UI-03 · Las capas del listado perdían su destino de foco
+
+- **Detectado en QA local del 2026-12-25, base `085608d7c79fccaf0a7b0466`.**
+  Durante el POST o PUT, X y Escape podían cerrar editores. Después de
+  un rechazo, el contenedor recibía el foco de Guardar.
+- **Causa verificada.** El estado pendiente bloqueaba acciones del pie,
+  pero faltaba propagar el bloqueo del cierre. La acción se deshabilitaba
+  durante la petición y el editor carecía de retorno explícito.
+- **Corrección.** Bloquear envío y cierre hasta obtener respuesta.
+  Recuperar el control válido al terminar o reintentar. En demo, la
+  relectura recuperada enfoca el título cuando retira el botón de reintento.
+- **Prevención.** Retener una petición de prueba. Comprobar X, Escape,
+  doble envío, foco, borrador y desaparición de la tarjeta filtrada.
+  [Recibo de Negocios](docs/evidence/nodia-client-editorial-business-directory-20261225.md).
+
+## CLIENT-UI-04 · El visor de Resumen perdía el foco al cambiar el ancho
+
+- **Detectado en QA local del 2026-12-25, base `6c2b6a9fefe3ece2c49a63b9`.**
+  En el visor de factura, reintentar una lectura fallida dejaba el foco
+  en `BODY`. Abrir desde el menú de tabla, cruzar 1440 a 390 px y cerrar
+  con Escape también lo dejaba en `BODY`. Con ancho fijo el retorno
+  desde el menú funcionaba.
+- **Causa verificada.** Recuperar la lectura retira el botón de
+  reintento. Al cambiar el ancho, las tarjetas sustituyen la tabla y
+  desmontan el disparador que MUI iba a enfocar.
+- **Corrección.** Enfocar el contenido al resolver la lectura. Al cerrar,
+  recuperar el disparador todavía disponible o el encabezado de facturas.
+- **Prevención.** Probar error y reintento, apertura desde la fila y su
+  menú, cruce del breakpoint con visor abierto y cierre con teclado.
+  [Recibo de Detalle y Resumen](docs/evidence/nodia-client-editorial-business-detail-20261225.md).
+
+## CLIENT-UI-05 · Facturas cacheadas conservaban acciones tras una lectura rechazada
+
+- **Detectado en QA local del 2026-12-25, base `6c2b6a9fefe3ece2c49a63b9`.**
+  Reabrir Resumen después de retener una factura en caché y recibir 403
+  mantenía disponible su menú de acciones.
+- **Causa verificada.** La consulta retenía datos previos al fallar.
+  La vista seguía interpretando esas filas como accesibles.
+- **Corrección.** Ante rechazo de autoridad, retirar la lista y cerrar su
+  visor. Conservar la recuperación de lecturas transitorias.
+- **Prevención.** Forzar el rechazo al regresar a Resumen con resultados
+  en caché y comprobar filas, disparadores y diálogo.
+  [Recibo de Detalle y Resumen](docs/evidence/nodia-client-editorial-business-detail-20261225.md).
+
+## CLIENT-UI-06 · La tabla de recientes ensanchaba el documento
+
+- **Detectado en QA local del 2026-12-25, candidato `a63e82535f4d3de68b21ed67`.**
+  A 600 px, el documento medía 936 px. El panel tenía 552 px
+  disponibles y su pista implícita medía 912,16 px.
+- **Causa verificada.** El mínimo automático de la pista Grid tomaba
+  el ancho de las celdas. La tabla quedaba visible fuera del panel,
+  aunque su contenedor tenía scroll horizontal declarado.
+- **Corrección.** Limitar la pista del panel a `minmax(0, 1fr)`.
+  La tabla conserva su ancho mínimo dentro del contenedor con scroll.
+- **Prevención.** Probar nombres e importes largos a 600, 768 y 899 px.
+  Comprobar el ancho del documento y el del contenido desplazable.
+  [Recibo de Detalle y Resumen](docs/evidence/nodia-client-editorial-business-detail-20261225.md).
+
+## CLIENT-UI-07 · Las capas de Caja perdían el disparador
+
+- **Detectado en QA local del 2026-12-25, base `b6863eb882623873ca06ec2a`.**
+  En Edge a 390, 600 y 1440 px, Escape dejaba abierta la confirmación
+  de actividad. Cancelar dejaba el foco en `BODY`. Tras el alta de
+  una categoría, el drawer dejaba el foco en `BODY` o en el contenedor
+  del diálogo. El alta rápida tras 409 o recibo `retryable` perdía
+  el foco de Guardar y el estado pendiente carecía de aviso inline.
+- **Causa verificada.** La confirmación de Caja no activaba
+  `closeOnEscape`. El menú se desmontaba y Caja conservaba el disparador
+  de altas, pero no el del registro. Al guardar, la capa deshabilitaba
+  el control durante la petición o desmontaba el editor al volver al
+  listado, sin destino de retorno.
+- **Corrección.** Las confirmaciones libres admiten Escape. Caja recupera
+  el control por identidad incluso mientras termina de cerrar su menú.
+  Si el registro sale del filtro, enfoca Movimientos. Los editores
+  restauran el control disponible y muestran la operación pendiente
+  de revisión junto a su resultado.
+- **Prevención.** Probar confirmación, cancelación y retorno tras
+  revalidación o desaparición del registro. Cerrar la factura de
+  inmediato tras abrirla desde una tarjeta. Repetir alta rápida con
+  rechazo y recibo pendiente y comprobar foco y datos ingresados.
+  [Recibo de Caja](docs/evidence/nodia-client-editorial-business-cash-20261225.md).
+
+## CLIENT-UI-08 · El árbol accesible anunciaba dos regiones Caja
+
+- **Detectado en QA local del 2026-12-25, candidato `5d6b437c3e9ccea798f5f029`.**
+  A 390 px, Edge exponía dos regiones anidadas con el nombre «Caja».
+- **Causa verificada.** El panel móvil ya identifica la sección como
+  región. El contenedor de los controles internos volvía a asignar
+  la misma semántica y el mismo nombre.
+- **Corrección.** El panel exterior identifica el alcance editorial.
+- **Prevención.** Cotejar el árbol accesible de Caja móvil y comprobar
+  que la vista conserva una región con nombre, el encabezado de
+  Movimientos y la acción de la factura.
+  [Recibo de Caja](docs/evidence/nodia-client-editorial-business-cash-20261225.md).
+
+## CLIENT-UI-09 · El menú móvil de Productos repetía acciones
+
+- **Detectado en QA local del 2026-12-25, candidato Vite en `4384`.**
+  El menú de una tarjeta a 390 px contenía diez elementos para seis
+  acciones. Detalle, Historial, Ajustes OCR y Regla de precios aparecían
+  dos veces. La traza registró una sola raíz de menú y la duplicación
+  persistió durante más de 700 ms.
+- **Causa verificada.** `ProductMobileCard` añadía acciones durante
+  el render modificando la lista base que podía conservar el compilador.
+- **Corrección.** Componer las acciones del producto sin mutar la
+  lista base. QA de navegador confirmó seis elementos en una raíz
+  después de cada repintado. El historial recuperó el disparador de
+  la tarjeta tras cerrar por Escape.
+- **Prevención.** Abrir el menú tras revalidar o expandir un registro.
+  Comprobar una opción accesible por acción y el retorno al cerrar.
+  [Recibo de Productos](docs/evidence/nodia-client-editorial-business-products-20261225.md).
+
+## CLIENT-UI-10 · Un reemplazo inválido ocultaba la imagen vigente
+
+- **Detectado en QA local del 2026-12-25, base `69714eb48ca4719444d53a3e`.**
+  Al seleccionar `falso.txt` desde el visor, desaparecía la imagen
+  vigente. Guardar imagen seguía habilitado tras mostrar un error de carga.
+- **Causa verificada.** La selección remota se incorporaba al borrador
+  antes de validar el archivo. El error de render retiraba la vista
+  previa, pero el pie seguía interpretando el borrador como reemplazo.
+- **Corrección.** Validar y decodificar el candidato antes de actualizar
+  la vista previa. Si se rechaza, conservar la imagen y el estado de
+  guardado anteriores. El guardado remoto conserva el archivo original.
+- **Prevención.** Probar archivo con firma inválida y archivo válido
+  desde el visor. Comprobar la imagen visible, el botón de guardado y
+  el regreso a la miniatura.
+  [Recibo de Productos](docs/evidence/nodia-client-editorial-business-products-20261225.md).
+
+## CLIENT-UI-11 · Cargar más retiraba el foco del Historial del producto
+
+- **Detectado en QA local del 2026-12-25, base `69714eb48ca4719444d53a3e`.**
+  Con 20 registros, Cargar anteriores estaba fuera de la primera vista.
+  Al anexar los últimos tres, el foco terminó en un contenedor sin nombre.
+  En móvil, Escape dejó el foco en `BODY`.
+- **Causa verificada.** El control de paginado estaba en el cuerpo
+  desplazable y se desmontaba al acabar las páginas. El disparador
+  móvil que MUI intentaba restaurar era una opción transitoria del menú.
+- **Corrección.** Mantener el control de paginado en el pie. Al anexar,
+  enfocar el primer evento nuevo. Al cerrar, recuperar el disparador
+  del registro desde su identidad estable en el catálogo.
+- **Prevención.** Usar un historial que cruce días y páginas. Verificar
+  el contexto de fecha, el foco al completar la última página y el
+  retorno al cerrar desde tarjeta y tabla.
+  [Recibo de Productos](docs/evidence/nodia-client-editorial-business-products-20261225.md).
+
+## CLIENT-UI-12 · El archivo de importación masiva no se elegía por teclado
+
+- **Detectado en QA local del 2026-12-25, base `69714eb48ca4719444d53a3e`.**
+  El área de carga sólo respondía al clic y al arrastre. La revisión
+  distinguía la fila inválida con un punto de color y ayuda emergente.
+- **Causa verificada.** El área no tenía un disparador de teclado.
+  La celda de estado carecía de texto visible.
+- **Corrección.** Exponer el selector mediante una acción de teclado y
+  dar nombre al estado de cada fila. Conservar el arrastre y el
+  indicador que describe la plantilla.
+- **Prevención.** Abrir el selector con Enter, corregir una fila
+  inválida y verificar el retorno a su control al cancelar o guardar.
+  [Recibo de Productos](docs/evidence/nodia-client-editorial-business-products-20261225.md).
+
+## CLIENT-UI-13 · La ficha privada perdía el foco al recuperar una lectura o una edición
+
+- **Detectado el 2026-12-25, base `22939a28a21d252f2a75f013`.**
+  En 390 y 1440 px, Escape dejó abierta la confirmación de actividad.
+  Un reintento de lectura exitoso, la revisión de un 409 y la
+  comprobación de recibo llegaron a dejar el foco en `BODY`.
+  Durante una confirmación de actividad, la recuperación quedó
+  detrás de la capa modal. En la galería, al mover la imagen a
+  la primera posición, el botón Subir perdió el foco al deshabilitarse.
+- **Causa verificada.** La confirmación omitía `closeOnEscape`.
+  Los controles desmontados o deshabilitados carecían de destinos
+  alternativos. La recuperación de actividad se montaba fuera
+  del diálogo que retenía el foco.
+- **Corrección.** Habilitar Escape mientras no haya escritura.
+  Recuperar el foco en el encabezado, el botón de reintento, la
+  miniatura vigente o el control de la siguiente etapa, según el
+  caso. Montar la recuperación de actividad dentro de su diálogo.
+- **Prevención.** Probar 503 y reintento de módulo, 409 y revisión,
+  recibo incierto y reintento, y los límites de la galería con
+  teclado. Incluir un reintento que termine en 409 dentro de la
+  confirmación y verificar que se conserve su clave de comando.
+  [Recibo de la ficha privada](docs/evidence/nodia-client-editorial-business-product-detail-20261225.md).
+
+## CLIENT-UI-14 · Proveedores y Contactos perdían el foco al cambiar de vista
+
+- **Detectado el 2026-12-25, base `c499db33224442f83b5bf874`.**
+  En 390 y 1440 px, entrar y volver de Contactos dejó el foco
+  en `BODY`. Un 503 seguido de una lectura válida tampoco
+  recuperó el foco. Escape mantuvo abiertas las confirmaciones
+  de actividad. En escritorio, las instrucciones de mapeo sólo
+  se alcanzaban con el puntero.
+- **Causa verificada.** Los disparadores desaparecían al cambiar
+  de vista, resultado o tamaño. La confirmación omitía
+  `closeOnEscape`. El icono de instrucciones era un `span`
+  fuera de la secuencia de tabulación.
+- **Corrección.** Conservar un ID de acción por registro entre
+  tabla y tarjeta, con el título como alternativa cuando la fila
+  desaparece. Enfocar el título de Contactos al entrar o recuperar
+  una lectura. Habilitar Escape cuando la capa no está escribiendo.
+  Exponer las instrucciones como una sección desplegable nativa.
+- **Prevención.** Cruzar 599/600 px en ambos sentidos con el menú
+  abierto, recuperar un 503 y volver al proveedor. Verificar
+  teclado, filtro y borrador. [Recibo](docs/evidence/nodia-client-editorial-market-providers-contacts-20261225.md).
+
+## CLIENT-UI-15 · El editor de proveedor permitía cerrar un envío y el CSV perdía el foco
+
+- **Detectado el 2026-12-25, base `c499db33224442f83b5bf874`.**
+  Con un POST retenido, Cerrar permitió desmontar el formulario
+  antes de que un 422 devolviera el error. En el CSV, el foco
+  quedaba en `BODY` al sustituir el selector o al corregir una
+  fila que cambiaba de posición. Las filas inválidas se distinguían
+  mediante un punto de color y ayuda emergente. El carril de
+  la tabla quedaba fuera de tabulación.
+- **Causa verificada.** Los cierres del alta carecían de una
+  guarda común durante el envío. El selector y editor de fila
+  perdían su destino cuando la revisión sustituía u ordenaba
+  los controles. El carril carecía de foco y el estado de texto
+  no formaba parte de la tabla.
+- **Corrección.** Bloquear los cierres durante el envío.
+  Tras conservar o cambiar la revisión, devolver el foco al
+  encabezado, al selector disponible o a la fila por ID.
+  Nombrar el carril enfocable y mostrar el estado de la fila
+  con texto además de color.
+- **Prevención.** Retener un POST antes de 422 y probar Cerrar
+  y Escape. Elegir archivo con teclado, corregir la fila y
+  verificar el mismo borrador tras un rechazo del CSV.
+  [Recibo](docs/evidence/nodia-client-editorial-market-providers-contacts-20261225.md).
+
+## CLIENT-UI-16 · Facturas retenía acciones cacheadas y perdía el foco
+
+- **Detectado en QA local del 2026-12-25, base `2a851350b109003f005ebd5e`.**
+  Al volver de Productos con un GET 403, la fila previa
+  seguía visible y sus disparadores de visor y menú estaban
+  habilitados. Tras reintentar con 200, el foco quedó en
+  `BODY`. Escape no cerró la confirmación de actividad en
+  390 ni en 1440 px. Quitar Activo desde página 2 mantuvo
+  `page=2` en la solicitud sin criterio de actividad.
+- **Causa verificada.** El catálogo renderizaba la caché
+  después de un rechazo de autoridad. Retirar la alerta y
+  sustituir filas o variantes de vista no tenía un destino
+  de foco. Los chips actualizaban sólo sus criterios.
+- **Corrección.** Retirar filas, filtros y capas al recibir
+  un rechazo de alcance. Recuperar el foco en el disparador
+  vigente o en el título de Facturas. Habilitar Escape sin
+  escritura en curso. Reiniciar la página al quitar un filtro.
+- **Prevención.** Volver a una lista cacheada con 403, recuperar
+  con 200, alternar tabla y tarjeta con el visor abierto y
+  quitar un filtro desde la página 2.
+  [Recibo](docs/evidence/nodia-client-editorial-market-invoices-20261225.md).
+
+## CLIENT-UI-17 · El adjunto inválido sustituía al seleccionado y el visor no recuperaba una URL fallida
+
+- **Detectado en QA local del 2026-12-25, base `2a851350b109003f005ebd5e`.**
+  Un texto declarado como PDF sustituyó el adjunto válido
+  del borrador. Quitar el archivo con Enter dejó el foco
+  en `BODY`. Un 404 de la imagen firmada no ofreció
+  recuperar una firma nueva. En demo un PDF válido aparecía
+  disponible para descarga sin vista en el diálogo.
+- **Causa verificada.** El candidato se adoptaba antes de
+  validarlo. El disparador visible era un `div` y no recibía
+  el foco al retirar el archivo. El error del recurso y la
+  lectura de su URL seguían caminos de recuperación separados.
+- **Corrección.** Validar antes de reemplazar el adjunto y
+  exponer un disparador de teclado. Mantener la selección
+  vigente y devolver el foco al selector al quitar. Permitir
+  renovar la firma desde el visor cuando falla la imagen y
+  presentar vista y descarga del PDF local.
+- **Prevención.** Sustituir un PNG o PDF válido por un archivo
+  con tipo declarado incorrecto. Probar 503 y 404 en el
+  visor y verificar la recuperación y el retorno de foco.
+  [Recibo](docs/evidence/nodia-client-editorial-market-invoices-20261225.md).
+
+## CLIENT-UI-18 · El resumen de Facturas desplazaba las filas al cargar
+
+- **Detectado en QA local del 2026-12-25, ON `88d137298a3014395d4f0ab7`.**
+  En dos arranques a 390 px con sesión, el bloque de filas
+  se desplazó 68 px, con CLS de 0,031546.
+- **Causa verificada.** La franja de cantidad e importe y
+  su separación sólo ocupaban espacio al recibir datos.
+- **Corrección.** Reservar la altura mínima de la franja
+  durante la lectura y mostrar sus valores cuando estén
+  disponibles.
+- **Prevención.** Al comparar builds fríos, identificar las
+  fuentes de CLS además de revisar el ancho. Dos repeticiones
+  del candidato corregido no registraron desplazamientos.
+  [Recibo](docs/evidence/nodia-client-editorial-market-invoices-20261225.md).
+
+## CLIENT-UI-19 · OCR ocultaba la indisponibilidad y perdía el foco al cancelar
+
+- **Detectado en QA local del 2026-12-25, base `c57b2acdbb2ce043a9eeef72`.**
+  El motivo del bloqueo sólo aparecía en el tooltip de un indicador sin
+  parada de teclado. Un nombre largo de conexión elevó a 139 px el botón
+  de análisis a 390 px. La selección de IA desplazaba el documento debajo
+  del botón al adjuntar. Cancelar con Enter dejó el foco en `BODY` a 390 y
+  1440 px. Productos demo carecía de acceso a Login para OCR.
+- **Causa verificada.** La indisponibilidad sólo se exponía en un tooltip,
+  el botón interpolaba el nombre de conexión y el bloque de IA se insertaba
+  antes del documento. Cancelar retiraba el botón enfocado. El aviso demo
+  se montaba en Facturas y faltaba en Productos.
+- **Hallazgos del candidato.** La columna fija ocultaba Cantidad al
+  recibir foco a 320 px. Guardar un alias retiraba el disparador antes de
+  que MUI pudiera devolverle el foco. Con una fila, la clave del
+  contador siempre usaba el plural.
+- **Corrección.** Mantener el archivo antes de la selección de IA y mostrar
+  la indisponibilidad junto a sus acciones. Al cancelar, enfocar la actividad
+  del análisis y conservar el archivo y la selección. Exponer el acceso a
+  Login en Productos demo. Reservar el ancho de la columna fija al enfocar
+  una celda, recuperar el menú si desaparece el disparador e
+  internacionalizar singular y plural.
+- **Prevención.** Probar un nombre largo con una conexión bloqueada, adjuntar
+  con teclado, cancelar durante una ejecución controlada y verificar el foco,
+  el GET de disponibilidad y el número de envíos. Comprobar el aviso demo
+  desde ambas rutas y verificar cero peticiones de producto.
+  [Recibo](docs/evidence/nodia-client-editorial-market-product-ocr-20261225.md).
+
+## CLIENT-UI-20 · Listas perdía el disparador y duplicaba el reintento del Checklist
+
+- **Detectado en QA local del 2026-12-25, base `6f4dc9c5d805dcff97c509a1`.**
+  Cerrar Checklist después de cruzar móvil y escritorio enfocaba Nueva
+  lista. Escape no cerraba la confirmación de actividad. Con un nombre largo
+  a 320 px, la partida quedaba separada de la casilla y el cuerpo del
+  drawer medía 32 px en una ventana de 320 × 320. Tras un 409 y un GET
+  fallido coexistían dos acciones Reintentar. También se reprodujo el
+  copiado de un valor válido `2.250` como `2,250`.
+- **Causas verificadas.** El retorno guardaba el nodo de la representación
+  anterior; la confirmación omitía las opciones de Escape y foco inicial.
+  El ancho se dividía entre identidad, casilla y cantidad. La recuperación
+  general y la de partida mantenían estados separados. El formateador
+  localizaba el separador sin normalizar los ceros decimales.
+- **Corrección.** Resolver el disparador por ID estable, habilitar Escape
+  cuando la confirmación está disponible y acercar casilla y nombre.
+  Pedir una lectura confirmada posterior al fallo antes de habilitar otra
+  escritura. Si otra partida se recupera mientras tanto, conservar la
+  generación de la lectura fallida. Normalizar la cantidad al mostrarla y
+  copiarla.
+- **Prevención.** Cruzar 599/600 px con Checklist abierto. Provocar un 409
+  seguido de un GET fallido, recuperar con un solo reintento y exigir
+  intención explícita antes de otro PUT. Copiar una partida marcada y
+  cotejar cantidad y orden en ambos idiomas.
+  [Recibo](docs/evidence/nodia-client-editorial-market-lists-20261225.md).
+
+## CLIENT-UI-21 · Punto de venta perdía el foco de teclado y dejaba el cobro fuera de alcance inicial
+
+- **Detectado en QA local del 2026-12-25, base `72854c04f3915d7b12556286`.**
+  A 320 × 568, Pago y total empezaba en y=1063 sin un salto desde el lector.
+  Escape dejaba la vista previa abierta. Enter en una pestaña de venta
+  enviaba el foco al lector. Cantidad marcaba `aria-invalid="false"`
+  al intentar 4 unidades de un saldo de 3,125. Una lectura 503 recuperada
+  eliminaba el botón enfocado y dejaba el foco en `BODY`. En el reparto,
+  el importe de cada medio quedaba en 44 px a 320 y el saldo exacto en
+  claro tenía contraste de 2,04:1. El alta desde el lector con Precio
+  Venta editado devolvía HTTP 400 con
+  `property sale_price_edited should not exist` en Server local.
+- **Causas verificadas.** La composición apilada no ofrecía navegación
+  interna. El POS usaba los valores por defecto de ConfirmDialog y
+  clasificaba el clic sintético con teclado como puntero. La cantidad
+  validaba su formato sin exponer el error de existencias. La alerta de
+  catálogo desmontaba su disparador tras el GET. La retícula y los
+  adornos consumían el ancho del importe. El estado exacto usaba el
+  color de éxito como texto. El adaptador de alta POS extendía el
+  formulario en el cuerpo HTTP e incluía una marca que sólo interpreta
+  la recuperación del formulario.
+- **Corrección.** Añadir saltos al cobro y al lector, conservar el foco
+  en las pestañas activadas con teclado y asociar la cantidad con el
+  aviso de stock. Habilitar Escape y foco inicial seguro en las
+  confirmaciones disponibles. Devolver el pago combinado a Confirmar
+  venta tras cancelar y el catálogo recuperado a su buscador. Dar
+  ancho suficiente al importe y usar texto de lectura para el estado.
+  En el alta POS, adjuntar la ayuda al diálogo activo y gobernarla
+  desde su botón para conservar descripción, foco y activación táctil.
+  Retirar la marca de precio editado al enviar alta o actualización.
+- **Prevención.** Medir a 320 px, volver al lector con un código
+  escrito, comparar los perfiles apilado y en columnas y recuperar
+  una lectura fallida. Probar Enter, Escape y regreso del foco con
+  ninguna escritura al cancelar. Cotejar una asignación exacta y el
+  número de ventas y movimientos con el recibo. Editar el precio al
+  registrar un código desconocido y comprobar el cuerpo HTTP y la
+  partida resultante contra el Server local.
+  [Recibo](docs/evidence/nodia-client-editorial-market-pos-20261225.md).
+
+## CLIENT-UI-22 · El historial de Ventas perdía la búsqueda y el foco al abrir una venta
+
+- **Detectado en QA local del 2026-12-25, base `cef29de33c62095f7440e32a`.**
+  Ver venta cambiaba de sección y devolvía el foco a `BODY` en
+  escritorio. Volver a Ventas restauraba la búsqueda vacía. El motivo
+  de anulación ocupaba una línea y medía 1.021 px de contenido en un
+  campo de 226 px a 320. Quitar un filtro, reintentar una lectura o
+  pasar de página podía dejar el foco en `BODY`. A 600 px la tabla
+  complicaba alcanzar con teclado su carril de acciones. En móvil,
+  el panel y el historial compartían el mismo nombre de región.
+- **Causas verificadas.** El historial se desmontaba al navegar al
+  lector. Las ramas responsivas y las consultas quitaban o
+  deshabilitaban el nodo enfocado. El contenedor de tabla carecía de
+  destino de teclado y el campo de motivo usaba una sola línea. Al
+  activar el estilo editorial se detectó una cabecera oscura con
+  texto negro por prioridad del selector MUI.
+- **Corrección.** Abrir el detalle histórico en Ventas y restaurar el
+  foco por ID de fila o región. Dar destino al reintento, los filtros,
+  la paginación y el scroll. Nombrar la región interna Historial de
+  ventas y fijar el color de lectura de la cabecera.
+  Mostrar el motivo en varias líneas con el límite de 500 caracteres
+  y nombrar la anulación confirmada en el aviso. Retirar el pie de
+  acciones cuando la venta ya está anulada.
+- **Prevención.** Abrir una asignación y cotejar importe, comprobante y
+  destino de foco al redimensionar y cerrar. Probar un 503 de lectura,
+  un rechazo de anulación y la recuperación por la misma clave tras
+  perder la respuesta. Confirmar que el reporte se lee en el
+  negocio correcto.
+  [Recibo](docs/evidence/nodia-client-editorial-business-sales-reports-20261225.md).
+
+### Reincidencia en el cierre del Plan 125
+
+- **Detectado en el candidato `27fb35833610c13d977d090b`.** El test de
+  teclado terminaba en `BODY` al llegar a la última página en la corrida
+  global. Al retener la lectura de la segunda página y volver con Enter,
+  el test del cierre reprodujo `BODY` a 390 y 1440 px. Chromium mostró
+  `BODY` durante la lectura en ambos anchos, con respuestas inmediatas
+  y retenidas 300 ms. En la primera corrección, la flecha ganó el foco
+  al volver a la página inicial, pero quedó a 4.270 px en una vista de
+  844 px y a 1.903 px en una vista de 960 px.
+- **Causa verificada.** Al iniciar la lectura, ambos botones nativos
+  quedan deshabilitados. Al mismo tiempo, el paginador intenta transferir
+  el foco a otra flecha, pero no hay ninguna habilitada. La recuperación
+  posterior dependía del momento en que el navegador liberaba el foco
+  de la flecha deshabilitada. Al volver a la página larga,
+  `preventScroll` conservaba la posición de la página corta y dejaba
+  fuera de vista el destino enfocado.
+- **Corrección y prevención.** Mantener el foco en el grupo de
+  paginación mientras se bloquean las flechas y recuperar el control
+  disponible cuando responde la consulta. Permitir que el foco
+  desplace la vista al volver a una página más larga. Probar ambas
+  direcciones y el Tab voluntario durante la espera.
+  [Cierre transversal](docs/evidence/nodia-client-editorial-closure-20261225.md#regresión-de-paginación-en-ventas).
+
+## CLIENT-UI-23 · Finanzas mostraba el total anterior y perdía el foco en reintentos
+
+- **Detectado en QA local del 2026-12-25, base `6468cb701ebf6e935581c9d7`.**
+  Al aplicar Inactivo con la lectura retenida, General mostraba el neto
+  de Activo. Al reintentar, el foco quedaba en `BODY`. En listados
+  ocurría también al paginar, retirar filtros o atravesar 599/600
+  con un menú abierto. Tras copiar dos grupos a Movimientos,
+  sus etiquetas se mostraban como IDs. En un sobrepago 409 el monto
+  quedaba en pantalla con `aria-invalid=false` y sin aviso de campo.
+  Con la lectura retenida, el primer candidato de General desplazaba
+  «Últimos movimientos» 654 px en móvil y 290 px en escritorio. A 390 px,
+  el toast de un DELETE 409 interceptaba Cancelar en la confirmación.
+  La segunda iteración recuperó Cancelar, pero un toast largo se solapaba
+  con el título y Cerrar a 320×650.
+- **Causas verificadas.** El agregado comprobaba el actor para mostrar
+  la respuesta anterior. Las consultas y el reflujo desmontaban o
+  deshabilitaban el control enfocado. Cada instancia de filtro tenía
+  su propia memoria de etiquetas. La validación del formulario sólo
+  vinculaba sus errores locales al monto. El resumen de Boneyard carecía
+  de reserva de espacio. El toast de error ocupaba el pie del diálogo y
+  la primera posición superior seguía compartiendo espacio con su cabecera.
+- **Corrección y prevención.** Mantener las cifras en su criterio,
+  devolver el foco a encabezado, fila o filtro según el caso, y
+  compartir las etiquetas en el ámbito del propietario. Vincular
+  el rechazo de sobrepago al monto. Reservar la geometría de General durante
+  la carga inicial de cada criterio. Ubicar arriba el toast de borrado
+  rechazado en móvil y reservarle espacio hasta cerrar el diálogo. Repetir
+  el cambio de filtro retrasado, el traslado y la cancelación con un aviso
+  largo visible a 320×650.
+  [Recibo](docs/evidence/nodia-client-editorial-personal-finance-20261225.md).
+
+## CLIENT-UI-24 · Arriendos restablecía la ventana y perdía el foco entre capas
+
+- **Detectado en QA local del 2026-12-25, base `8a05a2bcbf3a1ac80123799f`.**
+  Cambiar de alojamiento en enero devolvía el calendario a diciembre.
+  Volver de Bloqueos enfocaba Administrar aunque el panel se abriera
+  desde Agenda. Escape mantenía abierta una previa. En el nuevo corte,
+  entrar a una confirmación de estadía desde su ficha podía dejar el
+  foco en `BODY` cuando el control seguro seguía esperando una lectura.
+  En 320 px un aviso de éxito podía interceptar el botón de cobros.
+  Con GET retenido al avanzar, enero aún mostraba entradas de diciembre.
+- **Causas verificadas.** El calendario inicializaba la fecha al montar
+  el alojamiento. El panel descartaba el disparador. La previa usaba
+  rutas distintas según ancho y la confirmación intentaba enfocar una
+  sola vez al concluir la transición, aun con Cancelar inhabilitado.
+  Sileo colocaba el aviso pasivo sobre la zona de acción táctil.
+  La consulta de calendario reutilizaba la ventana anterior como placeholder.
+- **Corrección y prevención.** Guardar fecha y modo en la página,
+  conservar el origen de Bloqueos y devolver el foco por ID de reserva.
+  Repetir foco seguro al habilitar Cancelar si el usuario todavía no
+  está en un control de la capa. Dejar pasar el puntero en el aviso
+  pasivo de éxito mientras la ficha móvil esté visible. Al cambiar de
+  ventana, esperar sus eventos y conservar la caché durante la revalidación
+  de esa misma ventana. Repetir con lectura retenida, cambio de ancho y
+  capa de origen abierta.
+  [Recibo](docs/evidence/nodia-client-editorial-rentals-20261225.md).
+
+## CLIENT-UI-25 · NodiaAI perdía el foco y confundía estados de lectura
+
+- **Detectado en QA local del 2026-12-25, base `4a85538b9a22c70dd7735b0a`.**
+  Un fallo inicial de detalle mostraba «El chat está listo para su primer
+  mensaje». El foco quedaba en `BODY` al reintentar o agotar la paginación.
+  La búsqueda perdía el cursor al consultar. Archivar omitía Escape y
+  la revisión de un conflicto de renombrado omitía el título vigente.
+  Cancelar la selección dejaba el foco en el contenedor o fuera del chat.
+  El informe perdía el grupo desplegado al plegar el visor. La primera
+  lectura del canal seguro mostraba un aviso de ausencia mientras cargaba.
+  En el candidato, un aviso de éxito bloqueaba el toque en un chat a 320 px
+  y el título del carril se partía a 1440 px. A 390 px con sesión, el compositor
+  se desplazaba 138 px al completar las consultas de la selección inicial.
+- **Causas verificadas.** La bienvenida evaluaba el historial sin el
+  detalle. Los botones desaparecían al completar sus lecturas. El
+  historial inhabilitaba el campo durante la consulta. El diálogo de
+  archivo no conectaba el cierre y el de renombrado escondía el estado
+  recuperado al actualizar la revisión. El disparador del selector
+  seguía inhabilitado durante una comprobación. Plegar el informe
+  desmontaba su estado. El canal seguro confundía la falta de datos
+  iniciales con una lectura resuelta. La suscripción a todo `QueryCache`
+  notificaba a `ChatPage` al montar una consulta hija de ejecución.
+  El aviso pasivo recibía eventos por encima del drawer. El título
+  condensado a 22 px superaba el ancho entre sus dos controles.
+  El catálogo inicial vacío activaba la advertencia de selección ausente
+  y se añadía además un aviso de disponibilidad durante la lectura.
+- **Corrección y prevención.** Confirmar el detalle antes de presentar el
+  estado vacío. Restaurar el foco con la identidad y el ancla del chat.
+  Mantener la edición durante la consulta e inhabilitar las acciones
+  sobre resultados obsoletos. Mostrar el título vigente junto al
+  borrador tras un conflicto. Distinguir carga de canal ausente y
+  conservar el grupo al plegar el informe. Limitar la suscripción a las
+  actualizaciones de la consulta de detalle del ámbito vigente. Probar
+  con lecturas retenidas, Escape, conflicto HTTP 409, toque y cambio de
+  ancho. Mantener el aviso pasivo visible sin interceptar el toque
+  mientras el historial móvil esté abierto. Ajustar el título del carril
+  a 20 px en escritorio con controles de 44 px. La elegibilidad pendiente
+  usa progreso con nombre accesible. El catálogo inicial espera datos
+  antes de informar que la selección está ausente.
+  [Recibo](docs/evidence/nodia-client-editorial-nodia-ai-20261225.md).
+
+## CLIENT-UI-26 · Teacher perdía el foco durante búsquedas y cambios de capa
+
+- **Detectado en QA local del 2026-12-25, base `c25b496e9317845493276a79`.**
+  Al retener el GET de planes a 390 y 1440 px, el buscador perdía el foco
+  y lo dejaba en `BODY`. En el asistente, el diálogo de salida enfocaba su
+  contenedor e ignoraba Escape. La conversación de preparación seguía
+  visible con `aria-expanded=false`. El diálogo de baja de tarjetas
+  abría con foco en su contenedor y tampoco cerraba al pulsar Escape.
+  Tras un 503 al calificar, el botón Reintentar aparecía con foco en
+  `BODY`. La confirmación de una importación grande quedaba fuera de
+  la vista y un aviso pasivo podía cubrir el pie al volver al editor.
+  En móvil, un día del calendario medía 32,84 px de ancho. El lector sin
+  conexión mostraba el tema claro del sistema con el preset oscuro elegido.
+  La primera adopción de ese tema elevó de 2 a 110 las precargas del shell.
+- **Causas verificadas.** El listado inhabilitaba la edición al resolver
+  su propia búsqueda. Los diálogos carecían de un destino inicial de foco
+  y su política de cierre no admitía Escape. El estado de plegado no
+  gobernaba la visibilidad de la conversación. La calificación reemplazaba
+  el control enfocado al mostrar el reintento. El pie de importación
+  desplazaba sus acciones junto con toda la vista previa. La cuadrícula calculaba
+  siete columnas en un área estrecha. El lector elegía colores por la
+  preferencia del sistema sin leer la preferencia de Nodia. Importar el
+  catálogo de presets desde la segunda entrada del build dividía el
+  arranque de Client en módulos compartidos adicionales.
+- **Corrección y prevención.** Mantener disponible el buscador y bloquear
+  acciones dependientes de datos pendientes. Comprobar los destinos
+  seguros, Escape y borradores. Enfocar Reintentar si el usuario sigue en
+  la misma acción y mantener el pie disponible durante la importación.
+  Mantener el layout de jornadas legible
+  según el ancho útil y los controles de estado en el orden de lectura.
+  Aplicar el modo y el preset compartidos al `:root` del lector estático
+  a partir de los colores elegidos que guarda el shell. Conservar el
+  tema del sistema cuando falta la preferencia y comparar las precargas
+  de ambas entradas en la salida de Vite.
+  [Recibo](docs/evidence/nodia-client-editorial-teacher-20261225.md).
+
+## CLIENT-UI-27 · Nodia CV perdía el foco y el contexto de revisión
+
+- **Detectado en QA local sobre `7de4b44b00eed99f22cc41f7`.** Al cambiar
+  el idioma o descargar por teclado en el CV público con lecturas retenidas
+  de 750 ms, el foco terminaba en `BODY` a 320, 390 y 1440 px. A 320 px con texto al
+  200 %, el borde izquierdo de A− llegaba a −13 px. La confirmación de
+  eliminar un perfil con sesión abría en su contenedor e ignoraba Escape
+  a 1440 px. Al guardar una edición de perfil con sesión tras recuperar
+  un conflicto, no se recuperaba el disparador de la fila. En el editor de LinkedIn móvil, al volver de la vista previa
+  el cuerpo saltaba de 120 a 0 px de desplazamiento.
+- En el candidato `e46538c1eb82f1ba33617d5d` a 1440 px, «Guardar y salir»
+  desde la segunda página de CV guardados preservó el borrador con un 503
+  y confirmó el reintento con 200. El editor quedó en Generar CV y omitió
+  la lectura de la página 2. Al confirmar Despublicar, el disparador del
+  detalle desaparecía, dejaba el foco en `BODY` y Escape quedaba fuera de
+  la capa.
+- **Causas verificadas.** La espera deshabilitaba el interruptor enfocado
+  y el disparador al que regresaba el foco del menú de descargas. El mínimo fijo de la segunda columna de la barra pública
+  consumía el ancho que necesitaba el grupo de tamaño. El diálogo de baja
+  carecía de destino de foco inicial y no admitía Escape. La transición
+  de la capa de carga a la de edición no conservaba el disparador durante
+  la reconsulta. El cambio de vista de LinkedIn reiniciaba siempre la
+  posición del cuerpo. Al guardar y salir, el host volvía a ejecutar
+  la protección de borrador mientras el editor aún retenía el cierre.
+  La publicación reemplazaba el disparador por el del nuevo estado.
+- **Corrección y prevención.** Mantener enfocados los disparadores
+  públicos mientras su activación está bloqueada. Dar a los controles
+  una fila disponible según el ancho y el tamaño del texto. Recuperar
+  el disparador del perfil tras la reconsulta o el encabezado tras
+  confirmar su baja. Usar Cancelar como destino inicial y habilitar
+  Escape. Guardar la posición del cuerpo por vista en LinkedIn. Comprobar
+  los estados ocupados y las transiciones con teclado y lecturas retenidas.
+  Aplicar la navegación autorizada por el diálogo sin entrar dos veces
+  en su protección. Verificar el regreso a la página y la fila originales.
+  Enfocar el control que corresponde al estado confirmado de publicación.
+  [Recibo](docs/evidence/nodia-client-editorial-cv-20261225.md).
+
+## CLIENT-UI-28 · Inicio móvil con sesión supera el presupuesto de bloqueo
+
+- **Detectado en Lighthouse 13.5.0 sobre `1b88b002fd85b22f280b2843`.**
+  Las tres corridas verificaron Inicio con catálogo autenticado. El
+  TBT mediano pasó de 195 a 262 ms frente a la base. La puntuación
+  móvil pasó de 66 a 63 y el LCP de 5,55 a 5,74 s. El escritorio
+  conservó 97 puntos en ambos builds.
+- **Atribución medida.** El LCP corresponde al encabezado de Inicio.
+  La fase de render domina su tiempo. Hubo 3.093 bytes adicionales de
+  JS comprimido y cero transferencias estáticas duplicadas. La muestra
+  de CPU identificó trabajo de arranque y de generación de tema MUI.
+- **Ensayo descartado.** Compartir la instancia de tema redujo su
+  construcción a una llamada, sin una mejora repetible en el bloqueo
+  ni recuperación del presupuesto. La brecha sigue abierta en el
+  [Plan 37](docs/mvp/37-web-performance-implementation-plan.md#objetivos-y-condiciones-de-aceptación).
+- **Reproducción del Plan 37 (2026-12-26).** El R2 exacto registró
+  293, 290 y 291 ms de TBT móvil con sesión. El grafo del build
+  confirma que la página de Inicio importa el panel de trabajo demo
+  y sus selectores y diálogos también en la entrada autenticada.
+  El dock móvil y el catálogo abren dos observadores cada uno sobre
+  la misma consulta de autorización, aunque React Query deduplica la
+  lectura HTTP. Son costes de arranque evitables de la ruta.
+- **Medición intrusiva.** La traza R2 registra 88,2 ms directos de
+  layout forzado por el verificador `inspect`. Leer `innerText` y
+  `getClientRects()` dentro de la navegación altera el TBT. Para
+  comparar candidatos se repite el R2 con un marcador pasivo y se
+  valida la geometría fuera de la traza.
+- **Corrección parcial verificada.** Inicio separa los módulos de demo
+  y sesión y reutiliza la lectura de autorización dentro de su catálogo
+  y su dock. La repetición final mide 682.306 → 654.614 bytes de JS y
+  5,75 → 5,60 s de LCP en móvil con sesión. Su TBT es de 236 ms
+  frente a 233 ms de R2. El objetivo de 200 ms sigue abierto.
+  [Nueva matriz](docs/evidence/web-performance/home-session-2026-12-26.md#matriz-de-lighthouse).
+- **Control técnico del corte.** ESLint reportó
+  `react-refresh/only-export-components` en `routes/index.tsx`.
+  La selección de Inicio se declaró como componente en el archivo
+  que exporta el router. La extracción a `HomeRoute.tsx` restablece
+  el límite de Fast Refresh. El lint pasa con la exclusión habitual
+  de `nodia-client/.tmp`, cuyos fixtures preexistentes daban seis
+  diagnósticos fuera del código fuente.
+- **Continuación del Plan 37.** Tres auditorías nuevas del mismo
+  artefacto `ea1fdbaf7e0b291c1893d30f` registran 236, 231 y 384 ms de
+  TBT móvil con sesión. La traza del control mide 66,6 ms de montaje
+  síncrono de React dentro de la respuesta de `/auth/me`. Una tarea
+  posterior de layout del shell coincide con la primera solicitud de
+  las fuentes de la barra superior. El montaje y el layout de fuentes
+  se comprueban por separado.
+- **TBT verificado dentro del presupuesto.** El montaje diferido
+  saca el render de Inicio de la actualización síncrona de sesión.
+  El candidato exacto registra 300, 169 y 164 ms de TBT móvil con
+  sesión, con mediana de 169 ms. El control simultáneo registra
+  298, 271 y 278 ms. El layout del shell y el resto de métricas
+  móviles siguen en seguimiento. [Recibo](docs/evidence/web-performance/home-session-admission-2026-12-26.md).
+  [Recibo](docs/evidence/nodia-client-editorial-closure-20261225.md#lighthouse-en-inicio).
+
 ## REL-012 · La prueba de LinkedIn asumía un prefijo de API fijo
 
 - **Detectado el 2026-12-18.** La CI de producción V1 en `3f55e6d7f`

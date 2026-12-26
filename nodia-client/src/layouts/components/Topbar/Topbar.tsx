@@ -1,8 +1,9 @@
-import type { FC } from "react";
+import type { FC, Ref } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useNavigate } from "react-router";
 import {
   Avatar,
+  Box,
   Stack,
   IconButton,
   useTheme,
@@ -30,15 +31,21 @@ import { NOTIFICATIONS_ROUTE } from "../../../modules/notifications/constants/ro
 
 type Props = {
   onDrawerToggle: () => void;
+  mobileDrawerOpen?: boolean;
+  mobileDrawerId?: string;
   desktopCollapsed?: boolean;
   onCollapseToggle?: () => void;
+  collapseToggleRef?: Ref<HTMLButtonElement>;
   demo?: boolean;
 };
 
 const Topbar: FC<Props> = ({
   onDrawerToggle,
+  mobileDrawerOpen,
+  mobileDrawerId,
   desktopCollapsed,
   onCollapseToggle,
+  collapseToggleRef,
   demo = false,
 }) => {
   const { t } = useTranslation("layout");
@@ -64,12 +71,15 @@ const Topbar: FC<Props> = ({
         sx={{ display: { lg: "none" }, width: 44, height: 44, mr: "auto" }}
         color="inherit"
         aria-label={t("toggle_drawer")}
+        aria-expanded={mobileDrawerOpen}
+        aria-controls={mobileDrawerOpen ? mobileDrawerId : undefined}
       >
         <MenuOutlinedIcon />
       </IconButton>
 
       {/* Desktop Collapse Toggle */}
       <IconButton
+        ref={collapseToggleRef}
         onClick={onCollapseToggle}
         sx={{
           display: { xs: "none", lg: "inline-flex" },
@@ -81,6 +91,7 @@ const Topbar: FC<Props> = ({
         }}
         color="inherit"
         aria-label={t("collapse_drawer")}
+        aria-expanded={desktopCollapsed === undefined ? undefined : !desktopCollapsed}
       >
         <ArrowCircleLeftOutlinedIcon />
       </IconButton>
@@ -117,34 +128,40 @@ const Topbar: FC<Props> = ({
               </Avatar>
             </IconButton>
             <Menu
-              id="profile-menu"
               anchorEl={anchorEl}
               open={Boolean(anchorEl)}
               onClose={closeMenu}
-              slotProps={{ list: { "aria-labelledby": "profile-menu-button" } }}
+              slotProps={{
+                paper: { sx: { maxWidth: "min(22rem, calc(100% - 32px))" } },
+                list: { id: "profile-menu", "aria-labelledby": "profile-menu-button", "aria-describedby": "profile-menu-identity" },
+              }}
             >
-              <Typography sx={{ px: 2, pt: 1, fontWeight: 600 }}>
-                {user?.name}
-              </Typography>
-              <Typography
-                variant="body2"
-                sx={{ px: 2, pb: 1, color: "text.secondary" }}
-              >
-                {user?.email}
-              </Typography>
-              <Divider />
-              <MenuItem
-                component={Link}
-                to={NOTIFICATIONS_ROUTE}
-                onClick={closeMenu}
-                disabled={isBusy}
-                sx={{ minHeight: 44 }}
-              >
-                <ListItemIcon>
-                  <NotificationsOutlinedIcon fontSize="small" />
-                </ListItemIcon>
-                <ListItemText>{t("notifications:title")}</ListItemText>
-              </MenuItem>
+              <Box component="li" id="profile-menu-identity" role="presentation" sx={{ overflowWrap: "anywhere" }}>
+                <Typography sx={{ px: 2, pt: 1, fontWeight: 600 }}>
+                  {user?.name}
+                </Typography>
+                <Typography
+                  variant="body2"
+                  sx={{ px: 2, pb: 1, color: "text.secondary" }}
+                >
+                  {user?.email}
+                </Typography>
+              </Box>
+              <Divider component="li" />
+              <Box component="li" role="presentation">
+                <MenuItem
+                  component={Link}
+                  to={NOTIFICATIONS_ROUTE}
+                  onClick={closeMenu}
+                  disabled={isBusy}
+                  sx={{ minHeight: 44 }}
+                >
+                  <ListItemIcon>
+                    <NotificationsOutlinedIcon fontSize="small" />
+                  </ListItemIcon>
+                  <ListItemText>{t("notifications:title")}</ListItemText>
+                </MenuItem>
+              </Box>
               <MenuItem
                 onClick={() => window.location.reload()}
                 disabled={isBusy}

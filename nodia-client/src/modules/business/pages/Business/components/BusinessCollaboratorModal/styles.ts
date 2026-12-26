@@ -5,6 +5,11 @@ export const ModalContainer = styled(Box)(({ theme }) => ({
   display: "flex",
   flexDirection: "column",
   gap: theme.spacing(2.5),
+  ...(theme.editorial && {
+    minWidth: 0,
+    "& .MuiAlert-message": { minWidth: 0, overflowWrap: "anywhere" },
+    "& .MuiIconButton-root": { width: 44, height: 44, flexShrink: 0 },
+  }),
   [theme.breakpoints.down("sm")]: {
     minWidth: 0,
     "& .MuiButton-root": { minHeight: 44 },
@@ -20,7 +25,7 @@ export const CollaboratorItemCard = styled(Card)(({ theme }) => {
     flexDirection: "column",
     gap: theme.spacing(2),
     padding: theme.spacing(2),
-    borderRadius: 8,
+    borderRadius: theme.editorial ? 0 : 8,
     border: `1px solid ${borderColor}`,
     boxShadow: "none",
     backgroundColor:

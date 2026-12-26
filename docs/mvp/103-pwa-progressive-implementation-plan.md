@@ -171,6 +171,13 @@ su autoridad online; recursos públicos anteriores/nuevos tienen recuperación
 probada. Comparación de rendimiento y rollout/rollback documentados. Evaluar ADR
 si la estrategia introduce garantías compartidas o alternativas costosas.
 
+Los formularios con controles que guardan un borrador en React pueden
+marcar su contenedor con `data-pwa-update-draft` mientras haya cambios sin
+guardar. El acceso rápido de Inicio conserva así su selección aunque el
+popover se cierre antes de la actualización. Se verificó el aislamiento
+entre pestañas, el retorno de foco y el acceso al lector offline con el
+worker real en loopback. [Plan 125, I15](../evidence/nodia-client-editorial-shell-20261225.md).
+
 ### Verificación local — 2026-11-21
 
 Dos builds de producción de Client se sirvieron por turnos en un origen

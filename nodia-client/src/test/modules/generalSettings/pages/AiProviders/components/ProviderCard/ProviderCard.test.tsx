@@ -118,6 +118,13 @@ describe('ProviderCard observed status', () => {
       expect(screen.getByText('0 claves')).toBeInTheDocument();
     });
 
+    it('keeps a missing credential count distinct from a confirmed zero', async () => {
+      await i18n.changeLanguage('es');
+      render(<ProviderCard provider={{ ...apiProvider, apiKeysCount: undefined }} totalProviders={2} />);
+      expect(screen.getByText('Sin recuento verificado')).toBeInTheDocument();
+      expect(screen.queryByText('0 claves')).not.toBeInTheDocument();
+    });
+
     it('displays deactivated status when provider isActive is false', async () => {
       await i18n.changeLanguage('es');
       const deactivatedProvider: AiProviderHealthItem = {

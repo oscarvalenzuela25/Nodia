@@ -1,10 +1,12 @@
 import { Box, Paper, TableContainer, TableRow } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
 import type { Theme } from "@mui/material/styles";
+import { clientEditorialTypography } from "../../../../../../theme/editorialTypography";
 import { TABLE_PANEL_RADIUS } from "../../../../../../theme/tablePanel";
 import type { CashMovementType } from "../../../../infrastructure/cashTypes";
 
 export const CashLayout = styled(Box)(({ theme }) => ({
+  ...(theme.editorial && clientEditorialTypography),
   display: "grid",
   gap: theme.spacing(3),
   minWidth: 0,
@@ -32,6 +34,10 @@ export const CashToolbarActions = styled(Box)(({ theme }) => ({
   [theme.breakpoints.down("sm")]: {
     display: "grid",
     "& > button": { width: "100%", minHeight: 44 },
+    ...(theme.editorial && {
+      gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+      "& > button:first-of-type": { gridColumn: "1 / -1" },
+    }),
   },
 }));
 
@@ -55,24 +61,71 @@ export const TotalCard = styled(Paper)(({ theme }) => ({
   display: "grid",
   alignContent: "start",
   gap: theme.spacing(0.75),
-  padding: theme.spacing(2),
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.spacing(2),
+  ...(theme.editorial ? {
+    background: "transparent",
+    padding: theme.spacing(1.5, 0, 0),
+    border: 0,
+    borderBlockStart: `1px solid ${theme.palette.divider}`,
+    borderRadius: 0,
+  } : {
+    padding: theme.spacing(2),
+    border: `1px solid ${theme.palette.divider}`,
+    borderRadius: theme.spacing(2),
+  }),
   boxShadow: "none",
   overflowWrap: "anywhere",
 }));
 
 export const CashRecordsPanel = styled(Paper)(({ theme }) => ({
   position: "relative",
-  borderRadius: TABLE_PANEL_RADIUS,
-  border: `1px solid ${theme.palette.divider}`,
+  ...(theme.editorial ? {
+    background: "transparent",
+    border: 0,
+    borderBlockEnd: `1px solid ${theme.palette.divider}`,
+    borderRadius: 0,
+    overflow: "visible",
+  } : {
+    borderRadius: TABLE_PANEL_RADIUS,
+    border: `1px solid ${theme.palette.divider}`,
+    overflow: "hidden",
+  }),
   boxShadow: "none",
-  overflow: "hidden",
   minWidth: 0,
   [theme.breakpoints.down("sm")]: {
     background: "transparent",
     border: "none",
     overflow: "visible",
+  },
+}));
+
+export const CashLedger = styled(Box)({
+  display: "grid",
+  minWidth: 0,
+  gridTemplateColumns: "minmax(0, 1fr)",
+});
+
+export const CashLedgerHeader = styled(Box)(({ theme }) => ({
+  display: "flex",
+  alignItems: "center",
+  flexWrap: "wrap",
+  justifyContent: "space-between",
+  gap: theme.spacing(1.5, 2),
+  paddingBlock: theme.spacing(1.5),
+  ...(theme.editorial && { borderBlockStart: `1px solid ${theme.palette.divider}` }),
+}));
+
+export const CashLedgerHeading = styled("h2")(({ theme }) => ({
+  ...theme.typography.h5,
+  ...(theme.editorial && {
+    fontFamily: "var(--nodia-editorial-display)",
+    fontWeight: 600,
+  }),
+  margin: 0,
+  scrollMarginBlock: theme.spacing(2),
+  overflowWrap: "anywhere",
+  "&:focus-visible": {
+    outline: `2px solid ${theme.palette.primary.main}`,
+    outlineOffset: 3,
   },
 }));
 
@@ -85,7 +138,7 @@ export const SearchArea = styled(Box)(({ theme }) => ({
 
 export const CashCards = styled(Box)(({ theme }) => ({
   display: "grid",
-  gap: theme.spacing(2),
+  gap: theme.editorial ? 0 : theme.spacing(2),
   minWidth: 0,
 }));
 
@@ -94,6 +147,17 @@ export const CashTableScroll = styled(TableContainer)(({ theme }) => {
   const thumb = alpha(base, 0.2);
   return {
     overflowX: "auto",
+    "&:focus-visible": {
+      outline: `2px solid ${theme.palette.primary.main}`,
+      outlineOffset: -2,
+    },
+    ...(theme.editorial && {
+      "& .MuiTableCell-head": {
+        color: theme.palette.text.primary,
+        backgroundColor: theme.palette.background.default,
+        fontWeight: 600,
+      },
+    }),
     scrollbarWidth: "thin",
     scrollbarColor: `${thumb} transparent`,
     "&::-webkit-scrollbar": { width: 6, height: 6 },
@@ -111,7 +175,7 @@ export const CashTableScroll = styled(TableContainer)(({ theme }) => {
 function movementSurface(theme: Theme, tone: CashMovementType, inactive: boolean) {
   const color = theme.palette[tone === "income" ? "success" : "error"].main;
   const dark = theme.palette.mode === "dark";
-  const tint = inactive ? 0.045 : dark ? 0.13 : 0.075;
+  const tint = theme.editorial ? (inactive ? 0.02 : 0.045) : inactive ? 0.045 : dark ? 0.13 : 0.075;
   return {
     backgroundColor: alpha(color, tint),
     "&.MuiTableRow-hover:hover, &:hover, &:focus-within": {
@@ -128,5 +192,11 @@ export const CashMovementRow = styled(TableRow, { shouldForwardProp: movementPro
 );
 
 export const CashMobileRecordSurface = styled(Box, { shouldForwardProp: movementProp })<MovementSurfaceProps>(
-  ({ theme, tone, inactive }) => ({ "& > article": movementSurface(theme, tone, inactive), minWidth: 0 }),
+  ({ theme, tone, inactive }) => ({
+    "& > article": {
+      ...movementSurface(theme, tone, inactive),
+      ...(theme.editorial && { paddingInline: theme.spacing(1) }),
+    },
+    minWidth: 0,
+  }),
 );

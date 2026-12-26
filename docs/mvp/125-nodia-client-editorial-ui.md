@@ -1,13 +1,18 @@
 # Plan 125 — Interfaz editorial de Nodia
 
-**Estado** · Especificación para revisión. Implementación y QA de producto pendientes.
+**Estado** · Especificación para revisión. Verificación editorial local
+de la base MUI, Inicio I01–I15, Configuraciones C0–C6, el listado,
+Detalle y Resumen, Caja, el catálogo de Productos, la ficha privada
+de producto, Proveedores y Contactos, Facturas, OCR desde Productos,
+Listas de Market con Checklist, Punto de venta, Ventas y reportes y Finanzas
+personales, Arriendos, NodiaAI y Teacher. Sigue [Nodia CV](#56-nodia-cv).
 Inventario de `origin/development` en `b5204b25d`. Alcance de [Client](../../nodia-client/AGENTS.md) y su [StyleDesign](../../nodia-client/StyleDesign.md).
 El [piloto de DB](124-nodia-db-editorial-ui.md) valida primero las decisiones compartidas.
 Registrar sus resultados y verificar ambos consumidores antes de activar el tema en Client.
 
 ## 1. Orden de entrega y modo de trabajo
 
-1. [Inicio](#inicio). Primera acción pendiente en Client: abrir `/` con el build de referencia en demo y con sesión. Medir, capturar y comparar la portada, el acceso rápido, el catálogo y la navegación. Aplicar las bases de §2 en esta primera sección. Cerrar también la entrada pública, autenticación y recuperación.
+1. [Inicio](#inicio). Portada, shell, navegación, ingreso y recuperación cuentan con cierre local en demo y con sesión. [Recibo I07–I15](../evidence/nodia-client-editorial-shell-20261225.md).
 2. [Configuraciones](#configuraciones). Migrar cada catálogo, sus filtros, editores y confirmaciones. Seguir con conexiones y notificaciones. **Ecommerce queda aplazado** en Ajustes, Negocios, previsualizaciones, administración y vitrina. Mantener enlaces y autorizaciones existentes. Comprobar que un cambio compartido no rediseñe estas vistas indirectamente. Si hay filtración, limitar el estilo al consumidor migrado, incluidos sus portales MUI.
 3. [Productos](#productos). Completar cada recorrido de §5 antes de avanzar al siguiente. Mantener un cambio revisable por sección. [QA y entrega](#cierre) se aplican desde el primer bloque.
 
@@ -106,6 +111,15 @@ base. Repetir el contraste en una ruta pendiente y en Ecommerce, que
 conservan el tema vigente de su ámbito. Registrar la comprobación antes
 de activar el tema en otra superficie.
 
+**Primer corte local.** Sobre `4465f1bf3` se activa el perfil MUI dentro de
+`Home`. La confirmación y el selector de acceso rápido reciben el tema
+por contexto React también en sus portales. En sesión lo usan la alerta
+del catálogo y Reintentar. El shell de Inicio conserva su tema, incluido
+el drawer y el editor de accesos móviles. La adopción de esos componentes
+se verifica con sus disparadores en I07–I15. La retícula y la tipografía
+de portada se trabajan en I01–I06.
+[Recibo del corte](../evidence/nodia-client-editorial-mui-20261225.md).
+
 <a id="inicio"></a>
 
 ## 3. Inicio, navegación y sesión
@@ -122,6 +136,8 @@ En [Home](../../nodia-client/src/modules/home/pages/Home/Home.tsx) trabajar prim
 | I04 · estados del catálogo | `SettingsCardsGridSkeleton` reserva la geometría inicial. En refetch mantener catálogo y foco. Distinguir «sin módulos» de error de contexto. Alinear alerta y Reintentar con el inicio de la retícula. | Simular red lenta, error, recuperación, cambio de permisos y recarga. Ningún acceso queda autorizado por el estado visual. |
 | I05 · [DemoWorkspacePanel](../../nodia-client/src/modules/home/pages/Home/components/DemoWorkspacePanel/DemoWorkspacePanel.tsx) | Un panel compacto con destino guardado y Abrir, selector etiquetado, Guardar y acción secundaria Restablecer. Distinguir el destino guardado del borrador en el selector. Mantener alineación al mostrar progreso, error o conflicto. | Probar Abrir antes y después de guardar. Volver al valor original, fallar por cuota y reintentar. En dos pestañas editar la misma revisión, descartar el borrador o guardar sobre la revisión vigente mediante la acción ofrecida. |
 | I06 · restablecer demo | Separar la acción destructiva de Guardar. Conservar texto de alcance, Cancelar con foco y error local en `ConfirmDialog`. | Cancelar conserva todos los datos. Confirmar restaura acceso rápido y almacenes del build. Verificar otra pestaña, fallo de restablecimiento, reintento y separación del almacenamiento de cuenta y otros orígenes. |
+
+[Cierre local de I01–I06](../evidence/nodia-client-editorial-home-20261225.md).
 
 ### 3.2 Marco de Inicio y controles protegidos
 
@@ -150,6 +166,12 @@ Respetar mínimos de 56 px en xs y 64 px desde sm, área segura, separación de 
 - **I14 · [PublicLayout](../../nodia-client/src/layouts/PublicLayout/PublicLayout.tsx) y [Core](../../nodia-client/src/modules/core/pages).** Conservar su pareja de idioma y modo, y la variante independiente sin controles. Alinear título, explicación y acción de recuperación de `/maintenance`, `/404`, ruta desconocida, `RouteError` y `AppErrorBoundary`. Inyectar un fallo de render aislado. Evitar datos técnicos en el mensaje público.
 - **I15 · [avisos PWA](../../nodia-client/src/pwa).** Revisar `RouteLoader` de página y pantalla completa, `ConnectionNotice` y `PwaUpdateNotice`. Probar desconexión, servidor caído, recarga y actualización en dos pestañas. Ofrecer reintento donde está autorizado. Mantener borradores, acceso a copias de estudio y última acción alcanzable según [Plan 103](103-pwa-progressive-implementation-plan.md).
 - **Salir de Inicio** con [CORE-01, 02, 05, 06 y casos demo aplicables](../QA/Core.md), comparación de ambos perfiles, inventario de regresiones compartidas y mediciones de §6. Repetir la barra protegida al activar cada sección posterior.
+
+**Cierre local I07–I15.** El marco de Inicio y el contenido de ingreso y
+recuperación adoptan el tema editorial. La barra superior y la pareja pública
+conservan su tema. Quedaron registrados los recorridos de teclado, los casos de
+sesión y recuperación, la actualización PWA y la comparación con la base.
+[Recibo](../evidence/nodia-client-editorial-shell-20261225.md).
 
 <a id="configuraciones"></a>
 
@@ -194,6 +216,12 @@ a una última página que pierde su última fila, respuestas tardías y nombres 
 3. **[UserModal](../../nodia-client/src/modules/generalSettings/pages/Users/components/UserModal/UserModal.tsx).** Conservar actividad, nombre, correo, selectores independientes de roles y módulos, y URL de imagen secundaria. Verificar el correo requerido, carga independiente de ambos catálogos y reapertura con la asignación correcta. Probar en laboratorio un correo rechazado y corregirlo sin perder selecciones.
 4. **Menú de la fila.** Revisar Editar y la confirmación de activar o desactivar con el usuario identificado. Probar las restricciones de cuenta propia y la protección del último administrador con casos aislados. Contrastar asignaciones guardadas, menú autorizado y estado al recargar. [Regla de autoridad](../../nodia-server/src/user/use-case/user-authority.rules.ts).
 
+**Cierre local C0–C1.** El catálogo editorial se aplica en `/users` y
+cubre filtros, tabla, tarjetas, editor y confirmaciones. Pasaron la
+comparación visual, la conservación del borrador, el cruce 599/600 px,
+el retorno de foco y los rechazos contra Server aislado.
+[Recibo de catálogo y Usuarios](../evidence/nodia-client-editorial-users-20261225.md).
+
 ### C2. Roles · `/roles`
 
 1. **[Listado](../../nodia-client/src/modules/generalSettings/pages/Roles/Roles.tsx).** Destacar nombre localizado, conservar ID, clave, acciones, actividad y menú. Dar espacio al resumen de acciones adicionales. Buscar por clave, filtrar por roles, acciones y actividad. Revisar un rol sin asignaciones y otro con más acciones que el resumen visible.
@@ -208,6 +236,12 @@ a una última página que pierde su última fila, respuestas tardías y nombres 
 4. **[BusinessActionModal](../../nodia-client/src/modules/generalSettings/pages/Actions/components/BusinessActionModal/BusinessActionModal.tsx).** Actividad, clave con ayuda, nombres ES/EN y control independiente para desplegar descripción opcional. Distinguir ese control del estado activo. Probar descripciones ocultas, desplegadas, editadas, rechazadas y reabiertas. Verificar un solo padding de textarea y el pie visible al expandir.
 5. **Dos menús y cuatro confirmaciones.** Recorrer actividad y borrado en cada ámbito. Comprobar que nombre, efecto, solicitud, estado ocupado e invalidación pertenecen al bloque seleccionado. Probar operación denegada, cancelación y error sin alterar la otra lista.
 
+**Cierre local C2–C3.** Roles y Acciones reutilizan el patrón de Usuarios. Roles conserva las
+asignaciones por clave y protege la actividad de `super_admin`. En Acciones,
+Sistema elimina el registro y Negocio lo desactiva para permitir su
+reactivación. El [recibo C2–C3](../evidence/nodia-client-editorial-roles-actions-20261225.md)
+registra el comportamiento de Server, las correcciones y los escenarios de QA.
+
 ### C4. Módulos y grupos · `/modules`
 
 | Paso | Ejecución y comprobación |
@@ -220,6 +254,14 @@ a una última página que pierde su última fila, respuestas tardías y nombres 
 | Menús | Separar los dos objetivos y cuatro confirmaciones de actividad y borrado. Probar grupo con dependencias, error y recarga. Mantener la autoridad por destino canónico incluso si cambia el nombre o grupo. |
 | [Ordenar y Terminar](../../nodia-client/src/modules/generalSettings/pages/Modules/hooks/useOrderDrag.ts) | Al ordenar, mostrar activos e inactivos, instrucciones, asa de 44 px e indicador de destino. Conservar nombre y descripción accesibles del asa sin tooltip visual. Probar toque, puntero, flechas arriba/abajo, Escape durante arrastre y pérdida de captura. Cada movimiento se guarda al completarlo. Terminar recupera filtros y paginación normal. |
 | Recuperación del orden | Mover grupo y módulo entre páginas, respetar grupo de pertenencia y rechazar destino inválido. Bloquear operaciones incompatibles mientras se guarda o se localiza el registro. Simular conflicto, resultado incierto y fallo de lectura. Recuperar el orden confirmado antes de habilitar otro movimiento. En CORE-04 restaurar el orden inicial, recargar y cotejar tabla, menú, rutas y asignaciones. [Plan de orden](87-core-feedback-module-order-plan.md). |
+
+**Cierre local C4.** Módulos y grupos adoptan el catálogo editorial. Se
+verificaron los filtros independientes, los dos editores, los iconos de
+Teacher y Reservas y la recuperación del orden sin reenviar escrituras.
+El foco vuelve al registro reubicado y Terminar recupera los filtros.
+El selector excluye rutas ocupadas en Client. El contrato vigente de
+Server admite enlaces duplicados por API.
+[Recibo C4](../evidence/nodia-client-editorial-modules-20261225.md).
 
 ### C5. Proveedores de IA · `/ai-providers`
 
@@ -249,17 +291,33 @@ cada combinación, bloqueo, presupuesto, resultado, cierre y ACK aplicables.
 Conservar la selección exacta sin sustitución ni reenvío ante resultado incierto.
 En laboratorio, restaurar estado, preferencias y conexiones de prueba.
 
+**Cierre editorial local C5.** Proveedores, credenciales, sesiones y
+modelos aplican el patrón de Configuraciones. Se cotejó el selector con
+Codex CLI y se verificaron en navegador la selección explícita, las
+asignaciones históricas y la recuperación de errores. El laboratorio
+acreditó los contratos administrativos con PostgreSQL. La matriz de
+inferencia real continúa por selección con credenciales y presupuesto de
+QA. [Recibo C5](../evidence/nodia-client-editorial-ai-providers-20261225.md).
+
 ### C6. Notificaciones · `/notifications`
 
 1. **[NotificationSettings](../../nodia-client/src/modules/notifications/pages/NotificationSettings/NotificationSettings.tsx).** Entrar desde la cuenta. Alinear los encabezados de dispositivo y Negocios, con icono y regla fina. Reservar espacio para estado localizado en una segunda línea. Mantener el texto de ayuda y las acciones dentro de cada sección.
 2. **Dispositivo.** Conservar `role="status"`, `aria-busy`, lectura inicial, refresco y alerta. En listo o reactivable ofrecer Activar o Reactivar. En activo o con baja permitida, Desactivar. Ante revocación pendiente, Reintentar revocación. Ante denegación o indisponibilidad, volver a comprobar. Ante error de lectura, reintentar. Probar doble activación, permiso retirado y cambio de sesión durante la consulta.
 3. **Negocios.** Mostrar el enlace a `/business` según acceso. Distinguir la preferencia de visitas del permiso Push de la instalación. Verificar el destino y el regreso sin alterar la suscripción.
-4. **Salida.** Ejecutar [NOT-DEMO-01 y NOT-01 a NOT-04](../QA/Notificaciones.md) según alcance. Usar una instalación HTTPS aislada por ronda con la misma cuenta. Registrar plataforma, permiso, estado, hora y destino sin endpoint Push. Limpiar la suscripción de prueba y restaurar preferencias.
+4. **Salida.** Ejecutar [NOT-DEMO-01 y NOT-01 a NOT-05](../QA/Notificaciones.md) según alcance. Usar una instalación HTTPS aislada por ronda con la misma cuenta. Registrar plataforma, permiso, estado, hora y destino sin endpoint Push. Limpiar la suscripción de prueba y restaurar preferencias.
 
 **Cierre de Configuraciones.** Registrar C0–C6 con los casos ejecutados, controles
 aún pendientes y evidencia en ambos temas. Comparar las mismas filas en ES y EN.
 Revisar especialmente foco de retorno, bloqueo durante escrituras, alineación de pies,
 lectura de claves largas y controles de la barra superior antes de pasar a Productos.
+
+**Cierre editorial local C0–C6.** Notificaciones adopta el eje de catálogo
+con secciones de dispositivo y negocio. El estado conserva su propia línea y
+el foco vuelve a una acción válida o al encabezado tras resolver. La
+regresión transversal verificó las mismas filas, pies, bloqueos, foco y
+barra superior en 24 pares de ruta y perfil. El recibo reúne las pruebas por
+corte y los controles pendientes de Push nativo, inferencia y accesibilidad
+física. [Recibo C6 y cierre de Configuraciones](../evidence/nodia-client-editorial-notifications-20261225.md).
 
 <a id="productos"></a>
 
@@ -273,6 +331,19 @@ Aplicar la retícula sobre el fondo del preset activo según §2.1. Dar a las su
 
 ### 5.1 Negocios
 
+**Cierre editorial local del listado.** `/business` comparte catálogo,
+filtros, tarjetas y paginación entre demo y sesión. Pasaron la identidad
+al entrar y volver, las capas, los reintentos y las confirmaciones en móvil
+y escritorio. El alta de colaborador comprueba la colección vigente al
+abrir.
+[Recibo del listado](../evidence/nodia-client-editorial-business-directory-20261225.md).
+
+**Cierre editorial local de Detalle y Resumen.** La cabecera compacta
+conserva su `h1` y el estado se muestra al expandir. Pasaron la navegación
+de dos niveles, los períodos de Caja y Facturación, las altas rápidas, el
+visor y el retorno de foco en demo y con sesión. Sigue Caja.
+[Recibo de Detalle y Resumen](../evidence/nodia-client-editorial-business-detail-20261225.md).
+
 En OCR revisar la [consola de análisis](34-invoice-analysis-console-plan.md)
 para el progreso de lectura y el [flujo de revisión vigente](122-invoice-ocr-manual-drafts-plan.md)
 para guardar borradores y confirmar productos por fila.
@@ -281,7 +352,7 @@ Entradas **/business**, **/business/:id?section=…** y **/business/:businessId/
 
 | Superficie y controles | Cambio editorial | Comprobación funcional |
 | --- | --- | --- |
-| **Listado.** Tarjetas, búsqueda, Actividad, paginación y perspectiva propia/todos para el rol habilitado. Menú, alta/edición de negocio, alta de colaborador y confirmación de actividad. [`Business`](../../nodia-client/src/modules/business/pages/Business/Business.tsx) · [`BusinessModal`](../../nodia-client/src/modules/business/pages/Business/components/BusinessModal/BusinessModal.tsx) · [`BusinessMobileCards`](../../nodia-client/src/modules/business/components/BusinessMobileCards/BusinessMobileCards.tsx) | Alinear nombre, estado, cifras y menú en una retícula común. Apilar búsqueda y filtros en móvil y ubicar el alta a ancho completo. | Verificar identidad y alcance al abrir una tarjeta. La búsqueda y los filtros reinician página. Los cambios de actividad requieren confirmación. |
+| **Listado.** Tarjetas, búsqueda, Actividad, paginación y perspectiva propia/todos para el rol habilitado. Menú, alta/edición de negocio, alta de colaborador y confirmación de actividad. [`Business`](../../nodia-client/src/modules/business/pages/Business/Business.tsx) · [`BusinessModal`](../../nodia-client/src/modules/business/pages/Business/components/BusinessModal/BusinessModal.tsx) · [`BusinessDirectory`](../../nodia-client/src/modules/business/components/BusinessDirectory/BusinessDirectory.tsx) | Alinear nombre, estado, cifras y menú en una retícula común. Apilar búsqueda y filtros en móvil y ubicar el alta a ancho completo. | Verificar identidad y alcance al abrir una tarjeta. La búsqueda y los filtros reinician página. Los cambios de actividad requieren confirmación. |
 | **Detalle y Resumen.** Cabecera plegable, edición de negocio, alta de colaborador, indicadores, mes, tarjetas de Caja, proveedores y facturas recientes con menús y visor de adjunto. Acciones rápidas de alta. [`OverviewTab`](../../nodia-client/src/modules/business/pages/BusinessDetail/components/OverviewTab/OverviewTab.tsx) · [`CashMonthlyCards`](../../nodia-client/src/modules/business/pages/BusinessDetail/components/OverviewTab/CashMonthlyCards.tsx) | Priorizar nombre, estado y mes. Mostrar importes en cifras alineadas. Separar proveedores y facturas con reglas. Poner los indicadores antes de los recientes en móvil. | Probar URL directa, Atrás, cambio de negocio, acciones rápidas y acceso antiguo a Reportes. Los totales de Caja usan su mes y los demás indicadores reflejan sus consultas. |
 | **Caja.** Filtros, búsqueda, tabla/tarjetas, diálogo de ingreso/egreso y edición, confirmación de actividad, drawer de categorías con alta/edición y confirmaciones. Entrada al editor de factura desde su movimiento. [`CashTab`](../../nodia-client/src/modules/business/pages/BusinessDetail/components/CashTab/CashTab.tsx) · [`CashMovementDialog`](../../nodia-client/src/modules/business/pages/BusinessDetail/components/CashTab/CashEditors/CashMovementDialog.tsx) · [`CashCategoryDrawer`](../../nodia-client/src/modules/business/pages/BusinessDetail/components/CashTab/CashEditors/CashCategoryDrawer.tsx) | Alinear tipo, importe, fecha y origen. En el drawer, mantener cabecera y acciones y desplazar el cuerpo. Mostrar el vínculo a factura junto al origen. | Probar categoría, fechas y filtros, movimiento manual y movimiento originado por factura, actividad y guardado rechazado. Editar un movimiento de factura por su entrada nativa. Verificar recibo y efecto único. [Caja](109-business-cash-ledger-plan.md). |
 | **Productos.** Tabla y tarjetas, búsquedas/filtros, columnas extra, menú Administrar productos, importación masiva con editor de fila y descarga CSV. Alta/edición, confirmación de actividad, vista de imagen con revisión, regla de precios, división, ajustes OCR y drawer Historial. [`ProductsTab`](../../nodia-client/src/modules/business/pages/BusinessDetail/components/ProductsTab/ProductsTab.tsx) · [`ProductModal`](../../nodia-client/src/modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductModal/ProductModal.tsx) · [`ProductBulkImport`](../../nodia-client/src/modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductBulkImport/ProductBulkImport.tsx) · [`ProductHistoryDrawer`](../../nodia-client/src/modules/business/pages/BusinessDetail/components/ProductsTab/components/ProductHistoryDrawer/ProductHistoryDrawer.tsx) | Fijar la jerarquía nombre/estado y alinear costo, venta y stock. Mantener ayudas de menú operables por teclado y tacto. En Historial, agrupar por día y mostrar anterior/actual, Cargar más y Cerrar. | Validar búsqueda por nombre, alias, código de factura y barcode con ceros iniciales. Conservar debounce de 650 ms, filtros antes de paginar y limpieza a Activo. Abrir acciones desde fila y tarjeta, recuperar foco y distinguir actividad, publicación, stock y precio. [Productos y POS](94-business-point-of-sale-and-product-refactor.md). |
@@ -393,6 +464,13 @@ cuando proceda y borrador intacto al volver de un drawer. Revisar las
 presentaciones de salidas, propuestas y recuperación de AI-01 a AI-11
 y AI-13 a AI-16 con registros controlados y capturas en ambos temas.
 
+El corte editorial aplica la columna de lectura, los filetes y la
+jerarquía de Portafolio dentro del chat. Usa la continuidad de hilo y
+la selección explícita de Codex como referencia para el compositor y
+la recuperación. La cabecera mantiene la marca y las acciones existentes.
+Las comparaciones y recibos se abren desde el mensaje de origen.
+[Implementación y QA local](../evidence/nodia-client-editorial-nodia-ai-20261225.md).
+
 ### 5.5 Nodia Teacher
 
 Entradas `/nodia-teacher`, `/nodia-teacher/new` y
@@ -428,6 +506,13 @@ Aceptar con TEA-DEMO-01 a 03 y TEA-01, 02, 06, 08, 11 a 13 y 17 en la
 y revisiones ya preparados para TEA-03 a 05, 07, 09, 10 y 14 a 16.
 Mantener las reglas de recuperación de [lectura offline](../nodia-ai/knowledge/studies/features/offline-reading-progress.md)
 y las de [importación y pertenencia](../nodia-ai/knowledge/studies/features/flashcard-sets.md).
+
+El corte editorial preserva el objetivo del estudio, la selección y el
+cursor al retomar. Las jornadas se leen en lista en móvil y conservan la
+cuadrícula disponible. La vista de importación de tarjetas mantiene las
+acciones a la vista al revisar un set extenso. El lector descargado usa
+el preset activo y recupera el punto acordado al reconectar.
+[Cierre editorial local](../evidence/nodia-client-editorial-teacher-20261225.md).
 
 ### 5.6 Nodia CV
 
@@ -510,21 +595,53 @@ Copiar esta fila por variante y enlazarla junto al bloque. Estados posibles: pen
 
 | Bloque / caso | Revisión, ruta y perfil | Acción y estado inicial | Esperado / observado | Antes y después | Evidencia, limpieza y pendiente |
 | --- | --- | --- | --- | --- | --- |
-| I01 · Inicio | Completar al medir | Abrir en frío | Título y primer grupo legibles / pendiente | Adjuntar comparación | Pendiente de línea base |
+| §2.4 · Base MUI | Candidato local sobre `4465f1bf3`, `/`, demo y sesión sintética | Seleccionar destino, guardar, cancelar, restablecer con fallo y recuperar. Reintentar el catálogo en sesión. | Acciones, campos, opciones y capas cuadradas. Preferencias, cuenta y Ecommerce conservan sus estilos computados. | Nodia en claro y oscuro, 320/390/600/1440 px. | [Verificado en laboratorio](../evidence/nodia-client-editorial-mui-20261225.md). |
+| I01–I06 · Portada | `/`, demo ON/OFF y sesión local `super_admin` | Abrir, recargar y volver. Revalidar el catálogo. Guardar, resolver conflicto y restablecer demo. | Un `h1`, retícula 1/2/4, foco recuperable y persistencia de preferencias. El catálogo y el guard rechazan un contexto malformado. | Portafolio `989c8a7` y corte MUI §2.4. Chromium a 320–1440 px, ES/EN y claro/oscuro. | [Verificado en laboratorio](../evidence/nodia-client-editorial-home-20261225.md). |
+| I07–I15 · Marco y recuperación | `/`, Login y páginas públicas. Builds ON/OFF y sesión de laboratorio. | Colapsar o redimensionar el cajón, cambiar preferencias, editar accesos, autenticar, recuperar conexión y actualizar con borrador. | Eje del contenido estable. Foco devuelto al cierre y al recuperar. Controles protegidos equivalentes a la base. Dos pestañas conservan sus estados al actualizar. | Portafolio `989c8a7`, I01–I06 y candidato local. Edge a 320–1440 px en ambos modos. | [Verificado en laboratorio](../evidence/nodia-client-editorial-shell-20261225.md). |
+| C0–C1 · Catálogo y Usuarios | `/users`, demo ON/OFF y sesión de laboratorio | Filtrar, paginar, cruzar 599/600 px, editar, confirmar, inducir rechazo y recuperar. | El catálogo comparte eje y consulta. Cancelar descarta filtros; edición fallida retiene el borrador. Paginación y foco recuperables al desaparecer una fila. | Portafolio `989c8a7` y base I07–I15. Edge a 320–1440 px en ES/EN y claro/oscuro. | [Verificado en laboratorio](../evidence/nodia-client-editorial-users-20261225.md). |
+| C2–C3 · Roles y Acciones | `/roles`, `/actions`, demo ON/OFF y sesión de laboratorio | Revisar asignaciones y traducciones, cruzar 599/600 px, alternar ámbitos, confirmar, rechazar y reintentar. | Se conservan borrador, claves y foco. Las lecturas de Sistema y Negocio son independientes. Los resultados de borrar y desactivar coinciden con el ámbito elegido. | Portafolio `989c8a7` y base C0–C1. Edge a 320–1440 px en ES/EN y claro/oscuro. | [Verificado en laboratorio](../evidence/nodia-client-editorial-roles-actions-20261225.md). |
+| C4 · Módulos y grupos | `/modules`, demo ON/OFF y sesión de laboratorio | Alternar perspectivas, cruzar 599/600 px, editar, mover por teclado o arrastre y recuperar tras 409, timeout y relectura fallida. | Se conservan filtros, traducciones y rutas. El foco sigue al registro al cambiar de página o tamaño. La recuperación sólo lee y se restaura el orden inicial en Server. | Portafolio `989c8a7` y base C2–C3. Edge a 320–1440 px en ES/EN y claro/oscuro. | [Verificado en laboratorio](../evidence/nodia-client-editorial-modules-20261225.md). |
+| C5 · Proveedores de IA | `/ai-providers`, demo ON/OFF, selección en `/nodia-ai` y Server aislado | Cambiar conexión, actividad, credencial, sesión y modo. Reintentar, seleccionar modelo y esfuerzo exactos, recargar y volver. | Identidad y borrador preservados. Cero y desconocido separados. El foco vuelve al control. El modelo y esfuerzo elegidos se conservan tras recargar. | Codex CLI `0.173.0` y base C4. Edge a 320–1440 px, ES/EN y ambos modos. | [Verificado en laboratorio editorial](../evidence/nodia-client-editorial-ai-providers-20261225.md). Inferencia real pendiente por selección. |
+| C6 · Notificaciones y cierre de Configuraciones | `/notifications` desde Cuenta, visitante ON/OFF, sesión sintética, fixture y laboratorio HTTPS | Activar, reactivar, dar de baja, recuperar lectura y permiso, cambiar sesión durante una consulta, ir a Negocios y volver. | Estado y permiso se distinguen de la preferencia por negocio. Una sola alta inicial. El foco vuelve o respeta su nuevo destino. La barra superior y los editores pasan la regresión transversal. | Portafolio `989c8a7` y base C5. Edge a 320–1440 px en ES/EN y ambos modos. | [Verificado en alcance editorial local](../evidence/nodia-client-editorial-notifications-20261225.md). |
+| §5.1 · Listado con sesión | `/business`, cuenta `super_admin` sintética, fixture y Server aislado | Cambiar perspectiva, actividad y página. Abrir dos negocios. Crear, editar, confirmar actividad, asignar y reabrir el alta. | Se conservan ámbito e identidad. El rechazo retiene borrador y foco. El alta consulta y excluye asignaciones vigentes. | Portafolio `989c8a7` y base C6. Edge a 320–1440 px, ES/EN y claro/oscuro. | [Verificado en laboratorio editorial](../evidence/nodia-client-editorial-business-directory-20261225.md). Sigue Detalle y Resumen. |
+| §5.1 · Listado demo | `/business`, visitante ON/OFF, IndexedDB aislado | Crear dos negocios, abrir y volver, filtrar y paginar. Confirmar actividad, reintentar cuota, concurrencia y restablecer. | Identidad y revisión locales. El foco vuelve al disparador o al título. Cero peticiones a la API. | Misma referencia y rango de pantalla, ES/EN y claro/oscuro. | [Verificado en laboratorio editorial](../evidence/nodia-client-editorial-business-directory-20261225.md). Demo OFF abre Login. |
+| §5.1 · Detalle y Resumen con sesión | `/business/:id` con dos negocios, cuenta sintética y Server aislado | Plegar, abrir Market, Caja, Listas y Reportes, cambiar mes de Facturación, abrir alta y visor. | Conserva identidad, mes civil de Caja, reintentos, foco y scroll local de tabla. El historial conserva destino y consume la intención de alta. | Portafolio `989c8a7` y base del listado, 320–1440 px, ES/EN y ambos modos. | [Verificado en laboratorio editorial](../evidence/nodia-client-editorial-business-detail-20261225.md). El PDF del visor se sirvió mediante fixture tras el error del almacén real aislado. |
+| §5.1 · Detalle y Resumen demo | `/business/demo-…`, IndexedDB y visitante ON/OFF | Cambiar negocio y sección, alternar Facturación, abrir Blob, reintentar y cerrar altas. | Los períodos y datos permanecen en su ámbito. Escape, Cancelar y el historial recuperan foco o destino. Cero peticiones API. | Misma referencia y rango, ES/EN y ambos modos. | [Verificado en laboratorio editorial](../evidence/nodia-client-editorial-business-detail-20261225.md). |
+| §5.1 · Caja con sesión | `/business/:id?section=cash`, dos negocios y Server aislado | Filtrar, crear y editar un movimiento, cambiar actividad, recuperar un recibo y abrir factura desde su origen. | Fecha, agregados y actividad siguen a cada negocio. Cancelar recupera el disparador. El retiro excluye la factura y restaurar devuelve el mismo egreso. | Portafolio `989c8a7` y base de Detalle, 320–1440 px, ES/EN y ambos modos. | [Verificado en laboratorio editorial](../evidence/nodia-client-editorial-business-cash-20261225.md). |
+| §5.1 · Caja demo | `/business/demo-…?section=cash`, IndexedDB y visitante ON/OFF | Repetir con fallo de cuota, alta rápida, factura con PNG y recarga. | Se conserva borrador y foco. El mismo egreso y archivo reaparecen. Cero llamadas de producto. | Misma referencia y rango, ES/EN y ambos modos. | [Verificado en laboratorio editorial](../evidence/nodia-client-editorial-business-cash-20261225.md). |
+| §5.1 · Productos con sesión | `/business/:id?section=products`, dos negocios y Server aislado | Buscar por identidad, aplicar filtros, editar actividad, recuperar el historial y contrastar importación y exportación CSV. | Ceros, precios, stock, filtros e identidad quedan asociados al producto. Tabla y tarjetas recuperan el foco. El historial mantiene los días y permite cargar más desde el pie. | Portafolio `989c8a7` y base de Caja, 320–1440 px, ES/EN y ambos modos. | [Verificado en laboratorio editorial](../evidence/nodia-client-editorial-business-products-20261225.md). |
+| §5.1 · Productos demo | `/business/demo-…?section=products`, IndexedDB y visitante ON/OFF | Repetir altas, búsqueda, actividad, foto local y recarga con dos negocios. Forzar un rechazo de almacenamiento y recuperar. | El borrador, la imagen y la identidad quedan en su negocio. Filtros y paginado se recuperan al cruzar el breakpoint. Cero solicitudes de producto. | Misma referencia y rango, ES/EN y ambos modos. | [Verificado en laboratorio editorial](../evidence/nodia-client-editorial-business-products-20261225.md). |
+| §5.1 · Ficha privada de producto | `/business/:businessId/products/:productId`, dos negocios con sesión en laboratorio y transporte controlado | Abrir desde el catálogo y el enlace directo, comprobar ámbito, editar, reordenar, recuperar lectura, comparar un 409 y comprobar un recibo. Cotejar los lectores de portada. | La identidad, el historial y el borrador se conservan. El foco vuelve al control disponible. La recuperación de actividad queda dentro de su diálogo. | Portafolio `989c8a7` y base de Productos. Edge a 320–1440 px, ES/EN, ambos modos. | [Cierre editorial local](../evidence/nodia-client-editorial-business-product-detail-20261225.md). |
+| §5.1 · Proveedores y Contactos | `/business/:id?section=providers` en demo IndexedDB y con sesión en dos negocios | Buscar por nombre o ID, cambiar actividad, recuperar Contactos, guardar horario con hora por confirmar o intervalo y revisar CSV con sesión. | Actividad condiciona la búsqueda, el contacto conserva proveedor y negocio, y se conserva el borrador tras rechazos. Al volver, el foco y los filtros quedan asociados al catálogo vigente. | Portafolio `989c8a7` y base de Ficha privada. Edge a 320–1440 px, ES/EN, claro y oscuro. | [Cierre editorial local](../evidence/nodia-client-editorial-market-providers-contacts-20261225.md). |
+| §5.1 · Facturas | `/business/:id?section=invoices` en demo IndexedDB y con sesión. Visor desde Resumen y editor desde Caja. | Aplicar filtros, registrar y editar una factura manual, cambiar actividad, recuperar el adjunto y retirar y restaurar su categoría. | Se conservan el ámbito y el foco. El rechazo conserva el borrador y el último adjunto válido. La restauración mantiene un solo egreso con la misma identidad. | Portafolio `989c8a7` y base de Proveedores y Contactos. Edge a 320–1440 px, ES/EN y ambos modos. | [Cierre editorial local](../evidence/nodia-client-editorial-market-invoices-20261225.md). |
+| §5.1 · OCR desde Productos | `/business/:id?section=products`, menú Gestionar productos con sesión. Demo desde Negocios o Market. | Adjuntar, seleccionar IA, comprobar disponibilidad o cancelar la espera. Cargar borrador, corregir, vincular, confirmar una fila y comprobar su recibo. | La selección se coteja en la reserva y el envío. La revisión conserva archivo y ámbito. Guardar escribe una fila del catálogo. Demo ofrece Login. | Portafolio `989c8a7`, Codex CLI `0.173.0`, Edge a 320–1440 px, ES/EN, claro/oscuro. | [Cierre editorial local](../evidence/nodia-client-editorial-market-product-ocr-20261225.md). NEG-12/14 quedan pendientes por falta de conexiones elegibles en el laboratorio. |
+| §5.1 · Listas de Market y Checklist | `/business/:id?section=lists` con sesión y entradas demo de Negocios y Market. | Crear y editar, buscar, marcar en dos pestañas, copiar todas las líneas, cambiar actividad y recuperar una revisión. | Cantidad, orden y marcas persisten en su negocio. El Checklist y el menú recuperan el foco al cambiar de ancho. Un conflicto recupera la versión vigente antes de habilitar otra escritura. | Portafolio `989c8a7`, Edge a 320–1440 px, ES/EN y ambos modos. | [Cierre editorial local](../evidence/nodia-client-editorial-market-lists-20261225.md). La unidad histórica queda pendiente en el contrato de partida. |
+| §5.6 · Nodia CV | `/nodia-cv` en demo y con sesión sintética, y `/cv/:token` como visitante. Builds con y sin demo. | Guardar un perfil bilingüe, preparar CV, revisar y recuperar una oferta, editar y reabrir la versión, verificar archivos y lectura pública. | La revisión y los archivos siguen ligados a la misma versión. Los diálogos mantienen borrador ante rechazo. El teclado recupera el disparador, la fila o el encabezado según el estado. | Portafolio `989c8a7`, Codex `0.173.0`, Chromium a 320–1440 px, ES/EN y ambos modos. | [Cierre editorial local](../evidence/nodia-client-editorial-cv-20261225.md). Los casos IA se comprobaron con respuestas preparadas. |
 
-- [ ] I01–I06. Referencia y portada con sesión y demo.
-- [ ] I07–I15. Navegación, topbar protegida, ingreso, PWA y recuperación.
-- [ ] C0–C1. Patrón de catálogo, Usuarios y sus editores.
-- [ ] C2–C3. Roles, asignaciones y Acciones.
-- [ ] C4. Módulos, grupos y reordenamiento.
-- [ ] C5. Proveedores de IA, credenciales y selección.
-- [ ] C6. Notificaciones y estados de suscripción.
-- [ ] Negocios. Verificar catálogo, documentos, operación y cierre.
-- [ ] Finanzas. Verificar vistas, registros y agregados.
-- [ ] Arriendos. Verificar agenda, reserva y operación.
-- [ ] NodiaAI. Verificar conversación, herramientas y recuperación.
-- [ ] Teacher. Verificar estudio, calendarios, tarjetas y uso sin conexión.
-- [ ] CV. Verificar perfil, contenido, versiones y salidas.
-- [ ] Cierre. Validar ambos temas, móvil, teclado, rendimiento, artefactos y reversión. Enlazar recibos desde [TODO](TODO.md), [progreso](00-progress.md) y DESIGN. Consignar el siguiente pendiente real.
+- [x] I01–I06. Referencia y portada con sesión y demo. [Cierre local](../evidence/nodia-client-editorial-home-20261225.md).
+- [x] I07–I15. Navegación, topbar protegida, ingreso, PWA y recuperación. [Cierre local](../evidence/nodia-client-editorial-shell-20261225.md).
+- [x] C0–C1. Patrón de catálogo, Usuarios y sus editores. [Cierre local](../evidence/nodia-client-editorial-users-20261225.md).
+- [x] C2–C3. Roles, asignaciones y Acciones. [Cierre local](../evidence/nodia-client-editorial-roles-actions-20261225.md).
+- [x] C4. Módulos, grupos y reordenamiento. [Cierre local](../evidence/nodia-client-editorial-modules-20261225.md).
+- [x] C5. Proveedores de IA, credenciales y selección. [Cierre editorial local](../evidence/nodia-client-editorial-ai-providers-20261225.md).
+- [x] C6. Notificaciones y estados de suscripción. [Cierre local de Configuraciones](../evidence/nodia-client-editorial-notifications-20261225.md).
+- [x] Negocios §5.1. Listado en demo y con sesión. [Cierre local](../evidence/nodia-client-editorial-business-directory-20261225.md).
+- [x] Negocios §5.1. Detalle y Resumen en demo y con sesión. [Cierre local](../evidence/nodia-client-editorial-business-detail-20261225.md).
+- [x] Negocios §5.1. Caja en demo y con sesión. [Cierre local](../evidence/nodia-client-editorial-business-cash-20261225.md).
+- [x] Negocios §5.1. Catálogo de Productos en demo y con sesión. [Cierre local](../evidence/nodia-client-editorial-business-products-20261225.md).
+- [x] Negocios §5.1. Ficha privada de producto con sesión. [Cierre local](../evidence/nodia-client-editorial-business-product-detail-20261225.md).
+- [x] Negocios §5.1. Proveedores y Contactos en demo y con sesión. [Cierre local](../evidence/nodia-client-editorial-market-providers-contacts-20261225.md).
+- [x] Negocios §5.1. Facturas en demo y con sesión. [Cierre local](../evidence/nodia-client-editorial-market-invoices-20261225.md).
+- [x] Negocios §5.1. OCR desde Productos con sesión y acceso a Login en demo. [Cierre editorial local](../evidence/nodia-client-editorial-market-product-ocr-20261225.md).
+- [x] Negocios §5.1. Listas de Market y Checklist en demo y con sesión. [Cierre local](../evidence/nodia-client-editorial-market-lists-20261225.md).
+- [x] Negocios §5.1. Punto de venta en demo y con sesión. [Cierre local](../evidence/nodia-client-editorial-market-pos-20261225.md).
+- [x] Negocios §5.1. Ventas y reportes en demo y con sesión. [Cierre local del historial, comprobantes, anulación y contratos de lectura](../evidence/nodia-client-editorial-business-sales-reports-20261225.md).
+- [x] Finanzas personales §5.2. Cinco vistas, registros y agregados en demo y con sesión. [Cierre editorial local](../evidence/nodia-client-editorial-personal-finance-20261225.md).
+- [x] Arriendos §5.3. Agenda, reservas y operación en demo y con sesión. [Cierre editorial local](../evidence/nodia-client-editorial-rentals-20261225.md).
+- [x] NodiaAI §5.4. Demo, conversación con sesión, herramientas y recuperación. [Cierre editorial local](../evidence/nodia-client-editorial-nodia-ai-20261225.md).
+- [x] Teacher §5.5. Estudio, calendarios, tarjetas y lectura sin conexión en demo y con sesión según su alcance. [Cierre editorial local](../evidence/nodia-client-editorial-teacher-20261225.md).
+- [x] Nodia CV §5.6. Perfiles, generación, versiones, salidas y lector público. [Cierre editorial local](../evidence/nodia-client-editorial-cv-20261225.md).
+- [x] Cierre editorial local. QA transversal en móvil y escritorio, demo y sesión, foco en Ventas, mediciones y reversión de ambos artefactos. [Recibo](../evidence/nodia-client-editorial-closure-20261225.md).
+- [ ] Acreditar el presupuesto móvil de Inicio en el [Plan 37](37-web-performance-implementation-plan.md#objetivos-y-condiciones-de-aceptación). El [montaje diferido](../evidence/web-performance/home-session-admission-2026-12-26.md) cumple la meta de TBT con sesión con una mediana de 169 ms. Quedan las metas de puntuación, FCP, LCP y transferencia.
 
 **Impacto de contexto.** La [ficha de apariencia](../nodia-ai/knowledge/general-settings/features/interface-theme-presets.md) recoge el alcance visual. La selección, las operaciones y el significado de los resultados dependen de sus contratos vigentes. Revisar la [ficha de cada producto](../nodia-ai/knowledge/README.md) al implementar su bloque y actualizarla si cambian conceptos, operaciones o interpretación.

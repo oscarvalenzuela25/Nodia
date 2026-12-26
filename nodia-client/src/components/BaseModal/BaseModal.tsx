@@ -25,7 +25,9 @@ const BaseModal: FC<BaseModalProps> = ({
   children,
   actions,
   showCloseButton = true,
+  closeDisabled = false,
   disableEscapeKeyDown = false,
+  onExited,
   ariaLabelledBy,
   ariaDescribedBy,
 }) => {
@@ -40,7 +42,7 @@ const BaseModal: FC<BaseModalProps> = ({
     _event: object,
     reason: "backdropClick" | "escapeKeyDown"
   ) => {
-    if (reason === "backdropClick" || (reason === "escapeKeyDown" && disableEscapeKeyDown)) {
+    if (closeDisabled || reason === "backdropClick" || (reason === "escapeKeyDown" && disableEscapeKeyDown)) {
       return;
     }
     onClose();
@@ -58,6 +60,7 @@ const BaseModal: FC<BaseModalProps> = ({
         paper: {
           elevation: 0,
         },
+        transition: { onExited },
       }}
     >
       <ModalHeader>
@@ -69,6 +72,7 @@ const BaseModal: FC<BaseModalProps> = ({
           <IconButton
             aria-label={t("core:close")}
             onClick={onClose}
+            disabled={closeDisabled}
             size="small"
             sx={(theme) => ({
               color: theme.palette.text.secondary,

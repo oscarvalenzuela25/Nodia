@@ -1,7 +1,8 @@
 import type { FC, ChangeEvent } from "react";
 import { useState, useId } from "react";
 import { useTranslation } from "react-i18next";
-import { Collapse, IconButton, Tooltip, Typography, Box } from "@mui/material";
+import { Collapse, IconButton, Tooltip, Typography, Box, useMediaQuery } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import TranslateOutlinedIcon from "@mui/icons-material/TranslateOutlined";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import type { TranslationInputProps, LanguageOption } from "./types";
@@ -49,8 +50,11 @@ const TranslationInput: FC<TranslationInputProps> = ({
   defaultExpanded,
 }) => {
   const { t } = useTranslation(["roles", "core"]);
+  const theme = useTheme();
+  const reducedMotion = useMediaQuery("(prefers-reduced-motion: reduce)");
   const generatedId = useId();
   const inputId = id ?? generatedId;
+  const translationsId = `${inputId}-translations`;
 
   // By default, expand if there is a value or explicit defaultExpanded
   const [isManuallyExpanded, setIsManuallyExpanded] = useState<boolean | null>(
@@ -87,13 +91,17 @@ const TranslationInput: FC<TranslationInputProps> = ({
       "roles:form.translations_subtitle",
       "Define cómo se mostrará el nombre en cada idioma.",
     );
+  const disclosureLabel = label
+    ? t("core:translation_disclosure_for", { field: label })
+    : t("core:translation_disclosure");
+  const tooltipLabel = isExpanded ? t("core:hide_translations") : t("core:show_translations");
 
   return (
     <RootContainer fullWidth={fullWidth}>
       {label && (
         <LabelTypography htmlFor={inputId}>
           {label}
-          {required && <RequiredStar>*</RequiredStar>}
+          {required && <RequiredStar aria-hidden={theme.editorial || undefined}>*</RequiredStar>}
         </LabelTypography>
       )}
 
@@ -112,13 +120,15 @@ const TranslationInput: FC<TranslationInputProps> = ({
         autoFocus={autoFocus}
         variant="outlined"
         slotProps={{
+          htmlInput: { "aria-required": theme.editorial && required ? true : undefined },
           input: {
             readOnly: keyReadOnly,
             sx: { fontFamily: value ? "monospace" : "inherit" },
             endAdornment: (
               <Tooltip
-                title={
-                  isExpanded
+                title={theme.editorial
+                  ? tooltipLabel
+                  : isExpanded
                     ? t("core:collapse", "Ocultar traducciones")
                     : t("core:expand", "Ver traducciones")
                 }
@@ -129,13 +139,16 @@ const TranslationInput: FC<TranslationInputProps> = ({
                     disabled={disabled}
                     size="small"
                     onClick={toggleExpand}
-                    aria-label="toggle translations"
+                    aria-label={theme.editorial ? disclosureLabel : "toggle translations"}
+                    aria-expanded={isExpanded}
+                    aria-controls={isExpanded ? translationsId : undefined}
                     sx={(theme) => ({
+                      ...(theme.editorial && { width: 44, height: 44 }),
                       color: isExpanded
                         ? theme.palette.primary.main
                         : theme.palette.text.secondary,
                       transform: isExpanded ? "rotate(180deg)" : "rotate(0deg)",
-                      transition: theme.transitions.create("transform", {
+                      transition: theme.editorial && reducedMotion ? "none" : theme.transitions.create("transform", {
                         duration: theme.transitions.duration.shorter,
                       }),
                     })}
@@ -149,7 +162,7 @@ const TranslationInput: FC<TranslationInputProps> = ({
         }}
       />
 
-      <Collapse in={isExpanded} timeout="auto" unmountOnExit>
+      <Collapse id={translationsId} in={isExpanded} timeout={theme.editorial && reducedMotion ? 0 : "auto"} unmountOnExit>
         <TranslationsBox>
           <TranslationsHeader>
             <HeaderTitleContainer>
@@ -183,7 +196,7 @@ const TranslationInput: FC<TranslationInputProps> = ({
               return (
                 <LanguageFieldContainer key={langCode}>
                   <LanguageLabel htmlFor={fieldId}>
-                    <LanguageBadge langCode={langCode}>
+                    <LanguageBadge langCode={langCode} aria-hidden={theme.editorial || undefined}>
                       {langCode}
                     </LanguageBadge>
                     <Typography

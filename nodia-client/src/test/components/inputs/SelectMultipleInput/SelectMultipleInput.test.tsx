@@ -6,6 +6,46 @@ import SelectMultipleInput from "../../../../../src/components/inputs/SelectMult
 describe("SelectMultipleInput", () => {
   const options = ["Admin", "User", "Manager", "SuperAdmin"];
 
+  it("names the list and search, exposes selected options and restores search focus after clearing", async () => {
+    const change = vi.fn();
+    const user = userEvent.setup();
+    render(<SelectMultipleInput label="Roles" options={options} value={["Admin"]} onChange={change} />);
+    const trigger = screen.getByRole("button", { name: "Roles" });
+    await user.click(trigger);
+    const search = screen.getByRole("textbox", { name: "Buscar..." });
+    expect(screen.getByRole("listbox", { name: "Roles" })).toHaveAttribute("id", trigger.getAttribute("aria-controls"));
+    const selected = screen.getByRole("option", { name: "Admin", selected: true });
+    expect(selected.querySelector("input")).toBeNull();
+    await user.type(search, "no matching role");
+    expect(screen.getByRole("status")).toHaveTextContent("No se encontraron resultados");
+    await user.click(screen.getByRole("button", { name: "Limpiar búsqueda" }));
+    expect(search).toHaveFocus();
+    await user.keyboard("{ArrowDown}");
+    expect(screen.getByRole("option", { name: "Admin", selected: true })).toHaveFocus();
+    await user.keyboard("{ArrowDown} ");
+    expect(change).toHaveBeenCalledWith(["Admin", "User"]);
+    await user.keyboard("{Escape}");
+    expect(trigger).toHaveFocus();
+  });
+
+  it("removes a selected chip by keyboard without opening the select", async () => {
+    const change = vi.fn();
+    const user = userEvent.setup();
+    render(<SelectMultipleInput label="Roles" options={options} value={["Admin"]} onChange={change} error helperText="Selecciona otro rol" />);
+    const trigger = screen.getByRole("button", { name: "Roles" });
+    expect(trigger).toHaveAccessibleDescription("Admin Selecciona otro rol");
+    await user.tab();
+    expect(trigger).toHaveFocus();
+    await user.tab();
+    const chip = screen.getByRole("button", { name: "Quitar selección: Admin" });
+    expect(chip).toHaveFocus();
+    expect(trigger).not.toContainElement(chip);
+    await user.keyboard("{Enter}");
+    expect(change).toHaveBeenCalledExactlyOnceWith([]);
+    expect(trigger).toHaveFocus();
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
   it("uses selected-only labels without removing selections outside the loaded page", async () => {
     const change = vi.fn(); const user = userEvent.setup();
     render(<SelectMultipleInput label="Categories" options={[{ value: "1", label: "Loaded one" }, { value: "2", label: "Loaded two" }]} selectedOptions={[{ value: "99", label: "Outside page" }]} value={["1", "2", "99"]} onChange={change} onSearchChange={vi.fn()} />);

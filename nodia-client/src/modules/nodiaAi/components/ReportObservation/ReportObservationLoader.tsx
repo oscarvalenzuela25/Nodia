@@ -3,14 +3,14 @@ import { Alert, Button, Typography } from "@mui/material";
 import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
 import { notifyHttpError } from "../../../../config/httpFeedback";
-import type { NodiaAiToolResultRef } from "../../infrastructure/types";
 import { loadReportObservation } from "./loadReportObservation";
+import type { ReportObservationProps } from "./types";
 
 /** Load the analytical panel only after opening a report. Chunk failures recover locally. */
-export default function ReportObservationLoader({ resultRef }: { resultRef: NodiaAiToolResultRef }) {
+export default function ReportObservationLoader(props: ReportObservationProps) {
   const { t } = useTranslation("nodiaAi");
   const [attempt, setAttempt] = useState(0);
-  const [state, setState] = useState<{ Panel?: ComponentType<{ resultRef: NodiaAiToolResultRef }>; failed: boolean }>({ failed: false });
+  const [state, setState] = useState<{ Panel?: ComponentType<ReportObservationProps>; failed: boolean }>({ failed: false });
   useEffect(() => {
     let current = true;
     void loadReportObservation().then(module => {
@@ -20,7 +20,7 @@ export default function ReportObservationLoader({ resultRef }: { resultRef: Nodi
     });
     return () => { current = false; };
   }, [attempt]);
-  if (state.Panel) return <state.Panel resultRef={resultRef} />;
+  if (state.Panel) return <state.Panel {...props} />;
   if (state.failed) return <Alert severity="error" action={<Button variant="contained" onClick={() => { setState({ failed: false }); setAttempt(value => value + 1); }}>{t("retry")}</Button>}>{t("reports.load_error")}</Alert>;
   return <Skeleton loading><Typography variant="body2">{t("reports.loading")}</Typography></Skeleton>;
 }

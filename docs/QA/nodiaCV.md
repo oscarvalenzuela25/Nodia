@@ -16,6 +16,14 @@ usar la única cuenta de QA de la ronda en ese entorno.
 
 ## Casos
 
+### Regresión editorial
+
+| Caso | Tipo | Recorrido y aceptación |
+| --- | --- | --- |
+| CV-EDITORIAL-01 · Foco, retorno y lectura | Laboratorio | Entrar desde Inicio y por enlace con y sin sesión. Cambiar de ancho con el mismo perfil o versión. Abrir por teclado, cancelar la baja con Escape y comprobar su disparador. Repetir con un 503 y confirmar el reintento. Editar una versión de una página posterior y regresar a la misma fila. En el lector, retener durante la lectura el cambio de idioma y durante la descarga el formato elegido. Comprobar foco, bloqueo de activación repetida, token, formato y nombre de archivo. Forzar texto al 200 % a 320 px y comprobar que todos los controles quedan dentro de la vista. |
+
+[Evidencia del Plan 125](../evidence/nodia-client-editorial-cv-20261225.md).
+
 | Caso | Tipo | Preparación y pasos | Resultado y evidencia |
 | --- | --- | --- | --- |
 | CV-DEMO-01 · Perfiles en IndexedDB | Manual | Sin sesión, crear un perfil sintético, agregar un bloque, guardar, recargar y duplicar. Verificar una edición y la baja de la copia. Abrir **Generar CV**. | El perfil y su orden persisten en el navegador. Las copias tienen identidad propia y la baja se limita al perfil elegido. El selector de generación contiene los perfiles locales. Registrar cero solicitudes privadas o a proveedores. |

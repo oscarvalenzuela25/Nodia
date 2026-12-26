@@ -16,12 +16,18 @@ export const BarcodeAlert = styled(Alert)(({ theme }) => ({
   paddingInline: `var(--nodia-page-gutter, ${theme.spacing(2)})`,
   alignItems: "flex-start",
   "& .MuiAlert-message": { flex: 1, minWidth: 0, overflowWrap: "anywhere" },
-  "& .MuiAlert-action": { paddingBlockStart: theme.spacing(0.5), marginInlineEnd: 0 },
+}));
+
+export const ConflictLayout = styled("div")(({ theme }) => ({
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr) auto",
+  alignItems: "start",
+  columnGap: theme.spacing(2),
+  "& > details": { gridColumn: 1 },
+  "& > button": { minHeight: 44 },
   [theme.breakpoints.down("sm")]: {
-    display: "grid",
-    gridTemplateColumns: "auto minmax(0, 1fr)",
-    "& .MuiAlert-action": { gridColumn: 2, marginInlineStart: 0, padding: 0 },
-    "& .MuiAlert-action button": { minHeight: 44 },
+    gridTemplateColumns: "minmax(0, 1fr)",
+    "& > button": { justifySelf: "start", marginTop: theme.spacing(1) },
   },
 }));
 
@@ -31,24 +37,17 @@ export const ConflictDetails = styled("details")(({ theme }) => ({
     cursor: "pointer",
     width: "fit-content",
     paddingBlock: theme.spacing(0.5),
-    borderRadius: theme.shape.borderRadius,
-    "&:focus-visible": { outline: `2px solid ${theme.palette.error.main}` },
+    borderRadius: theme.editorial ? 0 : theme.shape.borderRadius,
+    "&:focus-visible": { outline: `2px solid ${theme.palette.error.main}`, outlineOffset: -2 },
+    [theme.breakpoints.down("sm")]: { minHeight: 44, alignContent: "center" },
   },
 }));
 
-export const ConflictList = styled("ul")(({ theme }) => {
-  const scrollbarInk = theme.palette.mode === "dark" ? "#ffffff" : "#000000";
-  return {
-    margin: 0,
-    paddingInlineStart: theme.spacing(2),
-    maxBlockSize: "min(10rem, 30dvh)",
-    overflowY: "auto",
-    scrollbarColor: `${alpha(scrollbarInk, 0.2)} transparent`,
-    "&::-webkit-scrollbar-thumb": {
-      backgroundColor: alpha(scrollbarInk, 0.2),
-      "&:hover": { backgroundColor: alpha(scrollbarInk, 0.35) },
-    },
-    "& > li": { marginBlock: theme.spacing(0.75) },
-    "& button": { minHeight: 44 },
-  };
-});
+export const ConflictList = styled("ul")(({ theme }) => ({
+  margin: 0,
+  paddingInlineStart: theme.spacing(2),
+  maxBlockSize: "min(10rem, 30dvh)",
+  overflowY: "auto",
+  "& > li": { marginBlock: theme.spacing(0.75) },
+  "& button": { minHeight: 44 },
+}));

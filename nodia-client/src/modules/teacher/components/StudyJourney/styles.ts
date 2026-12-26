@@ -5,8 +5,8 @@ export const JourneyAccordion = styled(Accordion)({
   background: "transparent", minWidth: 0, "&:before": { display: "none" },
 });
 export const SectionAccordion = styled(Accordion)(({ theme }) => ({
-  minWidth: 0, background: "transparent", border: `1px solid ${theme.palette.divider}`,
-  borderRadius: `${theme.spacing(1.5)} !important`, overflow: "hidden",
+  minWidth: 0, background: "transparent", border: 0, borderBlockEnd: `1px solid ${theme.palette.divider}`,
+  borderRadius: "0 !important", overflow: "hidden",
   "&:before": { display: "none" }, "&.Mui-expanded": { margin: 0 },
 }));
 export const SectionSummary = styled(AccordionSummary)(({ theme }) => ({

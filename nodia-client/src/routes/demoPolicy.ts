@@ -13,6 +13,7 @@ export interface DemoDestination {
   labelKey: string;
   group: "products" | "settings";
   preview?: "chat" | "teacher";
+  localDemo?: true;
   localPreview?: true;
   requiresSession?: true;
 }
@@ -21,10 +22,10 @@ export interface DemoDestination {
 export const DEMO_DESTINATIONS: readonly DemoDestination[] = [
   { path: NODIA_AI_ROUTE, key: "nodia_ai", labelKey: "modules:routes.nodia_ai", group: "products", preview: "chat" },
   { path: NODIA_TEACHER_ROUTE, key: "nodia_teacher", labelKey: "modules:routes.nodia_teacher", group: "products", preview: "teacher" },
-  { path: NODIA_CV_ROUTE, key: "nodia_cv", labelKey: "modules:routes.nodia_cv", group: "products" },
-  { path: BUSINESS_ROUTE, key: "business", labelKey: "modules:routes.business", group: "products" },
-  { path: PERSONAL_FINANCE_ROUTE, key: "personal_finance", labelKey: "modules:routes.personal_finance", group: "products" },
-  { path: RENTAL_RESERVATIONS_ROUTE, key: "rental_reservations", labelKey: "modules:routes.rental_reservations", group: "products" },
+  { path: NODIA_CV_ROUTE, key: "nodia_cv", labelKey: "modules:routes.nodia_cv", group: "products", localDemo: true },
+  { path: BUSINESS_ROUTE, key: "business", labelKey: "modules:routes.business", group: "products", localDemo: true },
+  { path: PERSONAL_FINANCE_ROUTE, key: "personal_finance", labelKey: "modules:routes.personal_finance", group: "products", localDemo: true },
+  { path: RENTAL_RESERVATIONS_ROUTE, key: "rental_reservations", labelKey: "modules:routes.rental_reservations", group: "products", localDemo: true },
   { path: ADMIN_ROUTES.users, key: "users", labelKey: "modules:routes.users", group: "settings" },
   { path: ADMIN_ROUTES.roles, key: "roles", labelKey: "modules:routes.roles", group: "settings" },
   { path: ADMIN_ROUTES.actions, key: "actions", labelKey: "modules:routes.actions", group: "settings" },

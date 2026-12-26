@@ -14,29 +14,34 @@ import {
   Tab,
 } from "@mui/material";
 
-export const TopHeaderPanel = styled(Paper)(({ theme }) => ({
-  display: "flex",
-  flexDirection: "column",
-  gap: theme.spacing(3), // 24px gap between navigation bar and tabs
-  padding: theme.spacing(2, 2.5),
-  backgroundColor: theme.palette.background.paper,
-  backgroundImage: `linear-gradient(110deg, ${alpha(theme.palette.primary.main, 0.055)}, transparent 68%)`,
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.spacing(2),
-  boxShadow: theme.shadows[1],
+export const TopHeaderPanel = styled("header")(({ theme }) => ({
+  display: "grid",
+  gap: theme.spacing(2),
+  borderBlockEnd: "1px solid " + theme.palette.divider,
   minWidth: 0,
-  [theme.breakpoints.down("sm")]: {
-    padding: theme.spacing(1.5),
-    gap: theme.spacing(2),
-  },
+}));
+
+export const DetailTitle = styled("h2")({
+  fontFamily: "var(--nodia-editorial-display)",
+  fontWeight: 600,
+  fontSize: "clamp(1.75rem, 1.3rem + 1.35vw, 2.5rem)",
+  lineHeight: 1.1,
+  margin: 0,
+  minWidth: 0,
+  overflowWrap: "anywhere",
+});
+
+export const ModePanel = styled(Box)(({ theme }) => ({
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
+  gap: theme.spacing(3),
+  minWidth: 0,
 }));
 
 export const TopNavigationRow = styled(Box)(({ theme }) => ({
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  flexWrap: "wrap",
-  gap: theme.spacing(2),
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
+  gap: theme.spacing(1.5),
   width: "100%",
   [theme.breakpoints.down("sm")]: {
     alignItems: "stretch",
@@ -93,6 +98,7 @@ export const StyledTab = styled(Tab)(({ theme }) => ({
     padding: theme.spacing(1, 1.5),
     "&.Mui-selected": {
       backgroundColor: alpha(theme.palette.primary.main, 0.1),
+      boxShadow: "inset 3px 0 0 " + theme.palette.primary.main,
     },
     "& > .MuiBox-root": { flexWrap: "wrap", minWidth: 0 },
   },
@@ -132,16 +138,10 @@ export const DetailContainer = styled(Box)(({ theme }) => ({
 }));
 
 export const BreadcrumbBox = styled(Box)(({ theme }) => ({
-  display: "flex",
-  alignItems: "center",
-  gap: theme.spacing(1.5),
-  flexWrap: "wrap",
+  display: "grid",
+  gap: theme.spacing(1),
+  justifyItems: "start",
   minWidth: 0,
-  "& > .MuiBox-root": { flexWrap: "wrap", minWidth: 0 },
-  [theme.breakpoints.down("sm")]: {
-    gap: theme.spacing(1),
-    "& > button": { width: "100%", minHeight: 44 },
-  },
 }));
 
 export const BackLinkButton = styled(Button)(({ theme }) => ({
@@ -149,19 +149,13 @@ export const BackLinkButton = styled(Button)(({ theme }) => ({
   fontWeight: 600,
   fontSize: "0.875rem",
   color: theme.palette.text.secondary,
-  padding: theme.spacing(0.5, 1),
-  borderRadius: theme.shape.borderRadius,
+  padding: theme.spacing(0.5, 0.75),
+  minHeight: 44,
+  borderRadius: 0,
   "&:hover": {
     color: theme.palette.primary.main,
     backgroundColor: alpha(theme.palette.primary.main, 0.08),
   },
-}));
-
-export const BreadcrumbDivider = styled("span")(({ theme }) => ({
-  color: theme.palette.divider,
-  fontSize: "1rem",
-  userSelect: "none",
-  [theme.breakpoints.down("sm")]: { display: "none" },
 }));
 
 export const StatusPill = styled(Box, {
@@ -190,12 +184,13 @@ export const StatusPill = styled(Box, {
     alignItems: "center",
     gap: theme.spacing(0.75),
     padding: theme.spacing(0.5, 1.5),
-    borderRadius: 9999,
+    borderRadius: 0,
     fontSize: "0.75rem",
-    fontWeight: 700,
+    fontWeight: 600,
     backgroundColor: bg,
-    color,
+    color: theme.palette.text.primary,
     border: `1px solid ${borderColor}`,
+    borderInlineStart: "3px solid " + color,
     letterSpacing: "0.02em",
   };
 });
@@ -211,10 +206,11 @@ export const StatusDot = styled("span")<{ color?: string }>(
 );
 
 export const DetailPanel = styled(Paper)(({ theme }) => ({
-  padding: theme.spacing(4), // 32px standard panel padding
-  borderRadius: Number(theme.shape.borderRadius) * 1.5,
-  border: `1px solid ${theme.palette.divider}`,
-  backgroundColor: theme.palette.background.paper,
+  paddingBlock: theme.spacing(2),
+  borderRadius: 0,
+  borderBlockEnd: `1px solid ${theme.palette.divider}`,
+  backgroundColor: "transparent",
+  boxShadow: "none",
   backgroundImage: "none",
   display: "flex",
   flexDirection: "column",
@@ -223,7 +219,7 @@ export const DetailPanel = styled(Paper)(({ theme }) => ({
   minWidth: 0,
   overflowWrap: "anywhere",
   [theme.breakpoints.down("sm")]: {
-    padding: theme.spacing(1.5),
+
     gap: theme.spacing(2),
     "& .MuiToggleButtonGroup-root": {
       width: "100%",
@@ -242,16 +238,26 @@ export const PanelHeader = styled(Box)(({ theme }) => ({
   [theme.breakpoints.down("sm")]: { "& .MuiButton-root": { width: "100%" } },
 }));
 
-export const PanelTitle = styled(Typography)(({ theme }) => ({
-  fontSize: "1.25rem",
-  fontWeight: 700,
+export const ProviderPanelTitle = styled("h3")(({ theme }) => ({
+  fontFamily: "var(--nodia-editorial-display)",
+  fontSize: "1.5rem",
+  fontWeight: 600,
+  lineHeight: 1.2,
+  margin: 0,
   color: theme.palette.text.primary,
   display: "flex",
   alignItems: "center",
   gap: theme.spacing(1),
   minWidth: 0,
-  [theme.breakpoints.down("sm")]: { fontSize: "1.125rem" },
 }));
+
+export const PanelTitle = styled(Typography)({
+  fontFamily: "var(--nodia-editorial-display)",
+  fontSize: "1.5rem",
+  fontWeight: 600,
+  lineHeight: 1.2,
+  minWidth: 0,
+});
 
 export const PanelSubtitle = styled(Typography)(({ theme }) => ({
   fontSize: "0.875rem",
@@ -261,7 +267,7 @@ export const PanelSubtitle = styled(Typography)(({ theme }) => ({
 
 export const ModelsGrid = styled(Box)(({ theme }) => ({
   display: "grid",
-  gridTemplateColumns: "1fr 1fr",
+  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
   gap: theme.spacing(2),
   [theme.breakpoints.down("md")]: {
     gridTemplateColumns: "1fr",
@@ -271,29 +277,18 @@ export const ModelsGrid = styled(Box)(({ theme }) => ({
 export const ModelCardPaper = styled(Paper, {
   shouldForwardProp: (prop) => prop !== "selected",
 })<{ selected?: boolean }>(({ theme, selected }) => ({
-  padding: theme.spacing(2.5),
-  borderRadius: Number(theme.shape.borderRadius) * 1.25,
-  border: `2px solid ${
-    selected ? theme.palette.primary.main : theme.palette.divider
-  }`,
-  backgroundColor: selected
-    ? alpha(theme.palette.primary.main, 0.04)
-    : alpha(theme.palette.background.default, 0.4),
+  padding: theme.spacing(2, 1.5),
+  borderRadius: 0,
+  border: "1px solid " + theme.palette.divider,
+  borderInlineStartColor: selected ? theme.palette.primary.main : theme.palette.divider,
+  borderInlineStartWidth: selected ? 3 : 1,
+  backgroundColor: "transparent",
+  backgroundImage: "none",
+  boxShadow: "none",
   display: "flex",
   flexDirection: "column",
-  gap: theme.spacing(2),
-  transition: theme.transitions.create(
-    ["border-color", "background-color", "box-shadow"],
-    {
-      duration: theme.transitions.duration.shorter,
-    },
-  ),
-  "&:hover": {
-    borderColor: selected
-      ? theme.palette.primary.main
-      : alpha(theme.palette.primary.main, 0.4),
-    boxShadow: `0 4px 12px ${alpha(theme.palette.common.black, 0.08)}`,
-  },
+  gap: theme.spacing(1.5),
+  "&:focus-within": { borderColor: theme.palette.primary.main },
   minWidth: 0,
   overflowWrap: "anywhere",
   [theme.breakpoints.down("sm")]: {
@@ -341,7 +336,7 @@ export const ModelBadge = styled(Box)(({ theme }) => ({
 
 export const ModelMetricsGrid = styled(Box)(({ theme }) => ({
   display: "grid",
-  gridTemplateColumns: "1fr 1fr",
+  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
   gap: theme.spacing(1.5),
   paddingTop: theme.spacing(1.5),
   borderTop: `1px solid ${theme.palette.divider}`,
@@ -403,7 +398,7 @@ export const PipelineStatusBar = styled(Box)(({ theme }) => ({
 
 export const ModeSectionGrid = styled(Box)(({ theme }) => ({
   display: "grid",
-  gridTemplateColumns: "1fr 1fr",
+  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
   gap: theme.spacing(2),
   [theme.breakpoints.down("sm")]: {
     gridTemplateColumns: "1fr",

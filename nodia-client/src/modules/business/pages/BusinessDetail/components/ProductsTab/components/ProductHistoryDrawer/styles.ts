@@ -1,11 +1,17 @@
 import { Drawer } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
+import { clientEditorialTypography } from "../../../../../../../../theme/editorialTypography";
 
 export const HistoryDrawer = styled(Drawer)(({ theme }) => ({
   "& .MuiDrawer-paper": {
     width: "min(100%, 540px)",
     overflow: "hidden",
     backgroundImage: "none",
+    ...(theme.editorial && {
+      ...clientEditorialTypography,
+      borderInlineStart: `1px solid ${theme.palette.divider}`,
+      boxSizing: "border-box",
+    }),
     [theme.breakpoints.down("sm")]: { width: "100%" },
   },
   "@media (prefers-reduced-motion: reduce)": {
@@ -21,6 +27,17 @@ export const HistoryHeader = styled("header")(({ theme }) => ({
   padding: theme.spacing(2.5, 3),
   paddingTop: `max(${theme.spacing(2.5)}, env(safe-area-inset-top))`,
   borderBottom: `1px solid ${theme.palette.divider}`,
+  flexShrink: 0,
+  ...(theme.editorial && {
+    gridTemplateColumns: "minmax(0, 1fr) auto",
+    alignItems: "center",
+    "& h2": {
+      fontFamily: "var(--nodia-editorial-display)",
+      fontWeight: 600,
+      fontSize: "clamp(1.75rem, 3vw, 2rem)",
+      lineHeight: 1.05,
+    },
+  }),
   [theme.breakpoints.down("sm")]: { paddingInline: theme.spacing(2), columnGap: theme.spacing(1) },
 }));
 
@@ -38,7 +55,7 @@ export const HistoryEmblem = styled("span")(({ theme }) => ({
 export const HistoryBody = styled("div")(({ theme }) => {
   const ink = theme.palette.mode === "dark" ? "#ffffff" : "#000000";
   return {
-    backgroundColor: theme.palette.background.default,
+    backgroundColor: theme.editorial ? theme.palette.background.paper : theme.palette.background.default,
     flex: 1,
     minHeight: 0,
     overflowY: "auto",
@@ -56,6 +73,19 @@ export const HistoryBody = styled("div")(({ theme }) => {
   };
 });
 
+export const HistoryFooter = styled("footer")(({ theme }) => ({
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "flex-end",
+  gap: theme.spacing(1),
+  flexShrink: 0,
+  borderTop: `1px solid ${theme.palette.divider}`,
+  padding: theme.spacing(1.5, 3),
+  paddingBottom: `max(${theme.spacing(1.5)}, env(safe-area-inset-bottom))`,
+  "& > .MuiAlert-root": { alignSelf: "stretch" },
+  [theme.breakpoints.down("sm")]: { paddingInline: theme.spacing(2), alignItems: "stretch" },
+}));
+
 export const DayHeading = styled("h3")(({ theme }) => ({
   ...theme.typography.subtitle2,
   display: "flex",
@@ -63,6 +93,11 @@ export const DayHeading = styled("h3")(({ theme }) => ({
   gap: theme.spacing(1),
   margin: theme.spacing(0, 0, 1.25),
   fontWeight: 700,
+  ...(theme.editorial && {
+    fontFamily: "var(--nodia-editorial-display)",
+    fontSize: "1.125rem",
+    fontWeight: 600,
+  }),
   "&::after": { content: '""', flex: 1, height: 1, backgroundColor: theme.palette.divider },
 }));
 
@@ -81,6 +116,7 @@ export const EventList = styled("ol")(({ theme }) => ({
     width: 1,
     backgroundColor: theme.palette.divider,
   },
+  ...(theme.editorial && { gap: 0, "&::before": { display: "none" } }),
 }));
 
 export const EventRow = styled("li")(({ theme }) => ({
@@ -90,6 +126,7 @@ export const EventRow = styled("li")(({ theme }) => ({
   gridTemplateColumns: "30px minmax(0, 1fr)",
   columnGap: theme.spacing(1.25),
   [theme.breakpoints.down("sm")]: { columnGap: theme.spacing(1) },
+  ...(theme.editorial && { gridTemplateColumns: "24px minmax(0, 1fr)" }),
 }));
 
 export const EventGlyph = styled("span")(({ theme }) => ({
@@ -102,6 +139,13 @@ export const EventGlyph = styled("span")(({ theme }) => ({
   border: `1px solid ${theme.palette.divider}`,
   color: theme.palette.text.secondary,
   backgroundColor: theme.palette.background.paper,
+  ...(theme.editorial && {
+    width: 24,
+    height: 24,
+    border: 0,
+    borderRadius: 0,
+    backgroundColor: "transparent",
+  }),
 }));
 
 export const EventCard = styled("article")(({ theme }) => ({
@@ -112,6 +156,14 @@ export const EventCard = styled("article")(({ theme }) => ({
   backgroundColor: theme.palette.background.paper,
   overflowWrap: "anywhere",
   [theme.breakpoints.up("sm")]: { padding: theme.spacing(1.75, 2) },
+  ...(theme.editorial && {
+    border: 0,
+    borderBottom: `1px solid ${theme.palette.divider}`,
+    borderRadius: 0,
+    backgroundColor: "transparent",
+    paddingInline: 0,
+    [theme.breakpoints.up("sm")]: { padding: theme.spacing(1.75, 0) },
+  }),
 }));
 
 export const ChangeList = styled("dl")(({ theme }) => ({
@@ -138,4 +190,10 @@ export const ValueCell = styled("div")(({ theme }) => ({
   backgroundColor: theme.palette.action.hover,
   borderRadius: theme.spacing(0.85),
   "&:last-child": { backgroundColor: alpha(theme.palette.primary.main, 0.09) },
+  ...(theme.editorial && {
+    padding: theme.spacing(0.5, 0),
+    borderRadius: 0,
+    backgroundColor: "transparent",
+    "&:last-child": { backgroundColor: "transparent" },
+  }),
 }));

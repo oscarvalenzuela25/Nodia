@@ -193,7 +193,7 @@ export const useDeleteBusinessAction = () => {
       await queryClient.invalidateQueries({ queryKey: businessActionKeys.all });
       sileo.success({
         title: i18n.t("actions:notifications.success_title"),
-        description: i18n.t("actions:notifications.deleted_success"),
+        description: i18n.t("actions:notifications.disabled_business_success"),
       });
     },
     onError: (error: AxiosError<{ message?: string }> | Error) => {
@@ -201,7 +201,7 @@ export const useDeleteBusinessAction = () => {
       sileo.error({
         title: i18n.t("actions:notifications.error_title"),
         description:
-          backendMessage || i18n.t("actions:notifications.deleted_error"),
+          backendMessage || i18n.t("actions:notifications.disabled_business_error"),
       });
     },
   });

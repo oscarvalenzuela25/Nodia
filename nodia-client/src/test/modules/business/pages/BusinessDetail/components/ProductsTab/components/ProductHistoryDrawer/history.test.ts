@@ -12,6 +12,17 @@ function snapshot(id: string, version: number | null, date: string, fields: Part
 }
 
 describe("product history timeline", () => {
+  it("keeps the local day anchor when newer entries arrive or an older page joins it", () => {
+    const first = snapshot("2", 2, "2026-12-02T02:59:00Z");
+    const newer = snapshot("3", 3, "2026-12-02T02:59:59Z");
+    const older = snapshot("1", 1, "2026-12-01T22:00:00Z");
+
+    expect(groupProductHistory([first], true)[0].key).toBe("2026-12-01");
+    expect(groupProductHistory([newer, first, older, first], false)).toMatchObject([
+      { key: "2026-12-01", events: [{ id: "3" }, { id: "2" }, { id: "1" }] },
+    ]);
+  });
+
   it("uses calendar days in Santiago and compares consecutive versions across a day boundary", () => {
     const latest = snapshot("3", 3, "2026-12-02T04:03:00Z", {
       event_type: "update", changed_fields: ["barcode", "sale_price", "stock"], sale_price: 4200, stock: 0,

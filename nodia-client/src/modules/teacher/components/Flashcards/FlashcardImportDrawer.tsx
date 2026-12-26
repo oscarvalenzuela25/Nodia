@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import {
-  Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Checkbox, Chip, LinearProgress, Pagination,
+  Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Checkbox, Chip, GlobalStyles, LinearProgress, Pagination,
   Stack, ToggleButton, ToggleButtonGroup, Typography,
 } from "@mui/material";
 import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
@@ -21,7 +21,7 @@ import {
   type FlashcardDeck, type FlashcardSet,
 } from "../../infrastructure/flashcards";
 import CalendarDrawer from "../StudyCalendar/CalendarDrawer";
-import { FlashcardActions } from "./styles";
+import { FlashcardActions, FlashcardSectionHeading } from "./styles";
 
 type Props = {
   demo?: boolean;
@@ -49,6 +49,12 @@ type ExampleMode = "one" | "deck" | "set";
 const previewPageSize = 6;
 const withoutSetChoice = "without-set";
 const allDecksChoice = "all-decks";
+const passiveToastStyles = {
+  '[data-sileo-toast][data-state="success"]:not(:has([data-sileo-button]))': {
+    pointerEvents: "none",
+    "& [data-sileo-content]": { pointerEvents: "none" },
+  },
+};
 
 export default function FlashcardImportDrawer({ decks, demo = false, sets, setsUnavailable, initialSetId, newDeckOnly = false, busy, save, onImported, onClose }: Props) {
   const { t } = useTranslation("teacher");
@@ -219,14 +225,32 @@ export default function FlashcardImportDrawer({ decks, demo = false, sets, setsU
     }
   };
 
+  const actions = <FlashcardActions sx={{ justifyContent: "flex-end" }}>
+    {review ? <>
+      <Button variant="outlined" disabled={locked} onClick={() => {
+        returnToInput.current = true;
+        setReview(undefined);
+      }}>{t("flashcard_import.edit_json")}</Button>
+      <Button variant="contained" disabled={requestInProgress || (!uncertain && (!batch || tooLarge))}
+        loading={pending} onClick={() => void saveBatch()}>
+        {uncertain ? t("core:retry") : t("flashcard_import.save_selected", { count: selectedCards.length })}
+      </Button>
+    </> : <>
+      <Button variant="outlined" disabled={requestInProgress} onClick={onClose}>{t("core:cancel")}</Button>
+      <Button variant="contained" disabled={requestInProgress || !input.trim()}
+        onClick={showPreview}>{t("flashcard_import.review")}</Button>
+    </>}
+  </FlashcardActions>;
+
   return <CalendarDrawer title={t(newDeckOnly ? "flashcard_sets.create_from_json" : "flashcard_import.title")}
-    busy={requestInProgress} onClose={onClose}>
+    busy={requestInProgress} onClose={onClose} actions={actions}>
+    <GlobalStyles styles={passiveToastStyles} />
     <Stack spacing={2}>
       {review ? <>
         <Stack component="section" aria-labelledby={previewId} spacing={1.5}>
-          <Typography id={previewId} ref={previewHeading} tabIndex={-1} variant="h6" component="h3">
+          <FlashcardSectionHeading id={previewId} ref={previewHeading} tabIndex={-1} variant="h6" component="h3">
             {t("flashcard_import.preview")}
-          </Typography>
+          </FlashcardSectionHeading>
           {review.mode === "new" && (newDeckOnly || !setPlan) &&
             <SelectSingleInput label={t("flashcard_sets.set_optional")} value={setId ?? (wrappedSetPlan ? null : withoutSetChoice)} onChange={setSetId}
               placeholder={t(wrappedSetPlan ? "flashcard_import.set_from_json" : "flashcard_sets.without_set")}
@@ -325,16 +349,6 @@ export default function FlashcardImportDrawer({ decks, demo = false, sets, setsU
           <Typography variant="body2" color="text.secondary">{t("flashcard_import.saving_set")}</Typography>
           <LinearProgress aria-label={t("flashcard_import.saving_set")} />
         </Stack>}
-        <FlashcardActions sx={{ justifyContent: "flex-end" }}>
-          <Button variant="outlined" disabled={locked} onClick={() => {
-            returnToInput.current = true;
-            setReview(undefined);
-          }}>{t("flashcard_import.edit_json")}</Button>
-          <Button variant="contained" disabled={requestInProgress || (!uncertain && (!batch || tooLarge))}
-            loading={pending} onClick={() => void saveBatch()}>
-            {uncertain ? t("core:retry") : t("flashcard_import.save_selected", { count: selectedCards.length })}
-          </Button>
-        </FlashcardActions>
       </> : <>
         <Typography id={instructionsId} variant="body2" color="text.secondary">
           {t(newDeckOnly ? "flashcard_import.deck_instructions" : "flashcard_import.instructions")}
@@ -383,11 +397,6 @@ export default function FlashcardImportDrawer({ decks, demo = false, sets, setsU
             deckIndex: "deckIndex" in issue ? issue.deckIndex : undefined,
           })}
         </Alert>}
-        <FlashcardActions sx={{ justifyContent: "flex-end" }}>
-          <Button variant="outlined" disabled={requestInProgress} onClick={onClose}>{t("core:cancel")}</Button>
-          <Button variant="contained" disabled={requestInProgress || !input.trim()}
-            onClick={showPreview}>{t("flashcard_import.review")}</Button>
-        </FlashcardActions>
       </>}
     </Stack>
   </CalendarDrawer>;

@@ -1,28 +1,43 @@
-import { alpha, styled } from "@mui/material/styles";
+import { styled } from "@mui/material/styles";
+import { clientEditorialTypography } from "../../../../theme/editorialTypography";
 
 export const DetailLayout = styled("div")(({ theme }) => ({
+  ...clientEditorialTypography,
   display: "grid",
   rowGap: theme.spacing(3),
+  gridTemplateColumns: "minmax(0, 1fr)",
+  fontFamily: "var(--nodia-editorial-body)",
   minWidth: 0,
   paddingBottom: theme.spacing(2),
 }));
 
 export const Header = styled("header")(({ theme }) => ({
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "flex-end",
+  display: "grid",
+  alignItems: "end",
+  gridTemplateColumns: "minmax(0, 1fr)",
   gap: theme.spacing(2),
-  [theme.breakpoints.down("sm")]: {
-    flexDirection: "column",
-    alignItems: "stretch",
+  [theme.breakpoints.up("md")]: {
+    gridTemplateColumns: "minmax(0, 1fr) auto",
   },
+}));
+
+export const DetailTitle = styled("h1")(({ theme }) => ({
+  margin: 0,
+  fontFamily: "var(--nodia-editorial-display)",
+  fontWeight: 600,
+  fontSize: "clamp(2.05rem, 1.55rem + 1.8vw, 3.25rem)",
+  lineHeight: 1.05,
+  letterSpacing: "-0.02em",
+  overflowWrap: "anywhere",
+  width: "fit-content",
+  maxWidth: "100%",
+  "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 4 },
 }));
 
 export const HeaderActions = styled("div")(({ theme }) => ({
   display: "flex",
   alignItems: "center",
   gap: theme.spacing(1),
-  flexShrink: 0,
   "& > button": { minHeight: 44 },
   [theme.breakpoints.down("sm")]: {
     "& > .MuiButton-root": { flex: 1 },
@@ -35,19 +50,35 @@ export const SummaryGrid = styled("div")(({ theme }) => ({
   gridTemplateColumns: "minmax(0, 1fr)",
   alignItems: "start",
   [theme.breakpoints.up("md")]: {
-    gridTemplateColumns: "minmax(0, 5fr) minmax(0, 7fr)",
+    gridTemplateColumns: "minmax(0, 7fr) minmax(0, 5fr)",
   },
 }));
 
 export const Panel = styled("section")(({ theme }) => ({
   display: "grid",
-  gap: theme.spacing(2),
+  gap: theme.spacing(1.5),
   minWidth: 0,
-  padding: theme.spacing(2),
-  background: theme.palette.background.paper,
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.spacing(2),
-  [theme.breakpoints.up("sm")]: { padding: theme.spacing(2.5) },
+  paddingBlockStart: theme.spacing(1.5),
+  borderBlockStart: `1px solid ${theme.palette.divider}`,
+}));
+
+export const DetailSectionTitle = styled("h2")({
+  margin: 0,
+  fontFamily: "var(--nodia-editorial-display)",
+  fontSize: "clamp(1.375rem, 1.2rem + .6vw, 1.75rem)",
+  lineHeight: 1.15,
+  fontWeight: 600,
+  overflowWrap: "anywhere",
+});
+
+export const HeaderFacts = styled("dl")(({ theme }) => ({
+  display: "flex",
+  flexWrap: "wrap",
+  alignItems: "flex-start",
+  gap: theme.spacing(0.75, 3),
+  margin: theme.spacing(1, 0, 0),
+  "& dt": { marginBlockEnd: theme.spacing(0.25) },
+  "& dd": { margin: 0 },
 }));
 
 export const FactList = styled("dl")(({ theme }) => ({
@@ -55,6 +86,10 @@ export const FactList = styled("dl")(({ theme }) => ({
   gap: theme.spacing(1.75, 2),
   gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
   margin: 0,
+  "& > div": {
+    borderBlockStart: `1px solid ${theme.palette.divider}`,
+    paddingBlockStart: theme.spacing(1),
+  },
 }));
 
 export const Fact = styled("div")({
@@ -63,54 +98,6 @@ export const Fact = styled("div")({
   "& dd": { margin: 0 },
 });
 
-export const CoverFrame = styled("div")(({ theme }) => ({
-  display: "grid",
-  placeItems: "center",
-  aspectRatio: "4 / 3",
-  overflow: "hidden",
-  minWidth: 0,
-  background: alpha(theme.palette.text.primary, 0.035),
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.spacing(1.5),
-  "& img": {
-    display: "block",
-    width: "100%",
-    height: "100%",
-    objectFit: "contain",
-    gridArea: "1 / 1",
-    minWidth: 0,
-    minHeight: 0,
-  },
-}));
-
-export const GalleryThumbnails = styled("ul")(({ theme }) => ({
-  display: "grid",
-  gridTemplateColumns: "repeat(auto-fill, minmax(52px, 1fr))",
-  gap: theme.spacing(1),
-  padding: 0,
-  margin: 0,
-  listStyle: "none",
-}));
-
-export const GalleryThumbnail = styled("li")(({ theme }) => ({
-  minWidth: 0,
-  "& button": {
-    background: theme.palette.action.hover,
-    border: `2px solid ${theme.palette.divider}`,
-    aspectRatio: "1",
-    minHeight: 44,
-  },
-  "& button[aria-pressed='true']": { borderColor: theme.palette.primary.main },
-  "& button:focus-visible": { outline: `2px solid ${theme.palette.text.primary}`, outlineOffset: 2 },
-  "& img": { display: "block", width: "100%", height: "100%", objectFit: "cover" },
-  "& span": {
-    position: "absolute", insetBlockEnd: 2, insetInlineStart: 2,
-    borderRadius: theme.spacing(0.75), paddingInline: theme.spacing(0.5),
-    background: theme.palette.background.paper, color: theme.palette.text.primary,
-    fontSize: theme.typography.pxToRem(11), fontWeight: 700,
-  },
-}));
-
 export const DraftActions = styled("div")(({ theme }) => ({
   display: "flex",
   flexWrap: "wrap",
@@ -118,3 +105,15 @@ export const DraftActions = styled("div")(({ theme }) => ({
   "& button": { minHeight: 44 },
   [theme.breakpoints.down("sm")]: { "& button": { flexGrow: 1 } },
 }));
+
+export const detailErrorAlertSx = {
+  minWidth: 0,
+  flexWrap: { xs: "wrap", sm: "nowrap" },
+  "& .MuiAlert-message": { minWidth: 0, overflowWrap: "anywhere" },
+  "& .MuiAlert-action": {
+    p: 0,
+    ml: { xs: 0, sm: "auto" },
+    width: { xs: "100%", sm: "auto" },
+    "& > button": { width: { xs: "100%", sm: "auto" }, minHeight: 44 },
+  },
+} as const;

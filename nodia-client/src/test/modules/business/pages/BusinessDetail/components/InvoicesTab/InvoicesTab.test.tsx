@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -115,8 +115,10 @@ const createTestQueryClient = () =>
     },
   });
 
+const activeClients: QueryClient[] = [];
 const renderWithClient = (ui: ReactElement) => {
   const queryClient = createTestQueryClient();
+  activeClients.push(queryClient);
   return render(
     <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
   );
@@ -127,7 +129,14 @@ const mockMobile = () => vi.spyOn(window, "matchMedia").mockImplementation((quer
   matches: query.includes("599.95"), media: query, onchange: null,
   addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn(),
 }));
-afterEach(() => vi.restoreAllMocks());
+afterEach(async () => {
+  cleanup();
+  for (const client of activeClients.splice(0)) {
+    await client.cancelQueries();
+    client.clear();
+  }
+  vi.restoreAllMocks();
+});
 
 describe("InvoicesTab Component", () => {
   const user = userEvent.setup();
@@ -156,10 +165,10 @@ describe("InvoicesTab Component", () => {
       data: mockProviders,
       meta: { total_items: 1, page: 1, limit: 100, total_pages: 1 },
     });
-    vi.mocked(businessServices.getInvoices).mockResolvedValue({
-      data: mockInvoices,
+    vi.mocked(businessServices.getInvoices).mockImplementation(async (params) => ({
+      data: mockInvoices.map((invoice) => ({ ...invoice, business_id: params?.q?.business_id_eq ?? invoice.business_id })),
       meta: { total_items: 2, page: 1, limit: 100, total_pages: 1 },
-    });
+    }));
   });
 
   it("renders table with both manual and analyzed invoices", async () => {
@@ -186,8 +195,8 @@ describe("InvoicesTab Component", () => {
     });
     renderWithClient(<InvoicesTab businessId="biz-123" />);
 
-    const row = await screen.findByRole("row", { name: /Distribuidora Mayorista/ });
-    expect(within(row).getAllByRole("cell")[0]).toHaveTextContent(/^-$/);
+    const folio = await screen.findByRole("heading", { name: "Sin folio" });
+    expect(folio).toHaveTextContent(/^-$/);
   });
 
   it("preserves the file and invoice while creating its category and recovering a receipt", async () => {
@@ -216,11 +225,11 @@ describe("InvoicesTab Component", () => {
     });
 
     // Upload an invoice file
-    const file = new File(["test pdf content"], "mi-factura.pdf", { type: "application/pdf" });
+    const file = new File(["%PDF-1.4\n%%EOF\n"], "mi-factura.pdf", { type: "application/pdf" });
     const fileInput = screen.getByTestId("invoice-file-input") as HTMLInputElement;
     await user.upload(fileInput, file);
 
-    expect(screen.getByTestId("invoice-file-selected")).toBeInTheDocument();
+    expect(await screen.findByTestId("invoice-file-selected")).toBeInTheDocument();
     expect(screen.getByText("mi-factura.pdf")).toBeInTheDocument();
 
     // Fill fields manually
@@ -234,7 +243,9 @@ describe("InvoicesTab Component", () => {
     await waitFor(() => expect(categoryButton).toBeEnabled());
     await user.click(categoryButton);
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
-    await user.type(screen.getByRole("textbox", { name: `${i18n.t("business:cash.category_name")}*` }), createdCategory.name);
+    const categoryName = screen.getByRole("textbox", { name: i18n.t("business:cash.category_name") });
+    expect(categoryName).toBeRequired();
+    await user.type(categoryName, createdCategory.name);
     await user.type(screen.getByRole("textbox", { name: i18n.t("business:description_label") }), createdCategory.description);
     await user.click(screen.getByRole("button", { name: i18n.t("core:save") }));
 
@@ -305,6 +316,20 @@ describe("InvoicesTab Component", () => {
       mockInvoices[0].id,
       { is_active: false }
     );
+  });
+
+  it("cancels the activity confirmation with Escape and restores the invoice action", async () => {
+    renderWithClient(<InvoicesTab businessId="biz-123" />);
+    const actions = await screen.findByTestId("invoice-actions-btn-inv-1");
+    await user.click(actions);
+    await user.click(screen.getByTestId("menu-item-toggle-invoice"));
+    expect(await screen.findByRole("dialog")).toBeVisible();
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(actions).toHaveFocus();
+    expect(businessServices.updateInvoice).not.toHaveBeenCalled();
   });
 
   it("opens edit invoice modal from 3-dots actions menu", async () => {
@@ -477,6 +502,7 @@ describe("InvoicesTab Component", () => {
       queryCache: new QueryCache({ onError: notifyHttpError }),
       defaultOptions: { queries: { retry: false, gcTime: 0 } },
     });
+    activeClients.push(queryClient);
     render(<QueryClientProvider client={queryClient}><InvoicesTab businessId="biz-123" /></QueryClientProvider>);
     expect(await screen.findByText("FAC-MANUAL-001")).toBeInTheDocument();
     vi.mocked(businessServices.getInvoices).mockRejectedValueOnce(new Error("unavailable"));
@@ -487,6 +513,42 @@ describe("InvoicesTab Component", () => {
     await user.click(screen.getByRole("button", { name: /Reintentar/i }));
     await waitFor(() => expect(screen.queryByRole("button", { name: /Reintentar/i })).not.toBeInTheDocument());
     expect(screen.getByText("FAC-MANUAL-001")).toBeInTheDocument();
+  });
+
+  it("hides cached invoices and their actions after a 403 and focuses the recovered catalog", async () => {
+    const client = createTestQueryClient();
+    activeClients.push(client);
+    render(<QueryClientProvider client={client}><InvoicesTab businessId="biz-123" /></QueryClientProvider>);
+    expect(await screen.findByRole("heading", { name: "FAC-MANUAL-001" })).toBeVisible();
+    vi.mocked(businessServices.getInvoices).mockRejectedValueOnce({ isAxiosError: true, response: { status: 403 } });
+    await act(async () => { await client.invalidateQueries({ queryKey: ["invoices", "list"] }); });
+    const retry = await screen.findByRole("button", { name: "Reintentar" });
+    expect(screen.queryByText("FAC-MANUAL-001")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("invoice-view-file-btn-inv-1")).not.toBeInTheDocument();
+    expect(screen.getByTestId("new-invoice-btn")).toBeDisabled();
+
+    await user.click(retry);
+
+    expect(await screen.findByText("FAC-MANUAL-001")).toBeVisible();
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Facturas", level: 2 })).toHaveFocus());
+  });
+
+  it("returns to page one when removing an applied activity filter", async () => {
+    vi.mocked(businessServices.getInvoices).mockImplementation(async (params) => ({
+      data: [{ ...mockInvoices[0], code: `PAGE-${params?.page ?? 1}` }],
+      meta: { total_items: 65, page: params?.page ?? 1, limit: params?.limit ?? 25, total_pages: 3 },
+    }));
+    renderWithClient(<InvoicesTab businessId="biz-123" />);
+    expect(await screen.findByText("PAGE-1")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: /página siguiente/i }));
+    expect(await screen.findByText("PAGE-2")).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: /quitar filtro.*activo/i }));
+
+    expect(await screen.findByText("PAGE-1")).toBeVisible();
+    expect(businessServices.getInvoices).toHaveBeenLastCalledWith(expect.objectContaining({
+      page: 1, q: expect.objectContaining({ is_active_eq: undefined }),
+    }));
   });
 
   it("queries active records by default and restores that default after clearing filters", async () => {

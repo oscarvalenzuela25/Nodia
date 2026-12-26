@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { cashCatalogIdSchema, cashCategorySchema, cashDateSchema, cashUuidSchema, cashVersionSchema, cashWriteResultSchema } from "./cashSchemas";
 import { CASH_AMOUNT_PATTERN } from "./cashValues";
+import { invoiceAttachmentMaxBytes, invoiceAttachmentMimeTypes } from "./invoiceAttachment";
 
-export const demoInvoiceFileLimit = 10 * 1024 * 1024;
-const invoiceFileMime = z.enum(["application/pdf", "image/png", "image/jpeg", "image/webp"]);
+export const demoInvoiceFileLimit = invoiceAttachmentMaxBytes;
+const invoiceFileMime = z.enum(invoiceAttachmentMimeTypes);
 const attachment = z.strictObject({
   name: z.string().min(1).max(255),
   bytes: z.instanceof(Blob).refine(value => value.size > 0 && value.size <= demoInvoiceFileLimit && invoiceFileMime.safeParse(value.type).success),

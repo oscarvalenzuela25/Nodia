@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
 import { MemoryRouter } from "react-router";
 import Home from "../../../../../modules/home/pages/Home";
+import DemoHome from "../../../../../modules/home/pages/Home/DemoHome";
 import MUIProvider from "../../../../../providers/MUIProvider";
 import useGeneralSettingsStore from "../../../../../store/generalSettings/generalSettingsStore";
 import * as authService from "../../../../../services/authorizationService";
@@ -94,10 +95,12 @@ describe("Home", () => {
   it("uses public demo links without opening authorization queries", () => {
     vi.stubEnv("VITE_DEMO_MODE", "true");
     useAuthStore.getState().logout();
-    render(<MemoryRouter><MUIProvider><Home /></MUIProvider></MemoryRouter>);
+    render(<MemoryRouter><MUIProvider><DemoHome /></MUIProvider></MemoryRouter>);
 
     expect(screen.getByRole("link", { name: i18n.t("modules:routes.business") })).toHaveAttribute("href", "/business");
     expect(screen.getByRole("link", { name: i18n.t("modules:routes.nodia_ai") })).toHaveAttribute("href", "/nodia-ai");
+    expect(screen.getByRole("link", { name: i18n.t("modules:routes.nodia_ai") })).toHaveAccessibleDescription(i18n.t("home:demo_destination.preview"));
+    expect(screen.getByRole("link", { name: i18n.t("modules:routes.business") })).not.toHaveAccessibleDescription();
     expect(screen.getByRole("link", { name: i18n.t("notifications:title") })).toHaveAttribute("href", "/notifications");
     expect(screen.getByRole("heading", { name: "Demo workspace fixture" })).toBeInTheDocument();
     expect(authService.useAuthorizationContext).not.toHaveBeenCalled();
@@ -148,6 +151,19 @@ describe("Home", () => {
     expect(
       screen.getByText(/actualmente no tienes módulos asignados/i)
     ).toBeInTheDocument();
+  });
+
+  it("treats groups without navigable destinations as empty", () => {
+    act(() => useGeneralSettingsStore.getState().setContext({
+      roles: ["reader"], actions: [],
+      modules: [{ module_group_key: "legacy", translates: [], modules: [
+        { key: "legacy_without_destination", translates: [] },
+        { key: "home_duplicate", link: "/?from=legacy", translates: [] },
+      ] }],
+    }));
+    render(<MemoryRouter><MUIProvider><Home /></MUIProvider></MemoryRouter>);
+    expect(screen.getByRole("heading", { name: i18n.t("home:no_modules_title") })).toBeVisible();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
   it("does not render description on card when module has no description", () => {

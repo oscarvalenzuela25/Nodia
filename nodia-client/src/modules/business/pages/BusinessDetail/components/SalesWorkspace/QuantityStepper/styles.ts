@@ -8,15 +8,15 @@ export const Stepper = styled(Box)({
 });
 export const ControlRow = styled(Box)(({ theme }) => ({
   display: "grid",
-  gridTemplateColumns: "var(--step-size) minmax(0, calc(var(--pos-quantity-chars) * 1ch + 8px)) var(--step-size)",
+  gridTemplateColumns: "var(--step-size) minmax(0, calc(var(--pos-quantity-chars) * 1ch + 12px)) var(--step-size)",
   gap: theme.spacing(.25), alignItems: "center", minWidth: 0,
-  fontSize: "var(--step-font-size)", fontVariantNumeric: "tabular-nums",
+  fontFamily: theme.typography.fontFamily, fontSize: "var(--step-font-size)", fontVariantNumeric: "tabular-nums",
 }));
 export const StepButton = styled(Button)(({ theme, variant }) => {
   const increment = variant === "contained";
   return {
     minWidth: "var(--step-size)", width: "var(--step-size)", height: "var(--step-size)", minHeight: 0,
-    padding: 0, borderRadius: theme.spacing(1), boxShadow: "none",
+    padding: 0, borderRadius: theme.shape.borderRadius, boxShadow: "none",
     color: increment ? theme.palette.primary.main : theme.palette.text.secondary,
     backgroundColor: increment ? alpha(theme.palette.primary.main, .16) : alpha(theme.palette.text.primary, .04),
     border: `1px solid ${increment ? alpha(theme.palette.primary.main, .55) : alpha(theme.palette.text.secondary, .45)}`,
@@ -28,11 +28,11 @@ export const StepButton = styled(Button)(({ theme, variant }) => {
 });
 export const InputArea = styled(Box)({
   minWidth: 0, width: "100%",
-  "& .MuiOutlinedInput-root": {
+  "&& .MuiOutlinedInput-root": {
     height: "var(--step-size)", backgroundColor: "transparent",
     "&:not(:hover):not(.Mui-focused):not(.Mui-error) fieldset": { borderColor: "transparent" },
   },
-  "& .MuiOutlinedInput-input": {
+  "&& .MuiOutlinedInput-input": {
     boxSizing: "border-box", width: "100%", height: "100%", textAlign: "center",
     fontSize: "var(--step-font-size)", fontVariantNumeric: "tabular-nums", fontWeight: 700, padding: "0 4px",
   },

@@ -1,4 +1,13 @@
-import { Stack, styled } from "@mui/material";
+import { Box, Stack, styled } from "@mui/material";
+
+export const PriceRuleSource = styled(Box)(({ theme }) => ({
+  overflowWrap: "anywhere",
+  ...(theme.editorial && {
+    paddingBlockEnd: theme.spacing(1.5),
+    borderBlockEnd: `1px solid ${theme.palette.divider}`,
+    fontVariantNumeric: "tabular-nums",
+  }),
+}));
 
 export const PriceRuleActions = styled(Stack)(({ theme }) => ({
   gap: theme.spacing(2),

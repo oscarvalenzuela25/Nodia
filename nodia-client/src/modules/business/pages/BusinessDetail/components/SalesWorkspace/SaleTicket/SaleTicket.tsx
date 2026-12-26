@@ -11,6 +11,6 @@ export default function SaleTicket({ ticket }: { ticket: SaleTicketModel }) {
       <AmountRow><QuantityPrice><span>{line.quantity}</span><span>×</span><span>{line.unitPrice}</span></QuantityPrice><strong>{line.subtotal}</strong></AmountRow>
     </li>)}</ul>}
     <Total><span>{ticket.totalLabel}</span><span>{ticket.total}</span></Total>
-    <footer><p>{ticket.paymentLabel}: {ticket.paymentMethod}</p><p>{ticket.footer}</p></footer>
+    <footer><p>{ticket.paymentLabel}: {ticket.paymentMethod}</p>{ticket.footer && <p>{ticket.footer}</p>}</footer>
   </Paper>;
 }

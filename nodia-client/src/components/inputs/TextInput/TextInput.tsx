@@ -1,6 +1,7 @@
 import type { FC } from "react";
 import { useId } from "react";
 import { Box } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import type { TextInputProps } from "./types";
 import {
   InputContainer,
@@ -28,8 +29,10 @@ const TextInput: FC<TextInputProps> = ({
   "aria-describedby": ariaDescribedBy,
   id,
   name,
+  inputElementRef,
   fullWidth = true,
   autoFocus = false,
+  autoComplete,
   multiline = false,
   rows,
   minRows,
@@ -38,6 +41,7 @@ const TextInput: FC<TextInputProps> = ({
   dataTestId,
 }) => {
   const generatedId = useId();
+  const theme = useTheme();
   const inputId = id ?? generatedId;
   const testId = dataTestIdProp ?? dataTestId;
 
@@ -47,7 +51,7 @@ const TextInput: FC<TextInputProps> = ({
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, minWidth: 0 }}>
           <LabelTypography htmlFor={inputId}>
             {label}
-            {required && <RequiredStar>*</RequiredStar>}
+            {required && <RequiredStar aria-hidden>*</RequiredStar>}
           </LabelTypography>
           {labelAdornment}
         </Box>
@@ -63,9 +67,18 @@ const TextInput: FC<TextInputProps> = ({
         disabled={disabled}
         error={error}
         helperText={helperText}
-        slotProps={{ input: { endAdornment }, htmlInput: { onFocus, onKeyDown, inputMode, ...(ariaDescribedBy ? { "aria-describedby": ariaDescribedBy } : {}) } }}
+        slotProps={{
+          input: { endAdornment },
+          htmlInput: {
+            ref: inputElementRef, onFocus, onKeyDown, inputMode,
+            "aria-required": required || undefined,
+            required: theme.editorial && required,
+            ...(ariaDescribedBy ? { "aria-describedby": ariaDescribedBy } : {}),
+          },
+        }}
         fullWidth
         autoFocus={autoFocus}
+        autoComplete={autoComplete}
         variant="outlined"
         multiline={multiline}
         rows={rows}

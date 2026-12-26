@@ -10,6 +10,8 @@ import { offlineStudyGrantSnapshot, sameOfflineStudyScope, type OfflineStudyScop
 import { hasUnexpiredAccessToken, requestOfflineTeacher } from "../infrastructure/offlineTeacherTransport";
 import { syncOfflineReadingProgress } from "../infrastructure/syncOfflineReading";
 import { createReadingProgressView } from "./readingProgressView";
+import { applyReaderAppearance } from "./appearance";
+import { readerPaletteKey } from "../../../theme/readerPaletteKey";
 
 function getLanguage(): "en" | "es" {
   try {
@@ -21,6 +23,7 @@ function getLanguage(): "en" | "es" {
 }
 
 const language = getLanguage();
+applyReaderAppearance();
 const text = language === "en" ? english : spanish;
 const checking = document.querySelector<HTMLParagraphElement>("#checking")!;
 const message = document.querySelector<HTMLParagraphElement>("#message")!;
@@ -315,6 +318,8 @@ retry.onclick = () => { void render({ focusHeading: true }).then(syncReading); }
 window.addEventListener("hashchange", () => { void render({ focusHeading: true }); });
 window.addEventListener("pageshow", (event) => { if (event.persisted) reconnect(); });
 window.addEventListener("pagehide", clearView);
+window.addEventListener("storage", (event) => { if (event.key === null || event.key === readerPaletteKey) applyReaderAppearance(); });
+window.addEventListener("focus", applyReaderAppearance);
 window.addEventListener("online", reconnect);
 window.addEventListener("offline", refresh);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });

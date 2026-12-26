@@ -1,3 +1,5 @@
+export type ActionScope = "system" | "business";
+
 export type TranslateItem = {
   key: string;
   es: string;

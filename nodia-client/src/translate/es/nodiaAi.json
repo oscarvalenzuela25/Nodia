@@ -880,6 +880,7 @@
     "error": "No se pudo completar la solicitud. El formulario conserva tus datos para revisarlos.",
     "uncertain": "El resultado es incierto. Consulta el estado antes de intentar otra acción; no se repetirá automáticamente.",
     "unavailable": "No hay un flujo seguro cargado. Consulta su estado para continuar.",
+    "loading": "Consultando el estado del flujo seguro…",
     "provider": "Conexión: {{id}}",
     "key": "Credencial: {{id}}",
     "expires": "Vence: {{date}}",

@@ -39,6 +39,7 @@ function ApplicationDocumentsEditor({ view, owner, version, revision, onDenial }
   const { t } = useTranslation("nodiaCv");
   const heading = useId();
   const inputRef = useRef<HTMLInputElement>(null);
+  const attachButton = useRef<HTMLButtonElement>(null);
   const requestRef = useRef<AbortController | null>(null);
   const attachmentRead = useRef(0);
   const downloads = useRef(new Map<string, number>());
@@ -153,6 +154,7 @@ function ApplicationDocumentsEditor({ view, owner, version, revision, onDenial }
   };
 
   const removeAttachment = () => {
+    attachButton.current?.focus();
     setAttachment(null);
     setAttachmentError(false);
     sileo.success({ title: t("application_documents.removed") });
@@ -186,7 +188,9 @@ function ApplicationDocumentsEditor({ view, owner, version, revision, onDenial }
 
   if (denied) return <Alert severity="error">{t("application_documents.access_denied")}</Alert>;
   return (
-    <Paper component="section" aria-labelledby={heading} variant="outlined" sx={{ p: 2 }}>
+    <Paper component="section" aria-labelledby={heading} variant="outlined" sx={theme => theme.editorial
+      ? { pt: 2, border: 0, borderTop: 1, borderColor: "divider", borderRadius: 0, bgcolor: "transparent" }
+      : { p: 2 }}>
       <Stack spacing={1.5} useFlexGap>
         <Typography id={heading} component="h2" variant="h6">{t("application_documents.title")}</Typography>
         <Typography variant="body2" color="text.secondary">{t("application_documents.temporary")}</Typography>
@@ -196,7 +200,7 @@ function ApplicationDocumentsEditor({ view, owner, version, revision, onDenial }
             <Stack spacing={1} sx={{ alignItems: { sm: "flex-start" } }}>
               <input ref={inputRef} hidden type="file" accept=".pdf,application/pdf"
                 aria-label={t("application_documents.attach")} onChange={(event) => void readAttachment(event)} />
-              <Button variant="outlined" startIcon={<AttachFileOutlined />} disabled={busy}
+              <Button ref={attachButton} variant="outlined" startIcon={<AttachFileOutlined />} disabled={busy}
                 loading={readingAttachment} sx={documentAction}
                 onClick={() => inputRef.current?.click()}>{t("application_documents.attach")}</Button>
               {attachmentError && <Alert severity="error">{t("application_documents.invalid_attachment")}</Alert>}
