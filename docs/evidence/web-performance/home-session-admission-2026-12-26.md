@@ -100,3 +100,23 @@ La prueba de admisión comprueba el primer montaje
 programado, el borrador inerte durante una caída y la retirada
 síncrona de la vista al reemplazar al actor. Otra comprueba el retorno
 a Inicio con el mismo actor validado y sin remonte de la vista.
+
+## Correcciones en la integración
+
+En el PR 299, la prueba de Contactos empezó a escribir antes de
+que el editor devolviera el foco a Gestionar proveedores. Se
+reprodujo la pérdida del término en `P` al retener ese frame.
+La prueba espera el foco y pega el término antes de forzar el
+fallo del chunk. Mantiene las comprobaciones del término, el ID,
+la lista, el reintento y el alta única.
+
+En Checklist, si el error de lectura llega a la fila antes que a
+la alerta compartida, se conserva la restauración pendiente hasta
+que aparezca el reintento de lectura. La prueba retiene y libera
+las notificaciones de React Query. Verifica foco, un solo GET de
+reintento y otra escritura únicamente por acción explícita.
+Pasaron 22 pruebas de estos recorridos y de Ficha de producto
+con `CI=true` y dos workers. La comparación de los 24 recursos
+descargados por Inicio entre ambos builds detectó nueve idénticos
+y quince con diferencias solo de nombres de assets con hash.
+`.tmp/plan37-audit/tbt-200-pr-final-asset-comparison.json`.

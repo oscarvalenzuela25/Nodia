@@ -212,8 +212,10 @@ describe("ProvidersTab Component", () => {
 
   it("keeps the provider list and search after a contacts chunk failure, then retries without recreating the supplier", async () => {
     await createProviderThroughForm();
+    await waitFor(() => expect(screen.getByTestId("manage-providers-btn")).toHaveFocus());
     const search = screen.getByPlaceholderText("Buscar proveedores por nombre o ID...");
-    await user.type(search, "Proveedor");
+    await user.click(search);
+    await user.paste("Proveedor");
     await waitFor(() => expect(businessServices.getProviders).toHaveBeenLastCalledWith(expect.objectContaining({
       q: expect.objectContaining({ search: "Proveedor" }),
     })));

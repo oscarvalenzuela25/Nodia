@@ -255,9 +255,11 @@ function ChecklistItem({ scope, listId, item, querying, confirmedReads, hasReadE
   const busy = mark.isPending || recovering;
   useLayoutEffect(() => {
     if (busy || querying || inFlight.current || !restoreFocus.current) return;
+    // The failed read can reach the row before the query observer publishes the shared alert.
+    if (waitingForRead && !hasReadError) return;
     restoreFocus.current(checkbox.current?.disabled ? retryButton.current : checkbox.current, checkbox.current);
     restoreFocus.current = undefined;
-  }, [busy, querying, settled]);
+  }, [busy, querying, settled, waitingForRead, hasReadError]);
   useLayoutEffect(() => () => { restoreFocus.current?.(null); }, []);
 
   return <CheckRow ref={rowElement}>

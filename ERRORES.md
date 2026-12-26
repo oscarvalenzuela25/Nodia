@@ -256,6 +256,15 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
 - **Prevención.** Cruzar 599/600 px en ambos sentidos con el menú
   abierto, recuperar un 503 y volver al proveedor. Verificar
   teclado, filtro y borrador. [Recibo](docs/evidence/nodia-client-editorial-market-providers-contacts-20261225.md).
+- **Fallo de preparación en CI del PR 299.** El caso de recuperación
+  de Contactos falló antes de abrir Contactos. La búsqueda contenía
+  `P` y la prueba esperaba una consulta con `Proveedor`. El escenario
+  empezaba a teclear apenas desaparecía el diálogo, sin esperar
+  el retorno del foco al disparador en el siguiente frame. Al retener
+  ese frame hasta la primera letra, la prueba reprodujo el fallo
+  original en tres corridas. La preparación ahora espera el foco
+  en Gestionar proveedores y pega el término. Conserva las aserciones
+  de búsqueda, alerta, reintento e identidad del proveedor.
 
 ## CLIENT-UI-15 · El editor de proveedor permitía cerrar un envío y el CSV perdía el foco
 
@@ -393,6 +402,16 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
   intención explícita antes de otro PUT. Copiar una partida marcada y
   cotejar cantidad y orden en ambos idiomas.
   [Recibo](docs/evidence/nodia-client-editorial-market-lists-20261225.md).
+- **Regresión de foco reproducida antes de integrar.** La prueba del
+  409 seguido de una lectura fallida esperaba el botón Reintentar
+  de la alerta de lectura, pero MUI enfocaba el panel del drawer.
+  La fila podía publicar el fallo antes que el observador de la
+  consulta. Su botón Reintentar transitorio recibía el foco y
+  desaparecía al aparecer la alerta de lectura del Checklist.
+  La fila espera esa alerta antes de restaurar el foco. Una
+  regresión automatizada retiene esa notificación hasta después
+  de un frame y verifica el foco, una sola lectura de reintento
+  y una nueva escritura solo por acción explícita.
 
 ## CLIENT-UI-21 · Punto de venta perdía el foco de teclado y dejaba el cobro fuera de alcance inicial
 

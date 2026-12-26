@@ -1,5 +1,5 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor } from "@testing-library/react";
+import { defaultScheduler, notifyManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ListChecklist from "../../../../../../../modules/business/pages/BusinessDetail/components/ListsTab/ListChecklist";
@@ -92,9 +92,23 @@ describe("shopping checklist focus recovery", () => {
     const user = userEvent.setup();
     const checkbox = await screen.findByRole("checkbox", { name: "Arroz" });
     checkbox.focus();
-    await user.keyboard(" ");
+
+    const notifications: Array<() => void> = [];
+    notifyManager.setScheduler(callback => notifications.push(callback));
+    try {
+      await user.keyboard(" ");
+      const rowRetry = await screen.findByRole("button", { name: "Reintentar" });
+      expect(rowRetry.closest("[data-checklist-read-error]")).toBeNull();
+      await act(async () => {
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      });
+    } finally {
+      notifyManager.setScheduler(defaultScheduler);
+      await act(async () => notifications.splice(0).forEach(callback => callback()));
+    }
 
     const retryRead = await screen.findByRole("button", { name: "Reintentar" });
+    expect(retryRead.closest("[data-checklist-read-error]")).not.toBeNull();
     await waitFor(() => expect(retryRead).toHaveFocus());
     expect(checkbox).toBeDisabled();
     expect(checkbox).not.toBeChecked();
