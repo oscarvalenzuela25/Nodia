@@ -1,5 +1,4 @@
 import type { FC } from "react";
-import { TABLE_PANEL_RADIUS } from "../../../theme/tablePanel";
 import {
   Paper,
   Table,
@@ -154,55 +153,49 @@ export const TableSkeleton: FC<TableSkeletonProps> = ({
       : columns;
 
   return (
-    <Paper
+    <TableContainer
+      component={Paper}
+      elevation={0}
       data-testid="table-skeleton"
-      sx={{
-        borderRadius: TABLE_PANEL_RADIUS,
-        border: (theme) => `1px solid ${theme.palette.divider}`,
-        boxShadow: "none",
-        overflow: "hidden",
-        ...paperSx,
-      }}
+      sx={paperSx}
     >
-      <TableContainer>
-        <Table>
-          {showHeader && (
-            <TableHead>
-              <TableRow>
-                {normalizedColumns.map((col, idx) => (
-                  <TableCell
-                    key={`skeleton-th-${idx}`}
-                    align={col.align ?? "left"}
-                    sx={{
-                      width: col.width,
-                      fontWeight: 600,
-                    }}
-                  >
-                    {col.header ? (
-                      col.header
-                    ) : (
-                      <Skeleton
-                        variant="text"
-                        width={col.width ? "60%" : "70%"}
-                        height={20}
-                        sx={{
-                          mx: col.align === "center" ? "auto" : undefined,
-                          ml: col.align === "right" ? "auto" : undefined,
-                        }}
-                        animation="wave"
-                      />
-                    )}
-                  </TableCell>
-                ))}
-              </TableRow>
-            </TableHead>
-          )}
-          <TableBody>
-            <TableSkeletonRows columns={normalizedColumns} rows={rows} />
-          </TableBody>
-        </Table>
-      </TableContainer>
-    </Paper>
+      <Table>
+        {showHeader && (
+          <TableHead>
+            <TableRow>
+              {normalizedColumns.map((col, idx) => (
+                <TableCell
+                  key={`skeleton-th-${idx}`}
+                  align={col.align ?? "left"}
+                  sx={{
+                    width: col.width,
+                    fontWeight: 600,
+                  }}
+                >
+                  {col.header ? (
+                    col.header
+                  ) : (
+                    <Skeleton
+                      variant="text"
+                      width={col.width ? "60%" : "70%"}
+                      height={20}
+                      sx={{
+                        mx: col.align === "center" ? "auto" : undefined,
+                        ml: col.align === "right" ? "auto" : undefined,
+                      }}
+                      animation="wave"
+                    />
+                  )}
+                </TableCell>
+              ))}
+            </TableRow>
+          </TableHead>
+        )}
+        <TableBody>
+          <TableSkeletonRows columns={normalizedColumns} rows={rows} />
+        </TableBody>
+      </Table>
+    </TableContainer>
   );
 };
 

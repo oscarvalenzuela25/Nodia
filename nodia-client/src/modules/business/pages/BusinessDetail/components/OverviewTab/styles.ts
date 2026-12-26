@@ -73,12 +73,6 @@ export const OverviewInvoiceScroll = styled(TableContainer)(({ theme }) => {
       "&:hover": { backgroundColor: alpha(thumb, 0.35) },
     },
     "&::-webkit-scrollbar-button": { display: "none !important", width: 0, height: 0 },
-    "& .MuiTableCell-root": { borderColor: theme.palette.divider },
-    "& .MuiTableCell-head": {
-      color: theme.palette.text.primary,
-      backgroundColor: theme.palette.background.default,
-      fontWeight: 600,
-      whiteSpace: "nowrap",
-    },
+    "& .MuiTableCell-head": { whiteSpace: "nowrap" },
   };
 });

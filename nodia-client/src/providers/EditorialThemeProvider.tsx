@@ -17,7 +17,7 @@ export default function EditorialThemeProvider({ children, enabled = true }: Pro
   const mode = useThemeStore((state) => state.themeType);
   const theme = useMemo(() => {
     if (!enabled || outerTheme.editorial) return outerTheme;
-    const editorialTheme = createNodiaTheme(themeId, mode, direction, { editorial: true });
+    const editorialTheme = createNodiaTheme(themeId, mode, direction, { editorial: true, compactTables: true });
     editorialTheme.editorial = true;
     return editorialTheme;
   }, [enabled, outerTheme, themeId, mode, direction]);

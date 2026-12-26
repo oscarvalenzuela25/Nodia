@@ -1,7 +1,6 @@
 import { Alert, Button, GlobalStyles, Stack, Typography } from "@mui/material";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SectionPanel } from "../styles";
 import { browserZone } from "./dates";
 import { FinanceCases } from "./FinanceCases";
 import { FinanceImports } from "./FinanceImports";
@@ -17,7 +16,7 @@ export function FinanceReconciliationView(props: FinanceProps) {
   const timeZone = props.timeZone ?? browserZone();
   const current = canRead ? view : "imports";
   return (
-    <SectionPanel variant="outlined">
+    <Stack spacing={2} sx={{ minWidth: 0 }}>
       <GlobalStyles styles={reconciliationNotificationStyles} />
       <Typography component="h3" variant="h6">{t("business:ecommerce.finance_reconciliation_heading")}</Typography>
       {canRead && (
@@ -40,6 +39,6 @@ export function FinanceReconciliationView(props: FinanceProps) {
             openCases={id => { setImportId(id); setView("cases"); }} />}
         </Stack>
       ) : <Alert severity="info">{t("business:ecommerce.finance_read_required")}</Alert>}
-    </SectionPanel>
+    </Stack>
   );
 }

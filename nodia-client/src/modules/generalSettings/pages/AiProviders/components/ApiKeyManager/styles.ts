@@ -34,13 +34,6 @@ export const Toolbar = styled(Box)(({ theme }) => ({
 export const KeyTable = styled(Table)(({ theme }) => ({
   minWidth: 650,
   tableLayout: "fixed",
-  "& thead .MuiTableCell-root": {
-    backgroundColor: theme.palette.background.default,
-    color: theme.palette.text.secondary,
-    fontSize: theme.typography.pxToRem(13),
-    fontWeight: 600,
-    verticalAlign: "middle",
-  },
   "& th[scope='row']": { color: theme.palette.text.primary, fontWeight: 600 },
   "& td:nth-last-of-type(-n + 2), & thead th:nth-last-of-type(-n + 2)": {
     paddingInline: theme.spacing(0.5),

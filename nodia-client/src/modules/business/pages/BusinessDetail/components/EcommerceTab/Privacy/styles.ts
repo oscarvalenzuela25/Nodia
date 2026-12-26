@@ -4,10 +4,6 @@ export const RequestsTableContainer = styled(TableContainer)(({ theme }) => {
   const tint = theme.palette.mode === "dark" ? theme.palette.common.white : theme.palette.common.black;
   const thumb = alpha(tint, 0.2);
   return {
-    borderWidth: 1,
-    borderStyle: "solid",
-    borderColor: theme.palette.divider,
-    borderRadius: theme.shape.borderRadius,
     scrollbarWidth: "thin",
     scrollbarColor: thumb + " transparent",
     "&::-webkit-scrollbar": { width: 6, height: 6 },

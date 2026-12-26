@@ -39,7 +39,6 @@ export function FinanceLedger<Item>({ rows, rowId, columns, title, action }: {
   ) : (
     <TableContainer role="region" aria-label={title} tabIndex={0} sx={theme => ({
       overflowX: "auto",
-      border: 1, borderRadius: 2, borderColor: "divider",
       scrollbarWidth: "thin",
       scrollbarColor: alpha(theme.palette.mode === "dark" ? "#fff" : "#000", 0.2) + " transparent",
       "&::-webkit-scrollbar": { height: 6, width: 6 },

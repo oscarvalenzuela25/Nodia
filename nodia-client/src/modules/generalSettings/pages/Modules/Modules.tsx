@@ -1067,7 +1067,7 @@ const ModulesPage: FC = () => {
 
           <Collapse id="module-catalog-group-content" in={groupsExpanded} timeout={reducedMotion ? 0 : undefined}>
             {!isOrdering && (
-              <GroupToolbar sx={{ mb: 1.5 }}>
+              <GroupToolbar>
                 <InputSearch
                   variant="outlined"
                   value={searchTermGroups}
@@ -1202,7 +1202,7 @@ const ModulesPage: FC = () => {
       {renderModules && (
         <CatalogSection aria-labelledby={moduleHeading}>
           <CatalogSectionTitle id={moduleHeading} tabIndex={-1}>{t("modules:catalog_title")}</CatalogSectionTitle>
-          {!isOrdering && <CatalogToolbar sx={{ mb: 0 }}>
+          {!isOrdering && <CatalogToolbar sx={{ marginBlockEnd: 0 }}>
               <InputSearch
                 variant="outlined"
                 value={searchTerm}
@@ -1254,7 +1254,7 @@ const ModulesPage: FC = () => {
           </CatalogToolbar>}
 
           {!isOrdering && activeFiltersCount > 0 && (
-            <CatalogFilters sx={{ mb: 0 }}>
+            <CatalogFilters sx={{ marginBlockEnd: 0 }}>
               {appliedFilterKeys.map((key) => {
                 const option = keyFilterOptions.find((entry) => entry.value === key);
                 return <FilterChips key={key} disabled={isCrudBusyModules} label={t("modules:filter_chips.key", { value: option?.label ?? key })}

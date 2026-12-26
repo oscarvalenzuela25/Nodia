@@ -1,5 +1,5 @@
 import { useId, useState, type Ref } from "react";
-import { Box, IconButton, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography } from "@mui/material";
+import { Box, IconButton, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Tooltip, Typography } from "@mui/material";
 import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import MobileRecordCard from "../../../../components/MobileRecordCard";
 import useAuthStore from "../../../../store/authStore";
 import CvLinkedInContentEntry from "../CvLinkedInContentDialog/CvLinkedInContentEntry";
+import { cvTableFrame } from "../CvPageNavigation/styles";
 import type { ProfileSummary } from "../../infrastructure/profileSchema";
 import { findProfileAction, profileActionId, type ProfileAction } from "./profileActions";
 
@@ -50,7 +51,8 @@ export default function ProfilesList({ data, page, pages, disabled, demo = false
     });
   };
   return (
-    <Stack ref={ref} id={id} tabIndex={-1} spacing={1.5} sx={{ minWidth: 0 }}>
+    <Stack ref={ref} id={id} tabIndex={-1} spacing={narrow ? 1.5 : 0}
+      sx={narrow ? { minWidth: 0 } : cvTableFrame}>
       {narrow ? (
         <Stack component="ul" spacing={1.5} sx={{ m: 0, p: 0, listStyle: "none" }}>
           {data.map(profile => (
@@ -74,15 +76,7 @@ export default function ProfilesList({ data, page, pages, disabled, demo = false
           ))}
         </Stack>
       ) : (
-        <TableContainer component={Paper} variant="outlined" sx={theme => ({
-          maxWidth: "100%",
-          ...(theme.editorial && {
-            borderWidth: "1px 0 0", borderRadius: 0, bgcolor: "transparent",
-            "& .MuiTableHead-root, & .MuiTableHead-root .MuiTableCell-head": {
-              bgcolor: "background.default", color: "text.primary", borderColor: "divider", fontWeight: 600,
-            },
-          }),
-        })}>
+        <TableContainer>
           <Table aria-label={t("profiles_title")}>
             <TableHead>
               <TableRow>

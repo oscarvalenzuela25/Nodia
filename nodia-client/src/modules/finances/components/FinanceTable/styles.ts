@@ -1,5 +1,6 @@
 import { Box, Button, TableContainer, TablePagination } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
+import { compactTableColors, compactTableFrame } from "@nodia/ui-preferences/theme";
 import { TABLE_PANEL_RADIUS } from "../../../../theme/tablePanel";
 
 export const TableHeading = styled(Box)(({ theme }) => ({
@@ -8,7 +9,6 @@ export const TableHeading = styled(Box)(({ theme }) => ({
   justifyContent: "space-between",
   flexWrap: "wrap",
   gap: theme.spacing(1, 2),
-  marginBlockEnd: theme.spacing(2),
   [theme.breakpoints.down("sm")]: {
     alignItems: "stretch",
     flexDirection: "column",
@@ -21,7 +21,6 @@ export const TableTopBar = styled(Box)(({ theme }) => ({
   justifyContent: "space-between",
   alignItems: "center",
   gap: theme.spacing(2),
-  marginBottom: theme.spacing(2.5),
   flexWrap: "wrap",
   [theme.breakpoints.down("sm")]: {
     flexDirection: "column",
@@ -39,9 +38,9 @@ export const CreateButton = styled(Button)(({ theme }) => ({
 export const TablePanel = styled(Box)(({ theme }) => ({
   position: "relative",
   minWidth: 0,
-  marginBlockStart: theme.spacing(1.5),
   "&:focus-visible": { outline: "2px solid CanvasText", outlineOffset: 2 },
-  ...(theme.editorial ? {
+  "&:not([data-card-layout])": compactTableFrame(theme),
+  "&[data-card-layout]": theme.editorial ? {
     borderBlockStart: `1px solid ${theme.palette.divider}`,
   } : {
     border: `1px solid ${theme.palette.border?.default ?? theme.palette.divider}`,
@@ -49,7 +48,7 @@ export const TablePanel = styled(Box)(({ theme }) => ({
     overflow: "hidden",
     backgroundColor: theme.palette.background.paper,
     boxShadow: theme.shadows[2],
-  }),
+  },
 }));
 
 export const ResponsivePagination = styled(TablePagination)<{
@@ -57,6 +56,7 @@ export const ResponsivePagination = styled(TablePagination)<{
 }>({});
 
 export const ScrollContainer = styled(TableContainer)(({ theme }) => {
+  const { surface, header, divider } = compactTableColors(theme);
   const thumb = alpha(
     theme.palette.mode === "dark" ? "#ffffff" : "#000000",
     0.2,
@@ -72,18 +72,14 @@ export const ScrollContainer = styled(TableContainer)(({ theme }) => {
         verticalAlign: "middle",
         fontVariantNumeric: "tabular-nums",
       },
-      "&& .MuiTableCell-head": {
-        color: theme.palette.text.primary,
-        backgroundColor: theme.palette.background.default,
-        fontWeight: 600,
-      },
       "& .MuiTableCell-root[data-finance-actions]": {
         position: "sticky",
         insetInlineEnd: 0,
-        borderInlineStart: `1px solid ${theme.palette.divider}`,
-        backgroundColor: theme.palette.background.default,
+        borderInlineStart: `1px solid ${divider}`,
+        backgroundColor: surface,
         zIndex: 1,
         whiteSpace: "nowrap",
+        "&.MuiTableCell-head": { backgroundColor: header },
       },
     }),
     scrollbarWidth: "thin",

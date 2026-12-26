@@ -208,7 +208,6 @@ export default function DemoProductsTab({ businessId, invoiceGate }: { businessI
     disabled={busy} onClick={() => open({ kind: "create" }, createId)}>{t("business:add_single_product")}</Button>;
   const Toolbar = editorial ? EditorialCatalogToolbar : CatalogToolbar;
   const Root = editorial ? ProductCatalog : Stack;
-  const Results = editorial ? ProductCatalogResults : Stack;
   const TableScroll = editorial ? ProductCatalogTableScroll : TableContainer;
   const align = editorial ? "right" : "inherit";
   const resultLabel = t("business:tab_products");
@@ -238,7 +237,7 @@ export default function DemoProductsTab({ businessId, invoiceGate }: { businessI
   </Filter>;
 
   return (
-    <Root ref={catalog} {...(!editorial && { spacing: 2 })} sx={editorial ? { rowGap: 1.5 } : { minWidth: 0 }}>
+    <Root ref={catalog} {...(!editorial && { spacing: 2 })} sx={editorial ? { rowGap: { xs: 1.5, sm: 2 } } : { minWidth: 0 }}>
       {editorial && <ProductCatalogHeading ref={heading} tabIndex={-1}>{resultLabel}</ProductCatalogHeading>}
       <Toolbar>
         {searchInput}
@@ -260,7 +259,7 @@ export default function DemoProductsTab({ businessId, invoiceGate }: { businessI
       <QueryErrorAlert isError={products.isError} isFetching={products.isFetching} onRetry={products.refetch} />
       {products.isFetching && !products.isPending && <LinearProgress />}
       <Skeleton loading={products.isPending} name="demo-business-products">
-        <Results {...(!editorial && { spacing: 1 })}>
+        <ProductCatalogResults sx={!editorial ? { display: "grid", rowGap: { xs: 1, sm: 0 } } : undefined}>
           {products.isPending && <Paper variant="outlined" sx={{ minHeight: 164 }} />}
           {!products.isPending && !products.isError && rows.length === 0 && (
             <Alert severity="info">{t("business:products_empty_title")}</Alert>
@@ -282,9 +281,7 @@ export default function DemoProductsTab({ businessId, invoiceGate }: { businessI
               />
             ))}</Stack>
           ) : (
-            <TableScroll {...(editorial
-              ? { tabIndex: 0, role: "region", "aria-label": resultLabel }
-              : { component: Paper, variant: "outlined", sx: { overflowX: "auto" } })}>
+            <TableScroll {...(editorial && { tabIndex: 0, role: "region", "aria-label": resultLabel })}>
               <Table size="small" aria-label={t("business:manage_products")} sx={{ minWidth: 650 }}>
                 <TableHead><TableRow>
                   <TableCell scope="col">{t("business:product_name")}</TableCell>
@@ -326,7 +323,7 @@ export default function DemoProductsTab({ businessId, invoiceGate }: { businessI
               labelDisplayedRows: ({ from, to, count }: { from: number; to: number; count: number }) => t("core:displayed_rows", { from, to, count }),
               getItemAriaLabel: (kind: "first" | "last" | "next" | "previous") => t("core:pagination.page_" + kind),
             })} />}
-        </Results>
+        </ProductCatalogResults>
       </Skeleton>
       {editor?.kind === "history" && editor.product.business_id === businessId && (
         <ProductHistoryDrawer key={editor.product.id} product={editor.product} onClose={close} />

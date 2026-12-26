@@ -8,7 +8,7 @@ import { StoreReadFeedback } from "../StoreReadFeedback";
 import { useOperationQuery } from "../hooks/useOperationQuery";
 import { operationKeys } from "../infrastructure/operationServices";
 import { isEcommerceAccessError } from "../infrastructure/services";
-import { CardActions, FieldGrid } from "../styles";
+import { CardActions, FieldGrid, TableResults } from "../styles";
 import type { StoreScope } from "../types";
 import { OpenPrivacyDialog, PrivacyTransitionDialog } from "./PrivacyDialogs";
 import { PrivacyCase, PrivacyRecords } from "./PrivacyRecords";
@@ -126,18 +126,20 @@ export function PrivacyView({ scope, busy, capabilities }: {
             onChange={value => updateFilters({ ...filters, state: privacyStates.find(state => state === value) })} />
         </FieldGrid>
         <StoreReadFeedback error={list.error} loading={list.isLoading} fetching={list.isFetching} retry={list.refetch} />
-        {page && (page.items.length
-          ? <PrivacyRecords items={page.items} disabled={controlsDisabled} date={date} actionId={actionId} open={id => {
-            returnFocus.current = actionId(id);
-            setSelection(id);
-          }} />
-          : <Alert severity="info">{t("business:ecommerce.privacy_empty")}</Alert>)}
-        <CursorControls page={cursors.length + 1} next={Boolean(page?.nextCursor)} busy={controlsDisabled}
-          onPrevious={() => setCursors(current => current.slice(0, -1))}
-          onNext={() => {
-            const next = page?.nextCursor;
-            if (next) setCursors(current => [...current, next]);
-          }} />
+        <TableResults>
+          {page && (page.items.length
+            ? <PrivacyRecords items={page.items} disabled={controlsDisabled} date={date} actionId={actionId} open={id => {
+              returnFocus.current = actionId(id);
+              setSelection(id);
+            }} />
+            : <Alert severity="info">{t("business:ecommerce.privacy_empty")}</Alert>)}
+          <CursorControls page={cursors.length + 1} next={Boolean(page?.nextCursor)} busy={controlsDisabled}
+            onPrevious={() => setCursors(current => current.slice(0, -1))}
+            onNext={() => {
+              const next = page?.nextCursor;
+              if (next) setCursors(current => [...current, next]);
+            }} />
+        </TableResults>
       </>}
       {registering && <OpenPrivacyDialog scope={scope} disabled={controlsDisabled || !page?.enabled} onSaved={saved}
         onClose={() => setRegistering(false)} />}

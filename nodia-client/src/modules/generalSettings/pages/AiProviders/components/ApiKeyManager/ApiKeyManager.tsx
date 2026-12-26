@@ -16,7 +16,7 @@ import BaseModal from "../../../../../../components/BaseModal";
 import { ConfirmDialog } from "../../../../../../components/ConfirmDialog";
 import TextInput from "../../../../../../components/inputs/TextInput";
 import { getHttpErrorMessage } from "../../../../../../config/httpFeedback";
-import { CatalogPagination, CatalogResults, CatalogTableScroll } from "../../../../catalogStyles";
+import { CatalogPagination, CatalogTablePanel, CatalogTableScroll } from "../../../../catalogStyles";
 import { useAiApiKeys, useCreateAiApiKey, useUpdateAiApiKey, useDeleteAiApiKey } from "../../infrastructure/useServices";
 import type { AiApiKeyEntity } from "../../infrastructure/types";
 import { EmptyBox, Form, KeyCard, KeyHeader, KeySelection, KeySwitch, KeyTable, Mask, Section, SectionHeading, Toolbar } from "./styles";
@@ -254,7 +254,7 @@ export default function ApiKeyManager({ providerId, disabled = false }: { provid
           {t("core:server_error_alert")}
         </Alert>
       )}
-      <CatalogResults aria-busy={busy}>
+      <CatalogTablePanel aria-busy={busy}>
         {query.isFetching && !query.isLoading && (
           <LinearProgress
             aria-label={t("ai_providers:api_keys.refreshing")}
@@ -324,7 +324,7 @@ export default function ApiKeyManager({ providerId, disabled = false }: { provid
             onPageChange={(_event, next) => { if (!busy) setPage(next); }}
           />
         )}
-      </CatalogResults>
+      </CatalogTablePanel>
       <BaseModal
         open={addOpen}
         onClose={closeAdd}

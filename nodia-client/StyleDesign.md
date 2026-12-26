@@ -39,6 +39,20 @@ quedan bajo el proveedor raíz, incluidos sus portales. Mantener el gutter
 de `PageContent` para avisos y recuperación de foco.
 [QA de Inicio](../docs/evidence/nodia-client-editorial-shell-20261225.md).
 
+## Tablas compactas
+
+Las tablas de Client usan el [estilo compacto compartido](../packages/nodia-ui-preferences/StyleDesign.md#tablas-compactas-de-client).
+El marco fino reúne cabecera, filas y paginación. Las filas y el pie
+comparten el fondo del preset y la cabecera usa un tono propio. La búsqueda,
+los filtros y las acciones superiores quedan sobre el fondo de la vista,
+con 16 px de separación del marco. Sólo las columnas de la tabla se
+desplazan horizontalmente. Mantener anchos, columnas fijas, alineación de
+cifras, foco y estados. Los listados adaptados a tarjetas conservan su
+representación móvil. Las tablas de Markdown de NodiaAI aplican el mismo
+tratamiento visual.
+
+## Catálogos y superficies por producto
+
 Usuarios, Roles, Acciones y Módulos activan el perfil editorial en `/users`,
 `/roles`, `/actions` y `/modules`. Las
 [primitivas de catálogo](src/modules/generalSettings/catalogStyles.ts)

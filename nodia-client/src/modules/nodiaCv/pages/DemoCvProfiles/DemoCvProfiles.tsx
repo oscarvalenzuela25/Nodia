@@ -211,7 +211,7 @@ export default function DemoCvProfiles({ loginState }: { loginState: LoginState 
       {tabs.map(({ value }) => (
         <CvWorkspacePanel key={value} hidden={value !== tab} id={`${id}-panel-${value}`} tabIndex={0} role={narrow ? "region" : "tabpanel"}
           aria-label={narrow ? t(`tabs.${value}`) : undefined} aria-labelledby={narrow ? undefined : `${id}-tab-${value}`}>
-          {value === tab && value === "profiles" && <Stack spacing={2.5}><DemoProfileList /></Stack>}
+          {value === tab && value === "profiles" && <Stack spacing={2}><DemoProfileList /></Stack>}
           {value === tab && value === "generate" && (editing ? (
             <DemoCvEditor key={editing.id} ref={generation} id={editing.id} language={editing.language}
               onLanguage={language => setEditing({ id: editing.id, language })} onBack={() => openPanel("saved")} />

@@ -1,5 +1,6 @@
 import { styled } from "@mui/material/styles";
 import { Box, Table, TableCell, TableRow, ToggleButtonGroup } from "@mui/material";
+import { compactTableColors } from "@nodia/ui-preferences/theme";
 
 export const CatalogSection = styled("section")(({ theme }) => ({
   display: "grid",
@@ -7,6 +8,7 @@ export const CatalogSection = styled("section")(({ theme }) => ({
   gap: theme.spacing(1.5),
   minWidth: 0,
   marginBlockStart: theme.spacing(3),
+  [theme.breakpoints.up("sm")]: { gap: theme.spacing(2) },
 }));
 
 export const CatalogSectionHeading = styled(Box)(({ theme }) => ({
@@ -25,15 +27,7 @@ export const CatalogSectionHeading = styled(Box)(({ theme }) => ({
 
 export const CatalogDataTable = styled(Table)(({ theme }) => ({
   tableLayout: "fixed",
-  "& thead": { backgroundColor: theme.palette.background.default },
-  "& thead .MuiTableCell-root": {
-    backgroundColor: theme.palette.background.default,
-    color: theme.palette.text.secondary,
-    fontSize: theme.typography.pxToRem(13),
-    fontWeight: 600,
-    whiteSpace: "nowrap",
-  },
-  "&& .MuiTableCell-root": { verticalAlign: "middle" },
+  "& thead .MuiTableCell-root": { whiteSpace: "nowrap" },
   "& .MuiTableCell-root:last-child:not([colspan])": { paddingInline: theme.spacing(0.5) },
 }));
 
@@ -69,9 +63,11 @@ export const GroupToolbar = styled(Box)(({ theme }) => ({
   gridTemplateColumns: "minmax(0, 20rem) 1fr auto",
   alignItems: "center",
   gap: theme.spacing(1.5),
+  marginBlockEnd: theme.spacing(2),
   "& > :last-child": { gridColumn: 3 },
   "& .MuiOutlinedInput-root": { minHeight: 44 },
   [theme.breakpoints.down("sm")]: {
+    marginBlockEnd: theme.spacing(1.5),
     gridTemplateColumns: "minmax(0, 1fr)",
     "& > :last-child": { gridColumn: 1 },
   },
@@ -95,7 +91,7 @@ export const DragHandleCell = styled(TableCell)(({ theme, variant }) => ({
     padding: theme.spacing(0.5),
     verticalAlign: "middle",
     textAlign: "center",
-    backgroundColor: theme.palette.background.default,
+    backgroundColor: compactTableColors(theme)[variant === "head" ? "header" : "surface"],
     borderInlineEnd: `1px solid ${theme.palette.divider}`,
   },
 }));

@@ -213,7 +213,7 @@ const FinanceTable = <
   );
 
   return (
-    <Box sx={{ minWidth: 0 }}>
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
       {titleKey && (
         <TableHeading>
           <Typography id={headingId} component="h2" variant="h6" sx={{ fontFamily: "var(--nodia-editorial-display)", fontWeight: 600 }}>
@@ -250,7 +250,6 @@ const FinanceTable = <
       {isError && (
         <Alert
           severity="error"
-          sx={{ mb: 2 }}
           action={
             <Button color="inherit" variant="outlined" disabled={busy} onClick={() => {
               restore.current = {};
@@ -265,6 +264,7 @@ const FinanceTable = <
       )}
       <TablePanel
         ref={results}
+        data-card-layout={cardLayout ? "" : undefined}
         tabIndex={-1}
         role="group"
         aria-label={t(titleKey ?? "finance:records")}
@@ -373,6 +373,7 @@ const FinanceTable = <
           )}
         </Skeleton>
         <ResponsivePagination
+          sx={cardLayout ? { bgcolor: "transparent" } : undefined}
           component="div"
           count={meta?.total_items ?? 0}
           page={Math.max(

@@ -1,7 +1,7 @@
 import { Box, Paper, TableContainer } from "@mui/material";
 import { styled } from "@mui/material/styles";
 import { clientEditorialTypography } from "../../../../../../theme/editorialTypography";
-import { TABLE_PANEL_RADIUS } from "../../../../../../theme/tablePanel";
+import { compactTableColors, compactTableFrame } from "@nodia/ui-preferences/theme";
 
 export const ProductCatalog = styled(Box)(({ theme }) => ({
   minWidth: 0,
@@ -33,17 +33,16 @@ export const ProductCatalogResults = styled(Paper)(({ theme }) => ({
   position: "relative",
   minWidth: 0,
   boxShadow: "none",
-  ...(theme.editorial ? {
+  [theme.breakpoints.up("sm")]: compactTableFrame(theme),
+  [theme.breakpoints.down("sm")]: {
+    border: 0,
     borderRadius: 0,
-    borderBlockStart: `1px solid ${theme.palette.divider}`,
     background: "transparent",
-    "& .MuiTablePagination-root": { borderBlockStart: `1px solid ${theme.palette.divider}` },
-  } : {
-    borderRadius: TABLE_PANEL_RADIUS,
-    border: `1px solid ${theme.palette.divider}`,
-    overflow: "hidden",
-    [theme.breakpoints.down("sm")]: { border: 0, background: "transparent" },
-  }),
+    ...(theme.editorial && {
+      borderBlockStart: `1px solid ${theme.palette.divider}`,
+      "& .MuiTablePagination-root": { borderBlockStart: `1px solid ${theme.palette.divider}` },
+    }),
+  },
 }));
 
 export const ProductCatalogTableScroll = styled(TableContainer)(({ theme }) => ({
@@ -54,19 +53,13 @@ export const ProductCatalogTableScroll = styled(TableContainer)(({ theme }) => (
       outline: `2px solid ${theme.palette.primary.main}`,
       outlineOffset: -2,
     },
-    "& .MuiTableCell-root": { borderColor: theme.palette.divider },
-    "& .MuiTableCell-head": {
-      background: theme.palette.background.default,
-      color: theme.palette.text.primary,
-      fontWeight: 600,
-    },
-    "& .MuiTableCell-alignRight": { fontVariantNumeric: "tabular-nums" },
     "& .MuiTableCell-root[data-catalogue-actions]": {
       position: "sticky",
       insetInlineEnd: 0,
       zIndex: 1,
-      background: theme.palette.background.default,
+      backgroundColor: compactTableColors(theme).surface,
       borderInlineStart: `1px solid ${theme.palette.divider}`,
+      "&.MuiTableCell-head": { backgroundColor: compactTableColors(theme).header },
     },
   }),
 }));

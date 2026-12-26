@@ -1,5 +1,6 @@
 import { Box } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
+import { compactTableColors, compactTableFrame } from "@nodia/ui-preferences/theme";
 import { CatalogTableScroll } from "../../../../../generalSettings/catalogStyles";
 import { clientEditorialTypography } from "../../../../../../theme/editorialTypography";
 
@@ -8,6 +9,7 @@ export const RecordsLayout = styled("section")(({ theme }) => ({
   "--catalog-rule": theme.palette.divider,
   display: "grid",
   gap: theme.spacing(1.5),
+  [theme.breakpoints.up("sm")]: { gap: theme.spacing(2) },
   minWidth: 0,
   "&:focus-visible": { outline: "2px solid CanvasText", outlineOffset: 2 },
 }));
@@ -59,8 +61,9 @@ export const FilterDates = styled(Box)(({ theme }) => ({
 
 export const RecordsPanel = styled(Box)(({ theme }) => ({
   position: "relative",
-  borderBlockStart: `1px solid ${theme.palette.divider}`,
   minWidth: 0,
+  [theme.breakpoints.up("sm")]: compactTableFrame(theme),
+  [theme.breakpoints.down("sm")]: { borderBlockStart: `1px solid ${theme.palette.divider}` },
 }));
 
 export const SaleStatusLabel = styled("span")(({ theme }) => ({
@@ -96,18 +99,14 @@ export const RecordsScroll = styled(CatalogTableScroll)(({ theme }) => {
     },
     "&:focus-visible": { outline: "2px solid CanvasText", outlineOffset: -2 },
     "& .MuiTableCell-root": { verticalAlign: "middle", fontVariantNumeric: "tabular-nums" },
-    "& .MuiTableHead-root, & .MuiTableHead-root .MuiTableCell-head": {
-      color: theme.palette.text.primary,
-      fontWeight: 600,
-      backgroundColor: theme.palette.background.default,
-    },
     "& .MuiTableCell-root[data-sale-actions]": {
       position: "sticky",
       insetInlineEnd: 0,
       zIndex: 1,
       borderInlineStart: `1px solid ${theme.palette.divider}`,
       paddingInlineEnd: 0,
-      backgroundColor: theme.palette.background.default,
+      backgroundColor: compactTableColors(theme).surface,
+      "&.MuiTableCell-head": { backgroundColor: compactTableColors(theme).header },
       whiteSpace: "nowrap",
       "& .MuiButton-root": { minHeight: 44 },
     },

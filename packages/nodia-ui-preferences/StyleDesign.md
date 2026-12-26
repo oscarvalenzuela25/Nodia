@@ -46,6 +46,20 @@ tooltips y barras de desplazamiento conservan sus formas funcionales.
 Los controles de idioma, paleta y modo de la barra superior conservan su
 geometría, incluida la de sus menús, opciones y muestras.
 
+## Tablas compactas de Client
+
+Client activa `compactTables: true` en el tema general y en el editorial.
+Las filas y la paginación usan el fondo de panel del preset, con una
+cabecera opaca, divisores de 1 px y bandas para los grupos con
+`scope="rowgroup"`. En Nodia oscuro, el panel es `#1a212b` y la cabecera
+`#242a34`. La opción conserva el mínimo de 650 px y el scroll local.
+
+Usar `compactTableFrame(theme)` cuando la tabla y el paginador requieran
+un marco padre. Mantener la barra de búsqueda, filtros y acciones fuera de
+ese marco. El marco define el borde y los contenedores internos comparten
+ese límite. `compactTableColors(theme)` expone los mismos tonos para tablas
+de Markdown y celdas fijas. Los consumidores activan el estilo por opción.
+
 Al ampliar el inventario, probar el slot en una ruta usuaria de DB y
 comprobar que la configuración vigente de Client conserva su apariencia.
 Verificar en los portales el radio y el borde computados, el foco y el

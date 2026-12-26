@@ -24,7 +24,8 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { alpha, styled } from "@mui/material/styles";
+import { styled } from "@mui/material/styles";
+import { compactTableColors } from "@nodia/ui-preferences/theme";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import AddCircleOutlinedIcon from "@mui/icons-material/AddCircleOutlined";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
@@ -114,8 +115,7 @@ const ActiveFilters = styled(Box)(({ theme }) => ({
 
 const AdditionalColumnHeader = styled(TableCell)(({ theme }) => ({
   "&&": {
-    backgroundColor: theme.editorial ? alpha(theme.palette.primary.main, 0.07) : theme.palette.primary.dark,
-    color: theme.editorial ? theme.palette.text.primary : theme.palette.getContrastText(theme.palette.primary.dark),
+    backgroundColor: compactTableColors(theme).group,
   },
 }));
 
@@ -811,13 +811,13 @@ export const ProductsTab: FC<Props> = ({
             },
             "& > :last-child": { gridColumn: { xs: "1 / -1", sm: "auto" } },
             gap: 1.5,
-            mb: 1.5,
+            mb: { xs: 1.5, sm: 2 },
           } : {
             display: "flex",
             justifyContent: "space-between",
             flexWrap: "wrap",
             gap: 2,
-            mb: 3,
+            mb: 2,
           }),
           alignItems: "center",
         }}

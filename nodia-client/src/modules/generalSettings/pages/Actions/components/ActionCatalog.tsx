@@ -23,7 +23,7 @@ import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
 import MobileRecordCard from "../../../../../components/MobileRecordCard/MobileRecordCard";
-import { CatalogResults, CatalogTableScroll } from "../../../catalogStyles";
+import { CatalogTablePanel, CatalogTableScroll } from "../../../catalogStyles";
 import { ActionTable, ListPagination } from "../styles";
 
 import { actionMenuId, actionTriggerId } from "../actionDomIds";
@@ -105,7 +105,7 @@ export default function ActionCatalog<T>({
     />
   );
   return (
-    <CatalogResults aria-busy={fetching || undefined}>
+    <CatalogTablePanel aria-busy={fetching || undefined}>
       {fetching && !loading && (
         <LinearProgress
           sx={{ height: 2, position: "absolute", insetInline: 0, top: 0 }}
@@ -134,7 +134,7 @@ export default function ActionCatalog<T>({
       <Skeleton loading={loading} name={scope + "-actions-table"}>
         {rows.length === 0 ? (
           errorMessage === undefined && (
-            <Box sx={{ py: 3, minHeight: 152 }}>
+            <Box sx={{ px: { sm: 2 }, py: 3, minHeight: 152 }}>
               <Typography component="p" variant="h6">
                 {t("actions:empty_state.title")}
               </Typography>
@@ -337,6 +337,6 @@ export default function ActionCatalog<T>({
           }
         />
       )}
-    </CatalogResults>
+    </CatalogTablePanel>
   );
 }

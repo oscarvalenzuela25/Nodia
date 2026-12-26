@@ -3,6 +3,7 @@ import ContactsOutlined from "@mui/icons-material/ContactsOutlined";
 import InfoOutlined from "@mui/icons-material/InfoOutlined";
 import MoreVertOutlined from "@mui/icons-material/MoreVertOutlined";
 import { useTranslation } from "react-i18next";
+import { compactTableColors } from "@nodia/ui-preferences/theme";
 import type { MouseEvent } from "react";
 import { CatalogTableScroll } from "../../../../../generalSettings/catalogStyles";
 import { ProviderMobileCard } from "../../../../components/BusinessMobileCards/BusinessMobileCards";
@@ -77,15 +78,14 @@ export default function ProviderCatalogResults({
 
   const hasMappings = providers.some((provider) => provider.use_ocr === true);
   return <CatalogTableScroll tabIndex={0} role="region" aria-label={t("business:providers_results_label")}
-    sx={{
-      "& .MuiTableHead-root, & .MuiTableHead-root .MuiTableCell-head": {
-        bgcolor: "background.default", color: "text.primary", fontWeight: 600,
-      },
+    sx={theme => ({
       "& .MuiTableCell-root[data-provider-actions]": {
-        position: "sticky", insetInlineEnd: 0, zIndex: 1, bgcolor: "background.default",
+        position: "sticky", insetInlineEnd: 0, zIndex: 1,
+        backgroundColor: compactTableColors(theme).surface,
         borderInlineStart: 1, borderColor: "divider", minWidth: 88, whiteSpace: "nowrap",
+        "&.MuiTableCell-head": { backgroundColor: compactTableColors(theme).header },
       },
-    }}>
+    })}>
     <Table>
       <TableHead>
         <TableRow>
