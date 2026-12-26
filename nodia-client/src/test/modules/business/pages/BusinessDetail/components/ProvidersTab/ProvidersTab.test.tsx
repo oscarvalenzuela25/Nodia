@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -103,6 +103,7 @@ const mockMobile = () => vi.spyOn(window, "matchMedia").mockImplementation((quer
 }));
 afterEach(async () => {
   cleanup();
+  vi.useRealTimers();
   await currentClient?.cancelQueries();
   currentClient?.clear();
   currentClient = undefined;
@@ -211,10 +212,14 @@ describe("ProvidersTab Component", () => {
   });
 
   it("keeps the provider list and search after a contacts chunk failure, then retries without recreating the supplier", async () => {
+    vi.useFakeTimers({ toFake: ["requestAnimationFrame", "cancelAnimationFrame"] });
     await createProviderThroughForm();
-    await waitFor(() => expect(screen.getByTestId("manage-providers-btn")).toHaveFocus());
     const search = screen.getByPlaceholderText("Buscar proveedores por nombre o ID...");
     await user.click(search);
+    expect(search).toHaveFocus();
+    act(() => { vi.advanceTimersToNextFrame(); });
+    expect(search).toHaveFocus();
+    vi.useRealTimers();
     await user.paste("Proveedor");
     await waitFor(() => expect(businessServices.getProviders).toHaveBeenLastCalledWith(expect.objectContaining({
       q: expect.objectContaining({ search: "Proveedor" }),

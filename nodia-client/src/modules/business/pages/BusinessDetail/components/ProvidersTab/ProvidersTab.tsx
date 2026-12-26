@@ -104,7 +104,7 @@ function ProviderCatalog({
       opener.current = null;
       if (!surface || !origin) return;
       const { activeElement, body } = surface.ownerDocument;
-      if (activeElement && activeElement !== body && !surface.contains(activeElement) &&
+      if (activeElement && activeElement !== body &&
           !activeElement.closest('[role="dialog"], [role="menu"]')) return;
       const target = typeof origin === "string" ? surface.ownerDocument.getElementById(origin) : origin;
       if (target?.isConnected && !target.matches(":disabled, [aria-disabled='true']")) {

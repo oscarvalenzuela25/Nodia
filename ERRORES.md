@@ -265,6 +265,18 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
   original en tres corridas. La preparación ahora espera el foco
   en Gestionar proveedores y pega el término. Conserva las aserciones
   de búsqueda, alerta, reintento e identidad del proveedor.
+- **Reincidencia en CI del PR 301.** La prueba recibió
+  `AssertionError: expected last "vi.fn()" call to have been called with [ ObjectContaining{…} ]`
+  con el buscador vacío. Esperar el foco del disparador puede observar la
+  restauración de MUI mientras aún queda pendiente el frame de Proveedores.
+  Al ejecutar ese frame después de enfocar el buscador, el foco vuelve al
+  botón y el pegado se dirige al botón. Se reprodujo el mecanismo en jsdom.
+  [Job fallido](https://github.com/oscarvalenzuela25/Nodia/actions/runs/51973990606/job/160695345816).
+- **Corrección de la reincidencia.** La restauración sólo interviene con
+  foco en `BODY` o en la capa que se cierra. La regresión avanza el frame
+  después de enfocar el buscador y comprueba el foco, la consulta y el
+  reintento de Contactos. Antes del arreglo, el frame enfocaba el botón.
+  Con el arreglo pasaron 306 pruebas de Proveedores, layouts y rutas.
 
 ## CLIENT-UI-15 · El editor de proveedor permitía cerrar un envío y el CSV perdía el foco
 
