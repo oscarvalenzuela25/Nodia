@@ -25,13 +25,16 @@ export type QuoteDelivery =
   | { kind: 'shipping'; address: Destination }
   | { kind: 'pickup'; pickupPointId: string };
 
-interface Method {
+interface TimeWindow {
+  startTime: string;
+  endTime: string;
+}
+
+interface Method extends TimeWindow {
   id: string;
   feeMinor: string;
   minDays: number;
   maxDays: number;
-  startTime: string;
-  endTime: string;
 }
 
 export interface DeliveryConfig {
@@ -45,6 +48,7 @@ export interface DeliveryConfig {
     regionCode: string;
     communeCodes: string[];
     excludedVariantIds: string[];
+    carrierHandoff?: TimeWindow;
   })[];
   pickup: (Method & { instructions: string }) | null;
 }
@@ -74,9 +78,9 @@ function invalid(kind: 'delivery' | 'tax', field: string): never {
 
 function configReader(kind: 'delivery' | 'tax') {
   return {
-    object(raw: unknown, fields: string[], path = 'config'): Record<string, unknown> {
+    object(raw: unknown, fields: string[], path = 'config', optional: string[] = []): Record<string, unknown> {
       if (!raw || typeof raw !== 'object' || Array.isArray(raw)) invalid(kind, path);
-      if (Object.keys(raw).some(field => !fields.includes(field))) invalid(kind, path);
+      if (Object.keys(raw).some(field => !fields.includes(field) && !optional.includes(field))) invalid(kind, path);
       const missing = fields.find(field => !Object.hasOwn(raw, field));
       if (missing) invalid(kind, path + '.' + missing);
       return Object.fromEntries(Object.entries(raw));
@@ -152,16 +156,20 @@ export function validateDeliveryConfig(raw: unknown): DeliveryConfig {
   if (businessDates.some((date, i) => i && date <= businessDates[i - 1])) invalid('delivery', 'businessDates');
 
   const fields = ['id', 'feeMinor', 'minDays', 'maxDays', 'startTime', 'endTime'];
-  function method(item: Record<string, unknown>, path: string) {
-    const minDays = read.integer(item.minDays, path + '.minDays', 1, 365);
+  function timeWindow(item: Record<string, unknown>, path: string): TimeWindow {
     const startTime = read.text(item.startTime, path + '.startTime', clock);
     const endTime = read.text(item.endTime, path + '.endTime', clock);
     if (endTime <= startTime) invalid('delivery', path + '.endTime');
+    return { startTime, endTime };
+  }
+  function method(item: Record<string, unknown>, path: string): Method {
+    const minDays = read.integer(item.minDays, path + '.minDays', 1, 365);
+    const window = timeWindow(item, path);
     return {
       id: read.text(item.id, path + '.id', uuid),
       feeMinor: read.text(item.feeMinor, path + '.feeMinor', amount),
       minDays, maxDays: read.integer(item.maxDays, path + '.maxDays', minDays, 365),
-      startTime, endTime,
+      ...window,
     };
   }
   const point = value.pickup === null ? null : read.object(value.pickup, [...fields, 'instructions'], 'pickup');
@@ -172,7 +180,8 @@ export function validateDeliveryConfig(raw: unknown): DeliveryConfig {
   let exclusions = 0;
   const zones = read.list(value.zones, 'zones', pickup ? 0 : 1, 100).map((entry, i) => {
     const path = 'zones.' + i;
-    const zone = read.object(entry, [...fields, 'countryCode', 'regionCode', 'communeCodes', 'excludedVariantIds'], path);
+    const zone = read.object(entry, [...fields, 'countryCode', 'regionCode', 'communeCodes', 'excludedVariantIds'],
+      path, ['carrierHandoff']);
     const countryCode = read.text(zone.countryCode, path + '.countryCode', /^CL$/);
     const regionCode = read.text(zone.regionCode, path + '.regionCode', region);
     const communeCodes = read.list(zone.communeCodes, path + '.communeCodes', 1, 100)
@@ -187,7 +196,14 @@ export function validateDeliveryConfig(raw: unknown): DeliveryConfig {
     exclusions += excludedVariantIds.length;
     if (exclusions > 1000) invalid('delivery', path + '.excludedVariantIds');
     read.unique(excludedVariantIds, path + '.excludedVariantIds');
-    return { ...method(zone, path), countryCode, regionCode, communeCodes, excludedVariantIds };
+    const handoffPath = path + '.carrierHandoff';
+    const carrierHandoff = Object.hasOwn(zone, 'carrierHandoff')
+      ? timeWindow(read.object(zone.carrierHandoff, ['startTime', 'endTime'], handoffPath), handoffPath)
+      : undefined;
+    return {
+      ...method(zone, path), countryCode, regionCode, communeCodes, excludedVariantIds,
+      ...(carrierHandoff && { carrierHandoff }),
+    };
   });
   read.unique([...zones.map(zone => zone.id), ...(pickup ? [pickup.id] : [])], 'zones');
   return {

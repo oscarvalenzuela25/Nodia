@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Alert, Button, Stack } from "@mui/material";
+import { Alert, Button, GlobalStyles, Stack } from "@mui/material";
 import { useEffect, useId, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
@@ -17,6 +17,7 @@ import {
   actionAvailable, aftercareForm, aftercarePreview, currentVersion, emptyAftercareFields, hasActionGrant,
 } from "./aftercarePolicy";
 import type { AftercareAction, AftercareContext, AftercareFields as Fields, AftercarePreview } from "./aftercarePolicy";
+import { aftercareNotificationStyles } from "./styles";
 
 export type AftercareDialogProps = {
   scope: StoreScope;
@@ -138,6 +139,7 @@ export function AftercareDialog({ scope, context, action, busy, onReviewCurrent,
       confirmDisabled={blocked || (!write.uncertain && !stale && !eligible)}
       cancelDisabled={write.uncertain && granted && !write.disabled}
       autoFocusCancel closeOnEscape additionalActions={edit}>
+      {(action.kind === "receive" || quote) && <GlobalStyles styles={aftercareNotificationStyles} />}
       <Stack spacing={2}>
         <StoreWriteFeedback message={write.message} uncertain={write.uncertain} />
         {refreshFailed && <Alert severity="error">{t("business:ecommerce.current_unavailable")}</Alert>}

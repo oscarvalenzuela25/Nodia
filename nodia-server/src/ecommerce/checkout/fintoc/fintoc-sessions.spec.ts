@@ -72,6 +72,29 @@ describe('Fintoc v2 test checkout', () => {
     expect(parseSession(data, request, 'cs_other').kind).toBe('uncertain');
   });
 
+  it('pins both hosted return URLs to the original attempt in the private lab', () => {
+    const { intent, data } = setup();
+    const request = sessionRequest({ ...intent, returnHost: 'market-piloto.example.test' });
+    const statusUrl = 'https://market-piloto.example.test/checkout/estado/' + intent.attemptId;
+    expect(request).toMatchObject({ success_url: statusUrl, cancel_url: statusUrl, payment_method_types: ['bank_transfer'] });
+    const hosted = { ...data, ...request, redirect_url: 'https://test.pay.fintoc.com/' + data.id };
+    expect(parseCreation(hosted, request).kind).toBe('prepared');
+    for (const change of [{ success_url: statusUrl + '?paid=true' }, { cancel_url: null },
+      { payment_method_types: ['card'] }, { mode: 'live' }, { redirect_url: data.redirect_url }])
+      expect(parseCreation({ ...hosted, ...change }, request).kind).toBe('uncertain');
+  });
+
+  it('recovers a hosted session through one read after the initial creation deadline', async () => {
+    const { adapter, data, intent, send } = setup();
+    const hosted = { ...intent, createdAt: new Date(Date.now() - 60_000), launchDeadline: new Date(Date.now() - 30_000),
+      returnHost: 'market-piloto.example.test' };
+    const response = { ...data, ...sessionRequest(hosted), redirect_url: 'https://test.pay.fintoc.com/' + data.id };
+    send.mockResolvedValueOnce(Response.json(response));
+    expect(await adapter.recoverHostedSession(hosted, data.id)).toMatchObject({ kind: 'prepared', sessionId: data.id });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(send.mock.calls[0][1].method).toBe('GET');
+  });
+
   it('does not infer a charge from a finished checkout or expire a session in progress', async () => {
     const { data, request, adapter, intent, send } = setup();
     const payment = { object: 'payment_intent', mode: 'test', currency: 'CLP', payment_type: 'bank_transfer',

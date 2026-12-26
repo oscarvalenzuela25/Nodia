@@ -58,20 +58,20 @@ async function route(request, response, origins, render, assets) {
   const result = await render(new Request(origin + url, { method, headers, body }));
   const bytes = Buffer.from(await result.arrayBuffer());
   for (const [name, value] of result.headers) {
-    if (name !== 'set-cookie') response.setHeader(name, value);
+    if (name !== 'set-cookie' && name !== 'x-robots-tag') response.setHeader(name, value);
   }
   const cookies = result.headers.getSetCookie();
   if (cookies.length) response.setHeader('Set-Cookie', cookies);
   response.writeHead(result.status).end(method === 'HEAD' ? undefined : bytes);
 }
 
-async function listen(server) {
-  server.listen(0, '127.0.0.1');
+async function listen(server, port = 0) {
+  server.listen(port, '127.0.0.1');
   await once(server, 'listening');
   return server.address().port;
 }
 
-export async function startPurchasePreview(origins, serverOrigin, storefront = checkoutStorefront) {
+export async function startPurchasePreview(origins, serverOrigin, storefront = checkoutStorefront, options = {}) {
   const upstream = new URL(serverOrigin);
   if (upstream.protocol !== 'http:' || upstream.hostname !== '127.0.0.1' || !upstream.port
       || upstream.href !== upstream.origin + '/') throw new Error('Invalid checkout lab upstream');
@@ -85,11 +85,12 @@ export async function startPurchasePreview(origins, serverOrigin, storefront = c
   const { renderStorefront } = await import(new URL('runtime/render.mjs', storefront));
   const assets = new URL('build/client/assets/', storefront);
   await mkdir(directory, { recursive: true });
-  const credentials = await temporaryTls();
+  const credentials = options.tls ?? await temporaryTls();
   const site = https(credentials, (request, response) => {
+    response.setHeader('X-Robots-Tag', 'noindex, nofollow');
     route(request, response, origins, renderStorefront, assets).catch(() => response.writeHead(500).end());
   });
-  const port = await listen(site);
+  const port = await listen(site, options.port);
   return { port, certificate: credentials.cert, close: () => site[Symbol.asyncDispose]() };
 }
 

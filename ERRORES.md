@@ -1004,3 +1004,142 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
 - **Regla preventiva.** Al cambiar la dependencia de un caso de uso, buscar
   dónde se registra de forma explícita y ejecutar el arranque de esos
   laboratorios con las clases compiladas.
+
+## REL-020 · Palabras partidas en la tabla financiera de Market
+
+- **Detectado el 2026-12-17.** En el piloto de Ecommerce basado en
+  de5fe251d, la tabla de conciliación partió «Fila», «Contabilización»,
+  «Reembolso» y «Coincide» dentro de las palabras a 1.440 px.
+- **Causa confirmada.** Las celdas usaban overflow-wrap: anywhere. El
+  tamaño intrínseco de las columnas incluía esos saltos de emergencia.
+- **Corrección.** FinanceLedger aplica overflow-wrap: break-word en las
+  celdas. El cálculo del ancho mínimo intrínseco conserva las palabras.
+- **Regla preventiva.** Al ajustar tablas, comprobar palabras completas,
+  desplazamiento local con teclado y tarjetas sin desbordar la página.
+  [Prueba en el navegador de GPT](docs/features/nodia-ecommerce/implementation/verification-and-rollout.md#legibilidad-de-la-tabla-de-conciliación).
+
+## REL-021 · Guardar categorías pierde el primer clic después de Escape
+
+- **Detectado el 2026-12-18.** En el worktree del piloto desde de5fe251d,
+  se añadió Aceites al borrador de atún en el formulario de categorías.
+  Tras Escape, Guardar estaba habilitado y el primer clic dejó el
+  diálogo abierto con el cambio pendiente.
+- **Causa confirmada.** El navegador de GPT detectó el backdrop invisible
+  de MUI sobre Guardar después de que el selector se cerrara. El
+  SelectMultipleInput seguía interceptando el puntero durante la salida
+  animada de su Popover. Con una opción seleccionada tras filtrar, una
+  segunda comprobación confirmó que Guardar se deshabilitaba al
+  reiniciar el filtro, durante el plazo local previo a la consulta.
+  Se descartaron los cambios de reproducción.
+- **Corrección.** El Popover cerrado deja de recibir el puntero durante
+  la transición. Guardar conserva la protección durante una consulta
+  activa o una escritura y permite guardar mientras se reinicia el
+  texto de búsqueda antes de iniciar una consulta.
+- **Regla preventiva.** Probar Escape, retorno de foco y un único clic
+  inmediato, tanto con búsqueda como sin ella.
+  [Prueba en el navegador de GPT](docs/features/nodia-ecommerce/implementation/verification-and-rollout.md#guardado-de-categorías-al-cerrar-el-selector).
+
+## REL-022 · La carga de categorías interrumpe el tecleo
+
+- **Detectado el 2026-12-18.** En el navegador de GPT, al escribir
+  «Aceites» seguido en la búsqueda del selector de categorías del atún,
+  sólo entró «A». El campo perdió el foco y se deshabilitó durante la
+  carga. La ficha siguió en borrador.
+- **Causa confirmada.** SelectMultipleInput usaba loadingOptions para
+  deshabilitar el campo de búsqueda. La primera letra activaba ese
+  estado desde la espera de la búsqueda remota y el campo dejaba de
+  recibir las siguientes pulsaciones.
+- **Corrección.** El editor activa `searchWhileLoading` para aceptar cambios
+  durante la búsqueda. La lista
+  anuncia la carga y conserva las protecciones contra seleccionar opciones
+  pendientes. Una regresión con una consulta pendiente verifica que se
+  pueda seguir escribiendo y luego guardar tras Escape.
+- **Regla preventiva.** Probar pulsaciones sucesivas y continuidad de
+  foco con resultados pendientes en selectores de búsqueda remota.
+  [Prueba en el navegador de GPT](docs/features/nodia-ecommerce/implementation/verification-and-rollout.md#tecleo-continuo-en-la-búsqueda-de-categorías).
+- **Al integrar `development`.** La prueba de categorías falló con
+  `Unable to find role="menuitem" and name "Despensa"`. El selector
+  editorial representa los resultados con `role="option"` dentro del
+  `listbox`. El texto, el foco y el estado de carga llegaron al punto
+  de selección. Se actualizó la consulta al rol vigente y pasaron las
+  tres pruebas de `categoryAssignment.test.tsx`, incluida la selección
+  y el guardado tras Escape.
+
+## REL-023 · El panel de Entrega no podía leer ubicaciones activas
+
+- **Detectado en la integración del 2026-12-18.** La nueva consulta
+  administrativa de ubicaciones de Entrega respondió HTTP 403
+  MODULE_ACCESS_REQUIRED en PostgreSQL descartable.
+- **Causa confirmada.** La ruta de ubicaciones era nueva y faltaba
+  registrarla en la política HTTP de Negocios. El permiso de gestión de
+  tienda del controlador seguía vigente.
+- **Corrección.** Se añadió la ruta exacta a la política HTTP de Negocios.
+  La integración comprobó gestión limitada al negocio de la tienda,
+  rechazo sin permiso y exclusión de ubicaciones inactivas.
+- **Regla preventiva.** Probar los endpoints nuevos con los guards
+  completos y un actor sin privilegios globales.
+  [Verificación de Entrega](docs/features/nodia-ecommerce/implementation/verification-and-rollout.md#pantalla-entrega-y-horarios-por-zona).
+
+## REL-016 · Un aviso de Sileo intercepta el primer clic en Conciliación
+
+- **Detectado el 2026-12-21.** En el navegador de GPT con el piloto
+  basado en `b5204b25d`, el primer clic en Ver diferencia y Ver
+  liquidación dejó visible la lista. Los botones estaban habilitados.
+- **Causa confirmada.** El registro de eventos del navegador mostró
+  el cuerpo expandido de una notificación pasiva de Sileo como
+  destino del puntero sobre ambos botones. En una repetición sin
+  ese aviso, Ver liquidación abrió el detalle al primer clic.
+- **Corrección.** Conciliación permite que el puntero atraviese
+  la descripción de los avisos pasivos. El encabezado y los
+  avisos con acciones conservan su interacción.
+- **Regla preventiva.** Probar los dos detalles con un aviso
+  superpuesto y una sola activación. Comprobar escritorio,
+  tarjetas móviles y la entrada por teclado.
+  [Prueba en el navegador de GPT](docs/features/nodia-ecommerce/implementation/verification-and-rollout.md#primer-clic-en-los-detalles-de-conciliación).
+
+## REL-017 · El selector Disposición no abrió con clic en una recepción
+
+- **Detectado el 2026-12-21.** En el navegador de GPT, con el piloto
+  basado en `b5204b25d`, el selector Disposición de Registrar recepción
+  conservó `aria-expanded="false"` tras dos intentos de clic. La opción
+  Reintegrar a stock apareció al abrir el selector con Enter y se
+  completó la devolución.
+- **Causa confirmada.** A 597 px, el aviso pasivo «Movimiento de
+  posventa registrado» ocupaba el centro del selector habilitado y
+  recibía el clic. El selector permanecía cerrado.
+- **Corrección.** Los avisos sin acciones dejan pasar el puntero mientras
+  está abierto Registrar recepción. El aviso permanece visible.
+- **Regla preventiva.** Probar un solo clic con el aviso superpuesto.
+  Comprobar la recepción en móvil y que Escape devuelva el foco al
+  selector y conserve la cantidad.
+  [Verificación del primer clic](docs/features/nodia-ecommerce/implementation/verification-and-rollout.md#primer-clic-de-disposición-en-registrar-recepción).
+
+## REL-018 · El aviso de cotización intercepta Solicitar reembolso
+
+- **Detectado el 2026-12-21.** En el navegador de GPT a 597 px, con el
+  piloto basado en `b5204b25d`, «Cotización lista para confirmar»
+  ocupó el centro de «Solicitar reembolso». El botón estaba habilitado
+  y el primer clic dejó abierta la revisión. Enter envió la solicitud.
+- **Causa confirmada.** La comprobación bajo el puntero identificó
+  el aviso pasivo de Sileo como destino del clic sobre el botón.
+- **Corrección.** La revisión de la cotización aplica la misma regla de
+  puntero que Registrar recepción. El aviso pasivo sigue visible y
+  deja pasar el clic. El diálogo conserva la interacción de los avisos
+  con acciones.
+- **Prueba.** En el navegador de GPT a 597 px, un clic en la zona del
+  botón cubierta por el aviso registró una sola solicitud de reembolso.
+  [Verificación](docs/features/nodia-ecommerce/implementation/verification-and-rollout.md#primer-clic-de-reembolso-y-mensaje-de-sku-suspendido).
+
+## REL-019 · El bloqueo de reintegro aparece como error de consulta
+
+- **Detectado el 2026-12-21.** Resolver inspección con un SKU suspendido
+  devolvió HTTP 409 `INVENTORY_NOT_ELIGIBLE`. El diálogo mostró
+  «No se pudo consultar el inventario. Inténtalo de nuevo».
+- **Corrección.** Para la posición suspendida, Server conserva HTTP 409
+  y `INVENTORY_NOT_ELIGIBLE` y devuelve un mensaje específico. Market
+  explica la suspensión y ofrece reactivar el inventario o elegir Dar
+  de baja.
+- **Prueba.** El diálogo conservó la cantidad y la disposición. La
+  unidad siguió en inspección hasta reactivar el SKU. El siguiente
+  reintegro registró un solo movimiento.
+  [Verificación](docs/features/nodia-ecommerce/implementation/verification-and-rollout.md#primer-clic-de-reembolso-y-mensaje-de-sku-suspendido).

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { contact } from './fixtures/business-ecommerce-attempts.fixture.mjs';
-import { address, intent, origin, privateBody, storefront } from './fixtures/business-ecommerce-checkout.fixture.mjs';
+import { address, intent, origin, privateBody, publishConfig, storefront } from './fixtures/business-ecommerce-checkout.fixture.mjs';
 import {
   admin, instant, purchase, refund, response, withCommunicationsLab,
 } from './fixtures/business-ecommerce-communications.fixture.mjs';
@@ -10,6 +10,7 @@ import {
 const notices = '/notifications';
 const documents = '/fiscal-documents';
 const reason = 'Solicitud del cliente de laboratorio';
+const pickupInstructions = 'Retiro simulado en Calle Sandbox 100, Santiago.';
 const readOnly = ['orders:read', 'notifications:read', 'fiscal:read'];
 
 async function grant(shop, capabilities) {
@@ -317,7 +318,11 @@ async function handoff(lab, order, { pickup = false, notify = deliver } = {}) {
   const start = await advance('start', response(await order.read()));
   if (pickup) {
     const ready = await advance('ready-for-pickup', start);
-    await notify(lab, order, 'ready_for_pickup');
+    const message = await notify(lab, order, 'ready_for_pickup');
+    assert.ok(message.subject.includes('Pedido listo para retirar'), 'Expected the pickup notice');
+    assert.ok(message.text.includes(pickupInstructions), 'The pickup notice omits the test address');
+    assert.ok(/10:00 – \d{4}-\d{2}-\d{2} 17:00 · America\/Santiago/.test(message.text),
+      'The pickup notice omits the local pickup window');
     await advance('collect', ready, {
       occurredAt: await instant(lab.source), verification: { kind: 'manual', evidenceReference: 'LAB-205' },
     });
@@ -366,6 +371,10 @@ await withCommunicationsLab(async lab => {
   await adjust(lab, cushions, voucher, 'voucher_reversal', suppressed);
   console.log('Two fiscal models, missing or foreign proof, lost receipt, immutable sale and partial refund documents.');
 
+  const { delivery } = a.shop;
+  await publishConfig(a.shop, 'delivery', {
+    ...delivery, pickup: { ...delivery.pickup, instructions: pickupInstructions },
+  });
   const bread = await purchase(a, 'pan-500g', 1, 'pickup');
   await deliver(lab, bread, 'order_confirmed');
   const duplicate = await fiscal(bread, 'receipt');
@@ -409,4 +418,5 @@ await withCommunicationsLab(async lab => {
       ? ['jobId', 'notificationId'] : ['documentId', 'obligationId']);
   }
   console.log('Shipping, pickup, cancellation, late capture, duplicate folio and no second charge or delivery.');
+  console.log('Ready-for-pickup notice verified in the simulated mailbox: Calle Sandbox 100, Santiago, 10:00–17:00.');
 });

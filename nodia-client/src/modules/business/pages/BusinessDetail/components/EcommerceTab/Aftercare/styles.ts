@@ -1,6 +1,14 @@
 import { Stack } from "@mui/material";
 import { styled } from "@mui/material/styles";
 
+export const aftercareNotificationStyles = {
+  "[data-sileo-viewport] [data-sileo-toast]:not(:has([data-sileo-button]))": {
+    // Passive feedback can overlap the receipt fields and refund confirmation.
+    pointerEvents: "none",
+    "& [data-sileo-header], & [data-sileo-content]": { pointerEvents: "none" },
+  },
+};
+
 export const AftercareRows = styled("ul")(({ theme }) => ({
   display: "grid",
   listStyle: "none",

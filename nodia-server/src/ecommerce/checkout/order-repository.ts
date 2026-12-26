@@ -4,6 +4,7 @@ import { ecommerceError } from '../ecommerce-errors.js';
 import { reserve } from '../inventory/inventory.js';
 import { storedEmailDigest } from '../orders/order-privacy.js';
 import { contactEmailKey, paymentPolicy, sealCustomer, type AttemptConnection } from './attempt-pilot.js';
+import { fintocHostedOrigin } from './fintoc/session-contract.js';
 import type { Cart } from './cart-catalog.js';
 import type { Context } from './cart-repository.js';
 import type { reviewOrder } from './order-review.js';
@@ -24,7 +25,8 @@ export async function saveOrder({ tx, scope, guest }: Context, cart: Cart, revie
   if (now >= cart.expiresAt || now >= guest.expiresAt) throw ecommerceError(409, 'CART_EXPIRED', 'cart_expired');
   const after = (seconds: number) => new Date(now.getTime() + seconds * 1000).toISOString();
   const reservationExpiresAt = after(paymentPolicy.holdSeconds);
-  const policy = connection.provider === 'fintoc' ? { ...paymentPolicy, provider: connection.provider } : paymentPolicy;
+  const policy = connection.provider === 'fintoc' ? { ...paymentPolicy, provider: connection.provider,
+    ...(connection.destination === fintocHostedOrigin && { presentation: 'hosted' }) } : paymentPolicy;
   const snapshot = { ...review.snapshot, seller: { displayName: summary.sellerName, businessId: scope.businessId,
     storeId: scope.storeId, host: scope.host }, paymentPolicy: policy };
   await tx.query(`

@@ -66,6 +66,7 @@ integración HTTP para probar delegación y concurrencia.
 | Caso | Pasos | Resultado esperado |
 | --- | --- | --- |
 | ECO-13 · Galería privada | Abrir Medios y publicación, cargar un PNG y reutilizar una imagen del SKU. Ordenar como portada, completar textos alternativos y guardar. Intentar adjuntar un medio de la otra tienda. | Vista previa privada, orden y alt recuperables desde el borrador. El medio ajeno se rechaza. Conteos, bytes y dimensiones respetan los límites. |
+| ECO-13a · Precio en vista previa privada | En una ficha sin publicar, abrir Medios y publicación → Publicación → Vista previa privada. Usar una variante activa cuyo SKU tenga precio y esté desmarcado para publicación en Productos. | El visor muestra el precio vigente y el motivo de inelegibilidad. La ficha sigue sin publicar y su URL pública devuelve 404. |
 | ECO-14 · Publicar una revisión | Guardar y confirmar publicación. Editar texto o galería del borrador. Abrir el historial y consultar la imagen desde ambos hosts. Repetir la confirmación con la misma clave. | Una revisión fija y un recibo por intención. La edición del borrador se refleja como pendiente. El derivado responde en el dominio de su revisión vigente. |
 | ECO-15 · Retiro y autoridad | Retirar con una descarga del derivado en curso. Archivar la ficha retirada. Simular purga retrasada. Revocar permiso de publicación y repetir comando/recibo. Cambiar la marca de publicación de uno y luego de todos los SKUs. | El retiro revoca la entrega del medio. El recurso de la otra tienda sigue disponible. La autoridad vigente controla comandos y recibos. La ficha conserva visibilidad con al menos un SKU elegible. |
 | ECO-16 · Recuperación | Hacer que el almacenamiento confirme el PUT y pierda la respuesta. Consultar el intento y dejar que el worker verifique el objeto. Vencer una imagen lista sin referencias. | La misma intención recupera la carga por digest. El worker retira el huérfano y preserva derivados referenciados. |
@@ -128,6 +129,12 @@ Conservar el archivo original y la clave de cada intención.
 | ECO-31 · SKU y transacción | Probar SKU ausente, ajeno y ambiguo. Cambiar el producto después del ensayo y provocar un fallo dentro de una aplicación. | El ensayo identifica cada impedimento. El grupo que falla queda en conflicto y conserva la ficha y sus vínculos anteriores. |
 | ECO-32 · Exportación y reimportación | Exportar Nodia con variantes, datos ausentes y texto con prefijo de fórmula. Reimportar aportando el mapa de SKUs del segundo negocio y repetir el vínculo. | CSV por ámbito y revisión, texto literal, campos ausentes y opciones preservadas. La repetición conserva identidades y los precios se leen de Productos. |
 | ECO-33 · Dominio de prueba | Consultar DNS, HTTPS, canónico, robots y sitemap de Pages. Repetir el GET del asset versionado con su `ETag` y navegar con un viewport de 390 px. | La captura sintética conserva `noindex`, rutas y assets. TLS es válido y quedan documentadas las señales de red y caché observadas. |
+
+En la instalación aislada de Market Nodia se verificó que el CSV
+original llega a revisión con seis conflictos cuando omite los UUID
+de fichas ya existentes. El CSV exportado con esos UUID completó los
+seis grupos de prueba y conservó sus borradores, variantes y versiones.
+[Reimportación del piloto](../features/nodia-ecommerce/implementation/verification-and-rollout.md#piloto-de-market-con-checkout-de-prueba).
 
 [Transferencia](../evidence/ecommerce-f1-06-catalog-transfer-20261210.md) ·
 [Dominio de prueba](../evidence/ecommerce-f1-pilot-domain-and-cdn-20261210.md).
@@ -401,6 +408,7 @@ corresponde a EC-F1-13. No habilitar pedidos ni exponer credenciales del rendere
 | ECO-CAR-04 · Cambios | Cambiar oferta, tarifa, impuestos, stock y publicación. La opción vieja queda inválida, el resumen previo permanece intacto y se puede retirar una línea oculta. Reutilizar la clave con otra dirección devuelve conflicto. |
 | ECO-CAR-05 · Concurrencia | Abrir una reserva externa sobre el último stock mientras se cotiza. Observar la espera SQL y el saldo actualizado. Expirar durante la espera. Comprobar que cotizar no reserva ni descuenta, no vende y mantiene el bootstrap cerrado. |
 | ECO-CAR-06 · Recuperación | Aislar dirección, invalidar cookie, expirar, purgar con dos workers y retener cotización aceptada y carrito bloqueado. Verificar inmutabilidad de revisión y snapshot, reversión vacía y protección de historial. |
+| ECO-CAR-07 · Entrega en Market | Abrir Entrega como gestor de la tienda en sandbox. Partir con retiro y sin zonas. Agregar una zona con ventanas distintas de entrega al cliente y traspaso al transportista. Guardar, recargar y comprobar ambas ventanas. Antes de aplicar sigue ofreciéndose sólo retiro. Aplicar y cotizar un destino cubierto y otro sin cobertura. El primero ofrece el despacho con la ventana del cliente. El segundo mantiene el retiro. La respuesta al comprador omite el horario de traspaso. Comprobar que los borradores de productos conservan su estado. |
 
 ## Pedido e intento de invitado · EC-F1-11
 
@@ -432,6 +440,59 @@ generadas por la prueba. [Resultados y límites](../evidence/ecommerce-f1-12a-fi
 | ECO-FIN-04 · Expiración | Expirar y observar por ID. Una repetición del alta tras expirar no entrega un enlace aunque repita el recibo de creación. |
 | ECO-FIN-05 · Incertidumbre | Validar errores de transporte, 429, cuerpos rotos, destinos ajenos, respuestas incoherentes y pago pendiente al finalizar el checkout. |
 | ECO-FIN-06 · Cierre | Revisar cada pedido, reserva, tarea, lanzamiento y bootstrap. Confirmar cierre de listeners y base de pruebas. |
+
+## Checkout alojado del Market piloto
+
+Usar el único Market del [piloto aislado](../features/nodia-ecommerce/implementation/verification-and-rollout.md#piloto-de-market-con-checkout-de-prueba)
+con una cuenta Fintoc autorizada en modo test. Anotar saldo y cero pedidos
+antes del recorrido. Entrar por el catálogo público de laboratorio como
+visitante y reservar una unidad mediante retiro simulado.
+
+| Caso | Resultado esperado |
+| --- | --- |
+| ECO-FIN-P01 · Apertura | Repetir el envío del mismo pedido y la solicitud de apertura. Un recibo y un único 303 a la sesión enlazada en `test.pay.fintoc.com`. Un visitante ajeno carece de acceso. El saldo permanece igual durante la reserva. |
+| ECO-FIN-P02 · Retorno y cierre | Confirmar la transferencia de prueba y regresar a la vista de estado. Recargar y contrastar Market y PostgreSQL. Server verifica sesión y pago de modo test con Fintoc. Hay un pedido confirmado, una captura, una reserva convertida y un movimiento de −1 unidad. |
+| ECO-FIN-P03 · Posventa | Recibir y reintegrar la unidad desde Market. Confirmar el reembolso total vinculado a la devolución y cerrar ésta. Consultar el efecto de modo test en Fintoc. Market muestra el reembolso confirmado y el stock inicial de 18. PostgreSQL conserva un reintegro, un reembolso y una captura original. |
+| ECO-FIN-P04 · Cancelación impaga | Crear un segundo pedido de una unidad y cancelar desde Market antes de abrir la pasarela. Si ya existe una sesión de prueba en `created`, expirar sólo la sesión vinculada y confirmar el estado por GET. Verificar pedido cancelado, reserva liberada, carrito abierto, stock en 18 y cero capturas, reembolsos o movimientos para ese pedido. |
+| ECO-FIN-P05 · Cancelación pagada | Pagar una unidad en el sandbox y comprobar el débito. Antes de preparar el pedido, cancelar desde Market, recibir la unidad para reintegro, confirmar el reembolso total vinculado y cerrar la devolución. Verificar pedido cancelado y reembolsado, `succeeded` por consulta a Fintoc y stock original de 18. |
+| ECO-FIN-P06 · Devolución parcial | Comprar dos avenas por CLP 3.580 con stock inicial de 18 y confirmar el retiro simulado en Market. Recibir y reintegrar solo una unidad. Solicitar CLP 1.790 vinculados a la devolución, verificar `succeeded` en el sandbox oficial y cerrarla. Market muestra **Reembolso parcial** y stock 17. PostgreSQL registra una captura, un reembolso y movimientos de −2 y +1. |
+| ECO-FIN-P07 · Reembolso total acumulado | Continuar el pedido de P06. Abrir y recibir una devolución por la avena restante, reintegrarla y reembolsar CLP 1.790. Cerrar la segunda devolución tras confirmar el reembolso. Market muestra **Reembolsado**, dos devoluciones cerradas y stock 18. Fintoc confirma dos reembolsos distintos de CLP 1.790 vinculados al mismo pago de CLP 3.580. |
+| ECO-FIN-P08 · Devolución y reembolso agotados | Continuar el pedido de P07. Confirmar que Market ya no ofrece abrir una devolución ni cotizar un reembolso. Probar ambos comandos de Server con una unidad adicional y comprobar conflictos 409 por límite. Verificar stock de 18, dos devoluciones y dos reembolsos por CLP 3.580 sin efectos adicionales. |
+| ECO-FIN-P09 · Devolución sin reintegro | Comprar una avena por CLP 1.790 con stock inicial de 18 y confirmar el retiro simulado. Recibirla con **Dar de baja** y confirmar el reembolso vinculado en Fintoc test. Cerrar la devolución. Market muestra una unidad dada de baja, cero reintegradas, reembolso confirmado y stock 17. PostgreSQL registra solo el débito de la compra. |
+| ECO-FIN-P10 · Devolución mixta | Comprar dos avenas por CLP 3.580 con stock inicial de 17 y confirmar el retiro simulado. Abrir una devolución por ambas unidades. Registrar una recepción para reintegro y otra para baja. Confirmar un único reembolso por CLP 3.580 en el sandbox de Fintoc y cerrar la devolución. Market muestra una unidad reintegrada, otra dada de baja y stock 16. PostgreSQL registra movimientos de −2 y +1. |
+| ECO-FIN-P11 · Abandono en pasarela | Abrir la sesión de Fintoc para una avena y cerrar el navegador comprador antes de autenticarse. Esperar el vencimiento informado por Fintoc, confirmar liberación de la reserva y verificar en Market que la avena sigue en 16. |
+| ECO-FIN-P12 · Pago rechazado | Usar una cuenta de prueba con rechazo para una leche. Verificar el rechazo en la pasarela y que Market conserve el stock en 24 sin confirmar el pedido. Observar si la sesión sigue abierta a otro intento y comprobar la liberación al obtener el cierre definitivo sin cobro. |
+| ECO-FIN-P13 · Posventa de un solo SKU | Pagar una avena y un pan en el sandbox. Tras el retiro, devolver y reintegrar solo la avena. Confirmar CLP 1.790 y stock de avena en 16 mientras el pan conserva el saldo posterior a la compra de 11. |
+| ECO-FIN-P14 · Última unidad entre dos compradores | Preparar un saldo temporal de un pan. Desde dos sesiones invitadas independientes, cotizar y confirmar en paralelo. Verificar un pedido, una reserva, saldo 1 y disponibilidad 0 durante la prueba. Cancelar el pedido impago, comprobar la liberación y restaurar el saldo previo de 11. |
+
+El 17 de diciembre pasaron la apertura y el retorno oficiales en Edge
+con un único pedido. También pasó la posventa total desde Market en el
+navegador de GPT, con devolución cerrada y una sola reposición. El
+pedido 2 pasó la cancelación impaga tras verificar el vencimiento de su
+sesión Fintoc y la liberación de la reserva. El pedido 3 pasó la
+cancelación después de pagar, con un reembolso total confirmado y stock
+restaurado de 17 a 18. El pedido 4 pasó la devolución parcial después
+del retiro simulado. Market mostró el reembolso de CLP 1.790 confirmado
+y stock de 17, con una sola unidad recibida y reintegrada. La segunda
+devolución del pedido 4 también pasó. Market mostró el pedido
+reembolsado y stock de 18. Fintoc confirmó ambos reembolsos por un total
+de CLP 3.580. Market bloqueó una tercera devolución y un tercer
+reembolso. Server confirmó ambos conflictos por límite y el stock
+siguió en 18. El pedido 5 pasó la devolución sin reintegro. Posventa
+mostró una unidad dada de baja y el reembolso confirmado por CLP 1.790.
+Productos mantuvo el stock en 17. El pedido 6 pasó la devolución mixta
+con una unidad reintegrada, una dada de baja, un único reembolso de
+CLP 3.580 confirmado y stock de 16. Se recuperó por consulta la sesión original tras
+corregir el host del sandbox. La apertura concurrente se cubrió en el
+ensayo HTTP con simulador. En la ronda siguiente, el pedido 7 venció sin
+pago y dejó 16 avenas disponibles. La pasarela rechazó el pago del
+pedido 8. Fintoc mantuvo inicialmente `in_progress` y después confirmó
+el fallo. Market mostró el pedido cancelado y rechazado, con 24 leches
+disponibles y sin captura. En el pedido
+9 se reembolsó solo la avena por CLP 1.790 y el pan conservó su stock
+posterior a la compra. El pedido 10 fue el único en reservar la última
+unidad de pan. Tras cancelar ese pedido impago, se restauró el saldo
+de pan a 11. [Resultado y cierre del piloto](../features/nodia-ecommerce/implementation/verification-and-rollout.md#piloto-de-market-con-checkout-de-prueba).
 
 ## Intentos de pago Fintoc · EC-F1-12B
 
@@ -525,11 +586,18 @@ cerrado fuera de la instancia de prueba y usar sólo el transporte simulado.
 | Caso | Comprobación |
 | --- | --- |
 | ECO-RET-01 | Abrir una devolución con dos operadores concurrentes. Rechazar líneas ajenas, duplicadas o en exceso. Comprobar la revisión y la revocación de permisos incluso al repetir un recibo. |
-| ECO-RET-02 | Recibir por lotes. Reintegrar, suspender el SKU, conservar la inspección y resolver tras reactivarlo. Contrastar movimientos únicos, merma y saldo financiero. |
-| ECO-RET-03 | Cotizar por unidad y sólo flete. Contrastar descuento, reparto de impuestos y exención. Denegar cotización vencida, ajena, alterada u obsoleta y competir por el saldo final. |
+| ECO-RET-02 | Recibir por lotes. Abrir Disposición con un solo clic en Registrar recepción mientras el aviso de apertura de la devolución se superpone al selector. Comprobar en móvil y verificar que Escape devuelva el foco al selector y conserve la cantidad. Reintegrar, suspender el SKU, conservar la inspección y resolver tras reactivarlo. Contrastar movimientos únicos, merma y saldo financiero. |
+| ECO-RET-02 · Recuperación | Ensayar un rechazo antes de guardar y comprobar que el diálogo conserve cantidad y disposición. Perder la respuesta después de guardar, recuperar con la misma clave y comprobar un recibo y un reintegro. Confirmar desde otra pestaña con la revisión anterior y verificar el conflicto y la actualización sin otro reintegro. [Evidencia](../features/nodia-ecommerce/implementation/verification-and-rollout.md#recuperación-del-guardado-de-una-recepción). |
+| ECO-RET-02 · Inspección | Recibir para reintegro con el SKU suspendido. Verificar que la inspección y el stock se conserven si se intenta resolver hacia inventario. Confirmar un reembolso vinculado y comprobar que la inspección siga pendiente. Reactivar, reintegrar y cerrar. En otro ensayo, resolver como baja con el SKU suspendido. Bloquear toda repetición después del cierre. [Evidencia](../features/nodia-ecommerce/implementation/verification-and-rollout.md#inspección-y-resolución-de-una-devolución-con-sku-suspendido). |
+| ECO-RET-02/03 · Confirmación en Posventa | Resolver a stock con un SKU suspendido. Comprobar HTTP 409 `INVENTORY_NOT_ELIGIBLE`, el mensaje con las opciones de resolución y la conservación de los campos. Con el aviso de cotización sobre Solicitar reembolso, pulsar una vez en la zona superpuesta y comprobar que se admita una sola solicitud. [Evidencia](../features/nodia-ecommerce/implementation/verification-and-rollout.md#primer-clic-de-reembolso-y-mensaje-de-sku-suspendido). |
+| ECO-RET-03 | Cotizar por unidad y sólo flete. Contrastar descuento, reparto de impuestos y exención. Denegar cotización vencida, ajena, alterada u obsoleta y competir por el saldo final. Confirmar un reembolso sólo de flete y repetir la cotización a la revisión vigente con saldo de producto. Exigir HTTP 409 REFUND_LIMIT_EXCEEDED y un solo abono de flete. |
 | ECO-RET-04 | Interrumpir el alta del trabajo. Perder la respuesta del proveedor y recuperar con la misma clave. Contar operaciones y descartar reposición automática. |
+| ECO-RET-04 · Recuperación en Market | Descartar la respuesta de Server después de registrar la solicitud de reembolso. Comprobar que Recuperar guardado reenvíe la misma clave y devuelva la misma solicitud. Confirmar un solo abono y comparar el inventario antes y después. [Evidencia](../features/nodia-ecommerce/implementation/verification-and-rollout.md#recuperación-de-una-solicitud-de-reembolso-en-market). |
+| ECO-RET-04 · Respuesta de Fintoc | Perder la respuesta después de que Fintoc simulado acepte el abono. Desde Resultado incierto, programar Observar reembolso y verificar que se recupere el mismo abono. Conciliar el extracto y comprobar un único abono con el inventario intacto. [Evidencia](../features/nodia-ecommerce/implementation/verification-and-rollout.md#respuesta-de-fintoc-perdida-tras-aceptar-un-reembolso). |
 | ECO-RET-05 | Cancelar con y sin débito, rechazar un reembolso y solicitar otro. Exigir cierre físico cuando corresponda. Verificar la captura tardía sin movimiento de stock. |
 | ECO-RET-06 | Alterar el importe observado. Bloquear el rechazo de unidades comprometidas y revisar sólo con GET. Interrumpir el registro fiscal y comprobar que la recuperación confirme una vez el asiento, aviso y ajuste pendiente. |
+| ECO-RET-06 · Revisión en Market | Solicitar un reembolso de CLP 730 y simular una observación de CLP 731. Verificar Resultado incierto, el bloqueo de otra cotización y un solo reembolso pendiente. Repetir la observación por GET y comprobar que el libro siga sin abonos y el inventario conserve el saldo. [Evidencia](../features/nodia-ecommerce/implementation/verification-and-rollout.md#importe-distinto-observado-en-un-reembolso-de-fintoc). |
+| ECO-RET-06 · Corrección del importe observado | Recrear la observación de CLP 731 y devolver CLP 730 en la siguiente consulta del mismo reembolso. Verificar un solo asiento de abono, una fila conciliada y cero movimientos adicionales de inventario. [Evidencia](../features/nodia-ecommerce/implementation/verification-and-rollout.md#corrección-del-importe-observado-de-fintoc). |
 | ECO-RET-07 | Recargar el pedido en móvil y escritorio antes y después del reembolso. Verificar entrega, devolución y pago independientes, sin referencias ni datos privados de operación. Cerrar navegador, procesos y PostgreSQL. |
 
 ## EC-F1-16 · Conciliación de liquidaciones y reportes
@@ -542,7 +610,7 @@ Aislar dos tiendas, una venta presencial y el transporte simulado.
 | ECO-SET-01 | Probar cuenta ajena, límite de carga, revocación, dos altas simultáneas, reintento con contenido cambiado, formato futuro y vencimiento de fuente cifrada. |
 | ECO-SET-02 | Interrumpir la segunda inserción. Verificar rollback y recuperación con dos consumidores. Repetir archivo y filas en otro orden. Comprobar huella y un único hecho. |
 | ECO-SET-03 | Comparar dos cobros con un abono y un reembolso en período posterior. Verificar ajuste tardío, neto, ceros, nulos y ausencia de doble conteo. |
-| ECO-SET-04 | Forzar cuenta distinta con igual ID, falta de fila, importe inválido, diferencia de moneda y monto, comisión ausente. Paginar, filtrar, reobservar y resolver con evidencia. Verificar historial y versión. |
+| ECO-SET-04 | Forzar cuenta distinta con igual ID, falta de fila, importe inválido, diferencia de moneda y monto, comisión ausente. Paginar, filtrar, reobservar y resolver con evidencia. Verificar historial y versión. Con un aviso pasivo visible, abrir Ver diferencia y Ver liquidación con un solo clic en escritorio y móvil. Comprobar apertura con teclado. |
 | ECO-SET-05 | Comparar los tres ejes y el CSV al cambiar el offset. Verificar límites de fecha, 5.000 y 5.001 hechos, celdas de fórmula, acceso y auditoría sin PII. |
 | ECO-SET-06 | Importar abono de pedido pendiente. Verificar que POS, pedidos, pagos y stock se mantienen, no se consulta al proveedor y la purga conserva evidencia. Probar reversión y cerrar PostgreSQL. |
 
@@ -553,10 +621,13 @@ Usar [el laboratorio de comunicaciones](../evidence/ecommerce-f1-17-communicatio
 | Caso | Comprobación |
 | --- | --- |
 | ECO-COM-01 | En escritorio y móvil, revisar vendedor y soporte, abrir con teclado y descargar las condiciones. Cotejar texto. Cambiar oferta y comprobar que se exige aceptación nueva. |
-| ECO-COM-02 | Confirmar, revisar pago, despachar, entregar, preparar retiro, retirar, cancelar y reembolsar parcialmente. Verificar los siete avisos, huella y copia del contrato. Canjear en otro perfil, probar tienda incorrecta, repetición y caducidad. |
+| ECO-COM-02 | Confirmar, revisar pago, despachar, entregar, preparar retiro, retirar, cancelar y reembolsar parcialmente. Verificar los siete avisos, huella y copia del contrato. Cotejar en Listo para retirar las instrucciones del punto y el horario local aceptado. Canjear en otro perfil, probar tienda incorrecta, repetición y caducidad. |
 | ECO-COM-03 | Competir por el trabajo y el reenvío. Perder la respuesta y cortar persistencia tras aceptar el mensaje. Observar por referencia con firma falsa y válida. Verificar un único envío por trabajo y la separación de estados. |
 | ECO-COM-04 | Fallar identidad y transporte, corregir, reenviar y provocar rebote. Comprobar supresión, permisos revocados, cursor ajeno, destinatario enmascarado, auditoría y ausencia de contenido privado en recibos. |
 | ECO-COM-05 | Registrar boleta y nota de crédito, voucher y reversa. Comparar importes y entrega. Probar comprobante ajeno, faltante, tardío, folio duplicado, respuesta perdida y ajuste con otro reembolso. Comprobar que pagos, pedidos y stock se conservan. Verificar rollback y cierre. |
+| ECO-RET-06 / ECO-COM-05 · Reintento fiscal | Fallar la creación del ajuste cuando el proveedor ya confirmó el abono. Reanudar el trabajo y comprobar un asiento, un ajuste y un aviso. Fallar el guardado de la nota de crédito y comprobar que Recuperar guardado conserve el folio y la evidencia, y que quede documentada una sola nota vinculada a la boleta y al reembolso. [Evidencia](../features/nodia-ecommerce/implementation/verification-and-rollout.md#reintento-del-ajuste-fiscal-y-de-la-nota-de-crédito). |
+| ECO-COM-05 · Respuesta perdida al documentar | Descartar la respuesta HTTP 201 después de guardar la nota de crédito. Verificar que Recuperar guardado conserve la clave y que Market muestre una sola nota con el mismo folio al volver a cargar el pedido. Comparar el identificador del documento y el recibo originales. [Evidencia](../features/nodia-ecommerce/implementation/verification-and-rollout.md#respuesta-perdida-al-guardar-la-nota-de-crédito). |
+| ECO-COM-05 · Segunda nota con otro folio | Con la nota original documentada, comprobar que Market retire la acción de registro. Intentar por API una nota para el mismo reembolso con un folio, evidencia y clave nuevos. Exigir HTTP 409 `FISCAL_DOCUMENT_CONFLICT` y conservar el documento, el abono y el stock originales. [Evidencia](../features/nodia-ecommerce/implementation/verification-and-rollout.md#bloqueo-de-una-segunda-nota-con-otro-folio). |
 
 ## EC-F1-18 · Panel de pedidos y operación
 
@@ -566,11 +637,11 @@ Para permisos de menor alcance usar otra sesión de laboratorio.
 
 | Caso | Comprobación |
 | --- | --- |
-| ECO-OPS-01 | Activar Pedidos por teclado. Probar lista vacía, primera lectura fallida, respuesta inválida y reintento. Filtrar por referencia y fecha, paginar y entrar al detalle. Al volver conserva filtros, cursor y foco. Probar tarjetas en móvil y tabla desde 600 px. |
+| ECO-OPS-01 | Activar Pedidos por teclado. Probar lista vacía, primera lectura fallida, respuesta inválida y reintento. Elegir un estado y pulsar Aplicar filtros una vez al cerrar el selector. Comprobar las filas. Filtrar por referencia y fecha, paginar y entrar al detalle. Al volver conserva filtros, cursor y foco. Probar tarjetas en móvil y tabla desde 600 px. |
 | ECO-OPS-02 | Preparar, despachar, entregar y retirar. Simular una segunda revisión y perder un acuse. Conservar campos, releer revisión, reenviar con la misma clave y comprobar un solo evento. Verificar estados y trazabilidad en detalle. |
-| ECO-OPS-03 | Confirmar una cancelación con y sin cobro. En el caso pagado, registrar devolución y disposición, cotizar, confirmar reembolso y cerrar sólo tras verificar el importe completo. Para devolución parcial, cotejar líneas e importe con el recibo y el historial. |
+| ECO-OPS-03 | Confirmar una cancelación con y sin cobro. En el caso pagado, registrar devolución y disposición, cotizar, confirmar reembolso y cerrar sólo tras verificar el importe completo. Para devolución parcial, cotejar líneas e importe con el recibo y el historial. Comprobar que la cotización muestre el saldo de unidades global y por devolución. Tras agotar un SKU, dejar disponible el flete pendiente. Tras devolver el flete, conservar las unidades elegibles y retirar la opción de flete. |
 | ECO-OPS-04 | Reenviar un aviso confirmado y registrar el documento fiscal con evidencia de ensayo. Simular evidencia incorrecta. Comprobar que el diálogo conserva campos y distingue registro, trabajo pendiente, entrega y resultado incierto. |
-| ECO-OPS-05 | Generar informe con monto CLP y descargar CSV. Importar extracto, observar recibo y fila con problema. Buscar la referencia exacta, revisar una discrepancia con motivo y consultar su constancia. Comprobar que no se emite otro cobro. |
+| ECO-OPS-05 | Generar informe con monto CLP y descargar CSV. Importar extracto, observar recibo y fila con problema. Buscar la referencia exacta, revisar una discrepancia con motivo y consultar su constancia. Comprobar que no se emite otro cobro. Verificar encabezados y estados completos en escritorio, desplazamiento horizontal local con teclado a 768 px y tarjetas legibles a 390 px sin desbordar la página. |
 | ECO-OPS-06 | Registrar solicitud de privacidad con referencia de ensayo, verificar, revisar y registrar decisión. Probar filtros, revisión concurrente e historial. El estado de una decisión pendiente no equivale a borrado o artefacto emitido. |
 | ECO-OPS-07 | Probar acceso directo con otro negocio, colaborador con lectura parcial, revocación de permiso y dos pestañas. Cerrar laboratorio y contrastar roles, estado y resultados con Server. |
 

@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsObject, IsString, Matches } from 'class-validator';
 import type { DeliveryConfig, TaxConfig } from '../checkout/quote-rules.js';
 import { ReadEcommerceStoreQueryDto } from './ecommerce-store.dto.js';
@@ -16,11 +16,18 @@ class DeliveryWindow {
   @ApiProperty({ example: '18:00' }) endTime: string;
 }
 
+class CarrierHandoff {
+  @ApiProperty({ example: '07:00' }) startTime: string;
+  @ApiProperty({ example: '08:30' }) endTime: string;
+}
+
 class DeliveryZone extends DeliveryWindow {
   @ApiProperty({ enum: ['CL'] }) countryCode: string;
   @ApiProperty({ maxLength: 16 }) regionCode: string;
   @ApiProperty({ type: [String], minItems: 1, maxItems: 100 }) communeCodes: string[];
   @ApiProperty({ type: [String], format: 'uuid', maxItems: 500 }) excludedVariantIds: string[];
+  @ApiPropertyOptional({ type: CarrierHandoff, description: 'Store-local window for handing orders to the carrier.' })
+  carrierHandoff?: CarrierHandoff;
 }
 
 class PickupPoint extends DeliveryWindow {
@@ -80,6 +87,17 @@ class ConfigVersion {
 export class DeliveryConfigResponseDto extends ConfigVersion {
   @ApiProperty({ type: DeliverySettings, nullable: true })
   draft: DeliveryConfig | null;
+}
+
+export class DeliveryLocationDto {
+  @ApiProperty({ format: 'uuid' }) id: string;
+  @ApiProperty({ maxLength: 40 }) code: string;
+  @ApiProperty({ maxLength: 160 }) name: string;
+  @ApiProperty({ type: Boolean }) isActive: boolean;
+}
+
+export class DeliveryLocationsResponseDto {
+  @ApiProperty({ type: [DeliveryLocationDto], maxItems: 1 }) items: DeliveryLocationDto[];
 }
 
 export class TaxConfigResponseDto extends ConfigVersion {

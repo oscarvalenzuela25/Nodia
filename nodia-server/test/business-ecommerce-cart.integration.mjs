@@ -26,6 +26,17 @@ async function checkConfiguration(a, b) {
   assert.equal(first.publishedRevisionId, null);
   expectResponse(await delivery.get(b.actor), 404);
   const { businessId } = a.scope;
+  const deliveryLocations = (shop, actor = shop.actor) => shop.send('GET',
+    shop.path + '/delivery-config/locations?businessId=' + shop.scope.businessId, actor);
+  const location = shop => ({ id: shop.delivery.locationId, code: profile.stores[shop.name].location,
+    name: profile.stores[shop.name].location, isActive: true });
+  await a.source.query(`INSERT INTO ecommerce_inventory_locations(id,business_id,code,name,is_active)
+    VALUES ($1,$2,'inactive','Inactive',false)`, [randomUUID(), businessId]);
+  const aLocations = await deliveryLocations(a);
+  assert.deepEqual(expectResponse(aLocations, 200), { items: [location(a)] });
+  assert.equal(aLocations.headers.get('cache-control'), 'private, no-store');
+  assert.deepEqual(expectResponse(await deliveryLocations(b), 200), { items: [location(b)] });
+  expectResponse(await deliveryLocations(a, b.actor), 404);
   await a.source.query('INSERT INTO business_collaborators(business_id,user_id) VALUES($1,4)', [businessId]);
   const grant = async capabilities => {
     const { version } = expectResponse(await a.current(), 200).store;
@@ -34,8 +45,10 @@ async function checkConfiguration(a, b) {
   };
   await grant(['store:read', 'store:manage']);
   assert.deepEqual(expectResponse(await delivery.get('4'), 200), first);
+  assert.deepEqual(expectResponse(await deliveryLocations(a, '4'), 200), { items: [location(a)] });
   await grant(['store:read']);
   expectResponse(await delivery.get('4'), 403, 'STORE_CAPABILITY_REQUIRED');
+  expectResponse(await deliveryLocations(a, '4'), 403, 'STORE_CAPABILITY_REQUIRED');
   expectResponse(await a.send('PUT', a.path + '/delivery-config', '4', {
     businessId, expectedVersion: '0', config: a.delivery,
   }, intent()), 403, 'STORE_CAPABILITY_REQUIRED');
@@ -46,7 +59,11 @@ async function checkConfiguration(a, b) {
   expectResponse(await delivery.put('0', overlap), 400);
   assert.deepEqual(expectResponse(await delivery.get(), 200), first);
   for (const shop of [a, b]) {
-    const revision = await publishConfig(shop, 'delivery', shop.delivery);
+    const config = structuredClone(shop.delivery);
+    if (shop === a) config.zones[0].carrierHandoff = { startTime: '07:00', endTime: '08:30' };
+    const revision = await publishConfig(shop, 'delivery', config);
+    const [published] = await shop.source.query('SELECT snapshot FROM ecommerce_checkout_config_revisions WHERE id=$1', [revision]);
+    assert.deepEqual(published.snapshot, config);
     await assert.rejects(shop.source.query(
       "UPDATE ecommerce_checkout_config_revisions SET snapshot=snapshot||'{\"changed\":true}' WHERE id=$1", [revision]),
     /ecommerce:checkout_config_revision_immutable/);
@@ -150,6 +167,7 @@ async function verifyAmounts(shop, guest) {
   const delivery = privateBody(await guest.options(cart.version, destination));
   assert.equal(delivery.shippingStatus, 'available');
   assert.equal(delivery.options.length, expected.length);
+  assert.ok(delivery.options.every(option => !Object.hasOwn(option, 'carrierHandoff')));
   const attempts = [];
   for (const example of expected) {
     const kind = example.method === profile.stores[shop.name].location ? 'pickup' : 'shipping';

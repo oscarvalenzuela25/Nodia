@@ -24,7 +24,14 @@ const orderSummary = z.object({
 });
 export const orderPage = z.object({ items: z.array(orderSummary).max(100), nextCursor: cursor.nullable() });
 
+const refundableLine = z.object({ orderLineId: id, quantity: units.positive() });
+
 export const orderDetail = orderSummary.extend({
+  refundAvailability: z.object({
+    lines: z.array(refundableLine),
+    shipping: z.boolean(),
+    returns: z.array(z.object({ returnId: id, lines: z.array(refundableLine) })),
+  }).optional(),
   actions: z.array(z.enum([...fulfillmentActions, "cancel"])).max(2).optional().transform(value => value ?? []),
   inventoryDebited: z.boolean().optional(),
   lines: z.array(z.object({

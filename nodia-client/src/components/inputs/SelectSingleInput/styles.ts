@@ -134,10 +134,12 @@ export const PlaceholderText = styled(Typography)(({ theme }) => ({
   lineHeight: 1.5,
 }));
 
-export const StyledPopover = styled(Popover)(({ theme }) => {
+export const StyledPopover = styled(Popover)(({ theme, open }) => {
   const borderColor = theme.editorial ? theme.palette.divider : (theme.palette.border?.default ?? theme.palette.divider);
 
   return {
+    // The backdrop stays mounted during the exit animation.
+    pointerEvents: open ? undefined : "none",
     "& .MuiPaper-root": {
       ...(theme.editorial && editorialTypographyScope),
       borderRadius: theme.editorial ? undefined :

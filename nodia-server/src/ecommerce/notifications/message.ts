@@ -172,6 +172,9 @@ export function renderMessage(context: MessageContext, kind: NoticeKind, locale:
   const body = [subject, host, es ? 'Prueba sin cobros ni entregas reales.' : 'Test with no real charges or deliveries.'];
   if (supportEmail) body.push((es ? 'Soporte' : 'Support') + ' · ' + supportEmail);
   if (kind === 'order_confirmed') body.push('', contractText(context, es));
+  if (kind === 'ready_for_pickup' && context.contract?.kind === 'pickup') {
+    body.push((es ? 'Retiro' : 'Pickup') + ' · ' + context.contract.delivery);
+  }
   if (kind === 'dispatched' && singleLine(details.carrier) && singleLine(details.trackingCode)) {
     body.push((es ? 'Seguimiento' : 'Tracking') + ' · ' + details.carrier + ' · ' + details.trackingCode);
   }
