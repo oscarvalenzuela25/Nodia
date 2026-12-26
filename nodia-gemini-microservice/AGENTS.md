@@ -1,5 +1,11 @@
 # Instrucciones del microservicio Gemini
 
+## QA de secciones con IA
+
+Cuando el QA solicitado incluya Gemini Agentic, consultar [QA-IA.md](QA-IA.md)
+y aplicar los casos del [checklist raíz](../QA-IA.md) que correspondan al
+transporte y propósito probados.
+
 ## Fuente de verdad y alcance
 
 - Leer primero `../docs/mvp/README.md`, `../docs/mvp/00-progress.md`, `README.md` y los ADR-005, ADR-007, ADR-008 y ADR-009 antes de cambiar contratos, sesión o despliegue. No marcar documentos en revisión como aprobados.

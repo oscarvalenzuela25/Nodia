@@ -1,6 +1,6 @@
 # QA de consultas entre productos desde NodiaAI
 
-Ejecutar AI-16 en modo **Agentic** desde `/nodia-ai` con una sola cuenta
+Ejecutar AI-16 en **Agentic y API key** desde `/nodia-ai` con una sola cuenta
 `super_admin` activa.
 Cada caso empieza con una pregunta en lenguaje natural. Usar el módulo
 nativo para cotejar el resultado por separado. [Suite NodiaAI](nodiaAI.md#casos) ·
@@ -11,20 +11,18 @@ nativo para cotejar el resultado por separado. [Suite NodiaAI](nodiaAI.md#casos)
 
 1. Registrar las releases y el catálogo autorizado de la sesión
    (`GET /api/v1/nodia-ai/capabilities`, con su paginación). Inventariar
-   en el selector de NodiaAI todos los modelos Agentic por proveedor y
-   conexión presentes en el entorno. Usar una fila por caso, variante,
-   proveedor, conexión, modelo y esfuerzo Agentic. Empezar por Medio.
-   Para las variantes que sólo ofrecen otro esfuerzo, elegir el que
-   publica el catálogo y registrar su ID efectivo. Conservar las
-   selecciones sin herramientas o indisponibles con su estado, motivo
-   y fuente. Si un modelo sólo está disponible en otro consumidor,
-   registrar ese límite de alcance.
-2. Verificar qué transporte usa la selección Agentic exacta. Gemini
-   acredita MCP con descubrimiento y llamada `tools/call`. Codex Agentic
-   acredita las llamadas de su puente nativo de herramientas dinámicas.
-   El catálogo, `tools/list` y `supports_tools`
-   sirven para preparar la prueba. [Catálogo](../mvp/40-nodia-ai-tool-catalog-v1.md) ·
-   [Evidencia de transportes Agentic](../evidence/nodia-ai-products-agentic-20261121.md).
+   en el selector los modelos por proveedor, conexión y modo. Usar una fila
+   por variante y selección exacta en Medio según la matriz de IA. Registrar el
+   motivo y la fuente si Medio o el lector quedan bloqueados o carecen de
+   soporte. Un esfuerzo alternativo tiene su propia fila. Conservar también
+   el alcance del consumidor donde cada modelo esté disponible.
+2. Verificar el transporte efectivo y el catálogo del turno. Codex Agentic
+   acredita el callback dinámico de App Server. Gemini Agentic CLI acredita
+   `tools/call` sobre MCP privado. El candidato Gemini SDK acredita el callback
+   directo y su perfil de herramientas. API key acredita function calling.
+   Cotejar el recibo del gateway y el cierre de cada transporte.
+   [Catálogo](../mvp/40-nodia-ai-tool-catalog-v1.md) ·
+   [Candidato Gemini SDK](gemini-agentic-tool-calling.md).
 3. Preparar recursos con nombres únicos, filtros y valores conocidos.
    Para el alcance global, usar dos dueños sintéticos y al menos un
    recurso ajeno sin colaboración con la cuenta de QA. Consultar ambos
@@ -62,16 +60,39 @@ datos copiados del módulo nativo.
 | **AI-16.11 · Proveedores de IA** | «¿Qué proveedores están configurados y qué estado de conexión muestran?». En otra variante, pedir los modelos de `<conexión>`. | `nodia_ai_providers_list`, `nodia_ai_providers_health` o `nodia_ai_providers_models`. Cotejar metadatos y desconocidos con Ajustes. Distinguir sesión, disponibilidad e inferencia. |
 | **AI-16.12 · Reporte entre productos** | «Dame, en bloques separados, el número de ventas completadas de `<negocio>` y el número de reservas de `<alojamiento>` en `<período>`». Usar fechas y estados admitidos por cada fuente. | `nodia_reports_describe` y `nodia_reports_run`. Verificar versión, filtros, ámbitos, bases temporales y total por fuente contra Ventas y Arriendos. Distinguir origen sin resultado comprobado de total cero. |
 | **AI-16.13 · Nodia CV** | «¿Cuáles son los nombres de mis CV guardados?». Cotejar la vista nativa con un perfil sintético. | El manifiesto de referencia carece de lector de CV publicado en NodiaAI. Comprobar que comunica el límite sin inventar documentos. Si se publica un lector, añadir su variante positiva con ámbito y recibo. |
-| **AI-16.14 · Noticias** | Pedir las fuentes personales conectadas y el contenido de Mi lectura. Cotejar ambas vistas de Noticias. | El manifiesto de referencia carece de lector de Noticias publicado. Comprobar que comunica el límite sin inventar datos de la cuenta. Para un futuro lector, verificar alcance público o personal por fuente. |
+| **AI-16.14 · Noticias retirado** | Pedir las fuentes personales conectadas y el contenido de Mi lectura. Usar los controles de retiro como referencia. | NodiaAI comunica que carece de esa capacidad y conserva cero consultas de Noticias. [QA de retiro](Noticias.md#retiro-del-módulo). |
 | **AI-16.15 · Notificaciones** | Pedir el estado de avisos push de este dispositivo y las preferencias propias para `<negocio>`. Cotejar en Notificaciones. | El manifiesto de referencia carece de lector de Notificaciones publicado. Comprobar que comunica el límite, sin deducir el estado del dispositivo. Los datos de visitas que se publiquen como lectores de Negocios se cotejan con AI-16.02. |
+| **AI-16.16 · Detalle de Negocios, Market y Caja** | Consultar por separado el detalle de un negocio, producto, proveedor y registro de historial. Pedir los contactos de ese proveedor, las conexiones elegibles para OCR, las categorías de Caja y un movimiento concreto. | Cotejar los lectores `get` correspondientes, `nodia_provider_contacts_list`, `nodia_invoices_eligible_invoice_connections` y `nodia_business_cash_categories_list`. Verificar que cada resultado se limita al ámbito autorizado. La elegibilidad OCR sólo acredita el catálogo y conserva cero despachos de extracción. |
+| **AI-16.17 · Configuración, recambios y auditoría de Arriendos** | Pedir detalles de alojamiento, reserva, pago y gasto. Consultar por separado bloqueos, políticas, colaboradores y candidatos, recambios, auditoría y vista previa de cancelación de una reserva. | Cotejar una fila por lector de detalle o listado publicado en cada familia. Comprobar el alojamiento, la fecha civil, las proyecciones autorizadas y el cálculo de cancelación. La vista previa conserva reserva y Caja. [Fixtures nativos](Arriendos.md#casos). |
+| **AI-16.18 · Desgloses de Finanzas** | Pedir categorías y grupos, el detalle de cada uno y detalles de un movimiento y una obligación. Pedir totales por categoría y grupo con una categoría compartida por dos grupos. | Cotejar una fila por lector publicado de esas familias. Comprobar propietario, filtros, importes y saldo contra Finanzas. En el total global, cada movimiento cuenta una vez. [Fixtures nativos](Finanzas.md#casos). |
 
-Añadir variantes para los lectores publicados de cada familia que falten
-en la tabla. El catálogo operativo determina qué se ejecuta en el
-entorno actual. En módulos sin lector se puede aprobar el caso de
+Cruzar las variantes con el catálogo operativo paginado. Para Negocios,
+Arriendos y Finanzas, abrir una fila por lector publicado aplicable,
+incluidos lista, detalle y agregados cuando tengan contratos propios.
+Registrar referencia de catálogo para los lectores fuera del perfil del
+turno. Los artefactos y las preparaciones se acreditan en AI-14 y AI-18.
+En módulos sin lector se puede aprobar el caso de
 limitación. La cobertura de **lectura** queda `no soportado` con fuente.
 Si falta verificar el catálogo, el ámbito o el recibo, queda `bloqueado`.
 Una herramienta publicada que se seleccione o responda de forma
 incorrecta queda `falla`.
+
+## Inventario de referencia
+
+El [registro versionado](../../nodia-server/config/nodia-ai-knowledge.registry.json)
+en `28fc03f7f` declara estas operaciones publicadas por módulo de destino.
+La preparación propone un cambio para revisión y confirmación humana.
+El despliegue, los permisos y el adaptador determinan qué llega al turno.
+
+| Producto | Lecturas | Preparaciones | Artefactos y análisis |
+| --- | ---: | ---: | --- |
+| Finanzas personales | 11 | 12 | 0 |
+| Arriendos | 21 | 22 | 0 |
+| Negocios | 21 | 14 | 3 artefactos y 2 análisis de adjuntos |
+
+Negocios incluye lecturas de ventas, Caja y listas de Market. El [contrato R17](../mvp/94-business-point-of-sale-and-product-refactor.md#26-nodiaai-ventas-y-reportes-de-solo-lectura--r17-2026-10-30)
+limita ventas y reportes a consultas. El [candidato Gemini SDK](gemini-agentic-tool-calling.md)
+sigue acotado a su perfil y tiene una puerta de paridad para los tres productos.
 
 ## Evidencia y aceptación
 

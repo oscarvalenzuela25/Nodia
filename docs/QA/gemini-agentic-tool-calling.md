@@ -76,6 +76,25 @@ el catálogo de NodiaAI que la cuenta de QA puede leer las capacidades
 instalado puede tener los datos de prueba y requerir ese módulo antes de
 admitir el turno.
 
+## Alcance del piloto y paridad de dominios
+
+El perfil SDK `business_reads` ofrece un subconjunto de Negocios con
+lecturas de Market, Proveedores, Caja y Ventas, además de los artefactos y
+el OCR habilitados para la selección. La edición de Producto usa el perfil
+separado `product_update_proposal`. Los perfiles actuales del SDK dejan
+fuera Arriendos, Finanzas personales y parte de las lecturas de Negocios.
+El contrato del SDK admite hasta 16 herramientas por turno. Consultar los
+[perfiles de Server](../../nodia-server/src/nodia-ai-tools/config/tool-selection-profiles.json)
+y el [contrato del host](../../nodia-gemini-microservice/sdk_chat_contract.py).
+
+La VM acreditó 15 combinaciones de las listas de Proveedores, Caja y
+Ventas y la propuesta confirmada de Producto en cinco selecciones en
+Medio. Helium Medio acreditó texto, cierre y ACK en el piloto. Sus
+lecturas y propuestas siguen pendientes de ejecución.
+[Lecturas en VM](../evidence/nodia-ai-gemini-sdk-business-reads-vm-20261208.md) ·
+[Propuestas](../evidence/nodia-ai-gemini-sdk-parity-vm-20261208.md) ·
+[Helium Medio](../evidence/gemini-helium-agentic-20261224.md).
+
 ## Casos desde el producto
 
 | Caso | Recorrido | Comprobación |
@@ -86,6 +105,7 @@ admitir el turno.
 | **GTC-QA-04 · Propuesta y confirmación** · IA | En el lab, seguir AI-07 con una preparación de Producto publicada y un fixture propio. Abrir la revisión, probar confirmación obsoleta y confirmar la revisión válida mediante el botón humano. Reabrir el recibo. | El gateway prepara la revisión, con cero efectos hasta confirmar. El servidor revalida actor, acción, recurso, revisión, hash y challenge. Un doble clic o lectura de recuperación conserva un único efecto y un recibo comprobado contra el recurso nativo. |
 | **GTC-QA-05 · Adjuntos, OCR e imagen** · IA | Aplicar AI-08, AI-09, AI-10 y AI-14 a cada modalidad anunciada o afectada. Probar modalidad y MIME por separado con marcadores verificables. Para OCR nativo cubrir NEG-12 a NEG-14. | Verificar originales, proyecciones, salida, cierre y recibo por carril. En OCR conversacional verificar selección, estado y ACK de planificación antes de extracción separada, y cotejar borrador y comparación. Cada combinación no soportada o pendiente conserva su estado. |
 | **GTC-QA-06 · Selección, indicadores y recuperación visible** · Manual | Aplicar/cancelar la selección, conservar borrador y reabrir un chat histórico. Recorrer PROV-01 a PROV-05 y AI-12. En laboratorio inducir 429 de consulta de estado y observar reconexión. | Verificar contrato real por selección, ES/EN, teclado y móvil/escritorio. El candidato compatible anuncia `supports_tools:true` y `supports_mcp:false`. Comprobar la lectura de respuestas históricas sin `supports_tools` y el respeto de `false` explícito según su adaptador. Recuperar estado y recibo por lectura, respetar `Retry-After` cuando exista y contar cero envíos nuevos. |
+| **GTC-QA-12 · Paridad de Arriendos, Finanzas y Negocios** · IA | Cotejar en laboratorio la vía Gemini CLI/MCP de referencia y el candidato SDK. Para cada selección aplicable de la [matriz de IA](README.md#matriz-de-ia), cubrir Negocios, Arriendos y Finanzas personales con [AI-16.01 a AI-16.08 y AI-16.12](nodiaAI-lecturas.md#casos) y el inventario y las propuestas permitidas con [AI-17 y AI-18](nodiaAI.md#casos). Usar los mismos fixtures y, cuando esté disponible en ambas vías, el mismo modelo y esfuerzo. | Comparar el inventario con el catálogo y el perfil efectivos. Acreditar llamada MCP o callback SDK, autoridad y recibo del gateway, resultado del módulo nativo, cierre y ACK. Confirmar las propuestas permitidas desde la revisión autenticada y comprobar un único efecto. Las ventas y reportes conservan solo lectura según AI-06. Registrar por separado los casos excluidos por el perfil del SDK como `no soportado` con fuente, y los que carezcan de precondición o evidencia como `bloqueado`. |
 
 GTC-QA-01 pasó por la API del chat de la VM para la primera selección
 `gemini-4-carbon-medium`, Agentic en Medio. La verificación se repitió
@@ -285,7 +305,7 @@ un despacho nuevo y cero reenvíos de intentos históricos.
 | --- | --- |
 | **Candidato local** | Contratos, aislamiento, presupuesto, recuperación y compatibilidad histórica de GTC-QA-06 a GTC-QA-11. Paquetes reproducibles y matriz inventariada con filas pendientes justificadas. |
 | **Piloto funcional en VM** | Release e identidades verificadas, primera consulta GTC-QA-01 y lecturas reales del alcance piloto, comparadas con el origen. Varias selecciones representativas en Medio, incluida una primera ejecución, con cierre y ACK. Resultados de autorización/concurrencia y controles de regresión aplicables. Mantener la lista de filas faltantes de la matriz. |
-| **Retiro del MCP del chat** | Completar la matriz aplicable de la VM por selección y modalidad, ejercitar reversión y conciliación de intentos anteriores, y mostrar evidencia de paridad de lecturas y propuestas permitidas. Una adopción productiva autorizada requiere su propio release, actores, mediciones y resultados. En producción usar lecturas acotadas y las operaciones técnicas aprobadas para la ronda. |
+| **Retiro del MCP del chat** | Para [GTC-04 del Plan 119](../mvp/119-gemini-agentic-tool-calling-plan.md#4-entregas-y-primer-pendiente), completar la matriz aplicable de la VM por selección y modalidad. Ejercitar reversión y conciliación de intentos anteriores. Acreditar con GTC-QA-12 la paridad de lecturas, inventario y propuestas permitidas en Arriendos, Finanzas personales y Negocios. Una brecha del perfil SDK en el alcance que se reemplaza mantiene pendiente el retiro. Una adopción productiva autorizada requiere su propio release, actores, mediciones y resultados. En producción usar lecturas acotadas y las operaciones técnicas aprobadas para la ronda. |
 
 Registrar por fila `pasa`, `falla`, `bloqueado` o `no soportado` junto
 a release, entorno, propósito, IDs de proveedor/conexión/modelo/esfuerzo,
