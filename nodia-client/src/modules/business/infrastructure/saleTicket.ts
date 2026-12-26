@@ -80,13 +80,22 @@ export function buildCartTicket(input: CartTicketInput): SaleTicketModel {
 export function buildSavedSaleTicket(input: SavedSaleTicketInput): SaleTicketModel {
   const sale = saleSchema.parse(input.sale);
   if (sale.status !== "completed" || sale.completed_at === null) throw new Error("ticket_sale_not_completed");
+  return savedSaleSnapshot(input, sale);
+}
+
+/** The history can show retained line snapshots for sales that cannot be reprinted. */
+export function buildSaleRecordTicket(input: SavedSaleTicketInput): SaleTicketModel {
+  return savedSaleSnapshot(input, saleSchema.parse(input.sale));
+}
+
+function savedSaleSnapshot(input: SavedSaleTicketInput, sale: Sale): SaleTicketModel {
   if (new Set(sale.items.map((item) => item.position)).size !== sale.items.length || new Set(sale.items.map((item) => item.product_id)).size !== sale.items.length) throw new Error("invalid_ticket");
   const { t, common } = context(input, sale.payment_method, sale.payment_method_description, sale.payments);
-  const issued = new Date(sale.completed_at);
-  if (!Number.isFinite(issued.valueOf())) throw new Error("invalid_ticket");
-  const issuedAt = new Intl.DateTimeFormat(input.language.startsWith("en") ? "en-CL" : "es-CL", {
+  const issued = sale.completed_at ? new Date(sale.completed_at) : null;
+  if (issued && !Number.isFinite(issued.valueOf())) throw new Error("invalid_ticket");
+  const issuedAt = issued ? new Intl.DateTimeFormat(input.language.startsWith("en") ? "en-CL" : "es-CL", {
     timeZone: "America/Santiago", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23",
-  }).format(issued);
+  }).format(issued) : null;
   const lines = [...sale.items].sort((a, b) => a.position - b.position).map((item) => ({
     name: item.product_name_snapshot,
     quantity: formatQuantity(item.quantity, input.language),
@@ -95,11 +104,11 @@ export function buildSavedSaleTicket(input: SavedSaleTicketInput): SaleTicketMod
   }));
   return {
     ...common,
-    title: t("business:ticket.saved_title"),
+    title: t(sale.status === "completed" ? "business:ticket.saved_title" : "business:pos.sale_detail_title"),
     saleId: sale.id,
-    issuedAt: `${issuedAt} · America/Santiago`,
+    issuedAt: issuedAt ? `${issuedAt} · America/Santiago` : null,
     lines: input.showDetails === false ? [] : lines,
     total: formatClp(sale.total_amount, input.language),
-    footer: t("business:ticket.saved_footer"),
+    footer: sale.status === "completed" ? t("business:ticket.saved_footer") : "",
   };
 }

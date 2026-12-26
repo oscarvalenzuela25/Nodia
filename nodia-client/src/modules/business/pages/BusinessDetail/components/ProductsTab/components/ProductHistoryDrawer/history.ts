@@ -22,7 +22,7 @@ type HistoryEvent = Pick<ProductLogEntity, "id" | "created_at"> & {
   changes: HistoryChange[];
   previousPageNeeded: boolean;
 };
-type HistoryDay = { day: string; events: HistoryEvent[] };
+type HistoryDay = { key: string; day: string; events: HistoryEvent[] };
 type HistoryVersionIndex = Map<number, ProductLogEntity | null>;
 
 const isRecordedField = (field: HistoryField): field is RecordedField =>
@@ -112,7 +112,7 @@ export function groupProductHistory(logs: ProductLogEntity[], hasMore: boolean):
     const key = dayKey.format(new Date(log.created_at));
     const group = days.get(key);
     if (group) group.events.push(event);
-    else days.set(key, { day: log.created_at, events: [event] });
+    else days.set(key, { key, day: log.created_at, events: [event] });
   }
   return [...days.values()];
 }

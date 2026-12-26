@@ -4,7 +4,8 @@ import { alpha, styled, type SxProps, type Theme } from "@mui/material/styles";
 
 export const composerStyles: SxProps<Theme> = theme => ({
   width: "100%", maxWidth: "56rem", boxSizing: "border-box", alignSelf: "center",
-  margin: 0, maxHeight: "100%", borderRadius: "16px", containerType: "inline-size",
+  margin: 0, maxHeight: "100%", borderRadius: theme.editorial ? 0 : "16px", containerType: "inline-size",
+  boxShadow: theme.editorial ? "none" : undefined,
   borderColor: theme.palette.divider,
   "&:focus-within": {
     borderColor: theme.palette.primary.main,
@@ -12,6 +13,8 @@ export const composerStyles: SxProps<Theme> = theme => ({
   },
   "& > [data-composer-toolbar]": {
     minHeight: 44, flex: "0 1 auto", overflowY: "auto",
+    borderTopColor: theme.editorial ? theme.palette.divider : undefined,
+    "& [data-composer-controls]": { flexShrink: 0 },
     scrollbarWidth: "thin", scrollbarColor: `${alpha(theme.palette.text.primary, 0.2)} transparent`,
     "&::-webkit-scrollbar": { width: 6, height: 6 },
     "&::-webkit-scrollbar-track": { background: "transparent !important" },
@@ -36,6 +39,7 @@ export const composerStyles: SxProps<Theme> = theme => ({
     flexShrink: 0,
     "& > [data-composer-toolbar]": { flexShrink: 0 },
   },
+  ...(theme.editorial && { [theme.breakpoints.down("sm")]: { borderRadius: 0 } }),
 });
 
 export const ReviewArea = styled("div")(({ theme }) => ({

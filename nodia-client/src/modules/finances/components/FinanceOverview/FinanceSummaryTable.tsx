@@ -271,6 +271,8 @@ const FinanceSummaryTable = ({ kind, query }: Props) => {
         )}
       <ConfirmDialog
         open={Boolean(toggleRow)}
+        autoFocusCancel
+        closeOnEscape
         onClose={() => {
           if (!busy && !mutation.isReviewing) {
             if (mutationError) mutation.reset();

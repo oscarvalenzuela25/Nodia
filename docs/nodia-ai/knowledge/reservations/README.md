@@ -207,3 +207,12 @@ entre cotización y ocupación, las restricciones de Airbnb y el alcance de
 los agregados aplican las reglas ya documentadas. El retoque afecta a la
 presentación y a la recuperación local del recorrido manual. Los contratos
 y fichas funcionales siguen siendo la referencia del contexto de NodiaAI.
+
+## Evaluación editorial de Arriendos — 2026-12-25
+
+El [Plan 125 §5.3](../../../mvp/125-nodia-client-editorial-ui.md#53-reservas)
+aplica el tema editorial a Agenda, Reservas, Preparación, Caja,
+Colaboradores y Configuración. La ventana de Agenda y el retorno de foco
+son estado de navegación de Client. Ocupación, fecha civil, transición,
+efectivo, devolución, historial y autoridad mantienen sus contratos.
+[QA local](../../../evidence/nodia-client-editorial-rentals-20261225.md).

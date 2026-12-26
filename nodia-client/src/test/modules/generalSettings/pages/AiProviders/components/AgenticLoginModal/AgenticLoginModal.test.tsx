@@ -57,6 +57,32 @@ describe("AgenticLoginModal", () => {
     }
   });
 
+  it("restores the code focus when a status observation releases the input", async () => {
+    vi.mocked(services.getCurrentGeminiAgenticLogin).mockResolvedValue(waiting);
+    const { user } = renderModal();
+    const input = await screen.findByLabelText(/Código de autorización/);
+    await waitFor(() => expect(input).toBeEnabled());
+    await user.click(input);
+    expect(input).toHaveFocus();
+
+    let resolveStatus!: (status: typeof waiting) => void;
+    vi.mocked(services.getGeminiAgenticLoginStatus).mockImplementationOnce(() =>
+      new Promise((resolve) => { resolveStatus = resolve; }),
+    );
+    let observation!: Promise<void>;
+    act(() => { observation = client.invalidateQueries({ queryKey: ["gemini-agentic-login", id] }); });
+    await waitFor(() => expect(input).toBeDisabled());
+    const layer = screen.getByRole("dialog");
+    act(() => {
+      layer.tabIndex = -1;
+      layer.focus(); // The browser's focus trap takes focus when it disables the input.
+    });
+    expect(layer).toHaveFocus();
+
+    await act(async () => { resolveStatus(waiting); await observation; });
+    await waitFor(() => expect(input).toHaveFocus());
+  });
+
   it("offers a remote production login link and submits a code without closing prematurely", async () => {
     const { user, onClose, client } = renderModal();
     expect(screen.getByText(/compartida por las conexiones Gemini/)).toBeInTheDocument();

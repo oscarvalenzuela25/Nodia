@@ -1,8 +1,9 @@
-import { useState } from "react";
-import { Alert, Button, LinearProgress, Stack, Typography } from "@mui/material";
+import { useEffect, useRef, useState } from "react";
+import { Alert, Box, Button, LinearProgress, Stack, Typography } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import BaseModal from "../../../../../../../../components/BaseModal";
+import EditorialThemeProvider from "../../../../../../../../providers/EditorialThemeProvider";
 import QueryErrorAlert from "../../../../../../../../components/QueryErrorAlert";
 import { notifyHttpError } from "../../../../../../../../config/httpFeedback";
 import useAuthStore, { hasActiveSession } from "../../../../../../../../store/authStore";
@@ -26,16 +27,35 @@ function matchesScope(scope: CashScope, auth: ReturnType<typeof useAuthStore.get
     hasActiveSession(auth);
 }
 
-export default function InvoiceEditor({ scope, invoiceId, onClose }: {
+interface Props {
   scope: CashScope;
   invoiceId?: string;
   onClose: () => void;
-}) {
+}
+
+export default function InvoiceEditor(props: Props) {
+  return <EditorialThemeProvider><InvoiceEditorContent {...props} /></EditorialThemeProvider>;
+}
+
+function InvoiceEditorContent({ scope, invoiceId, onClose }: Props) {
   const { t, i18n } = useTranslation(["business", "core"]);
   const active = useAuthStore((auth) => matchesScope(scope, auth));
   const [invoice, setInvoice] = useState<InvoiceEditSource>();
   const [latest, setLatest] = useState<InvoiceEditSource>();
   const mutation = useCashMutation(scope);
+  const feedback = useRef<HTMLDivElement>(null);
+  const conflict = isCashVersionConflict(mutation.outcome);
+  const locked = mutation.pending || mutation.busy;
+  const hasFollowUp = conflict || (mutation.pending && Boolean(mutation.outcome));
+  useEffect(() => {
+    const target = feedback.current;
+    if (!hasFollowUp || mutation.busy || !target) return;
+    const { activeElement, body } = target.ownerDocument;
+    if (activeElement === body || activeElement === target.closest('[role="dialog"]')) {
+      target.focus();
+    }
+  }, [hasFollowUp, latest, mutation.busy]);
+
   const source = useQuery({
     queryKey: [...(scope.local ? ["demo", "business-invoices"] : invoiceKeys.all), "edit-source", scope, invoiceId],
     queryFn: async ({ signal }) => {
@@ -72,8 +92,6 @@ export default function InvoiceEditor({ scope, invoiceId, onClose }: {
     );
   }
 
-  const conflict = isCashVersionConflict(mutation.outcome);
-  const locked = mutation.pending || mutation.busy;
   const accept = (outcome: CashMutationOutcome | undefined) => {
     if (outcome?.status === "committed" &&
         (outcome.operation === "invoice_create" || outcome.operation === "invoice_update")) onClose();
@@ -116,8 +134,8 @@ export default function InvoiceEditor({ scope, invoiceId, onClose }: {
       cash={{
         scope,
         blocked: !active || conflict,
-        feedback: (
-          <>
+        feedback: hasFollowUp && (
+          <Box ref={feedback} tabIndex={-1}>
             <CashMutationFeedback
               outcome={mutation.outcome}
               busy={mutation.busy || !active}
@@ -148,7 +166,7 @@ export default function InvoiceEditor({ scope, invoiceId, onClose }: {
                 </Stack>
               </Alert>
             )}
-          </>
+          </Box>
         ),
       }}
     />

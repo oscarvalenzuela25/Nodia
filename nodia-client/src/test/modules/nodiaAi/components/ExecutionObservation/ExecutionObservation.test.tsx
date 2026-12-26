@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { AxiosError } from "axios";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router";
@@ -26,7 +26,7 @@ beforeEach(() => {
   mocks.getNodiaAiProposalReview.mockResolvedValue(editableReview);
   mocks.getNodiaAiRun.mockResolvedValue({ ...run, state: "completed" });
 });
-afterEach(() => { vi.unstubAllGlobals(); client.clear(); useAuthStore.setState({ token: null, user: null, sessionStatus: "anonymous" }); });
+afterEach(async () => { cleanup(); await client.cancelQueries(); vi.unstubAllGlobals(); client.clear(); useAuthStore.setState({ token: null, user: null, sessionStatus: "anonymous" }); });
 function open() { render(<QueryClientProvider client={client}><MemoryRouter><ExecutionObservation conversationId={chatId} run={{ ...run, state: "completed" }} /></MemoryRouter></QueryClientProvider>); }
 
 describe("NodiaAI query observations", () => {
@@ -159,6 +159,25 @@ describe("NodiaAI query observations", () => {
     expect(await screen.findByText(/total: 90/)).toBeInTheDocument();
     expect(mocks.getNodiaAiObservation).not.toHaveBeenCalled();
     expect(mocks.getNodiaAiReport).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "Ver grupos del informe" }));
+    const groups = { name: "Datos agrupados del informe" };
+    expect(screen.getByRole("region", groups)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Ocultar resultado" }));
+    expect(screen.queryByRole("region", groups)).not.toBeInTheDocument();
+    expect(mocks.getNodiaAiReport).toHaveBeenCalledTimes(1);
+    expect(show).toHaveFocus();
+    await user.click(show);
+    expect(await screen.findByRole("region", groups)).toBeInTheDocument();
+    expect(mocks.getNodiaAiReport).toHaveBeenCalledTimes(2);
+    await user.click(screen.getByRole("button", { name: "Ocultar resultado" }));
+    mocks.getNodiaAiReport.mockRejectedValueOnce(new AxiosError("Synthetic revocation", "ERR_BAD_RESPONSE", undefined, undefined, {
+      status: 403, data: {}, headers: {}, config: {} as never, statusText: "Forbidden",
+    }));
+    await user.click(show);
+    expect(await screen.findByText(/ya no est[áa] disponible.*permisos/i)).toBeInTheDocument();
+    expect(screen.queryByRole("region", groups)).not.toBeInTheDocument();
+    expect(screen.queryByText(/total: 90/)).not.toBeInTheDocument();
+    expect(mocks.getNodiaAiReport).toHaveBeenCalledTimes(3);
   });
   it("fetches saved metadata only on intent and displays its real date, source, zeros and authorized record link", async () => {
     const user = userEvent.setup(); open();

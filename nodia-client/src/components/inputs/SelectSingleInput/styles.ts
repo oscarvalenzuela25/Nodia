@@ -7,6 +7,7 @@ import {
   MenuList,
 } from "@mui/material";
 import { styled, alpha } from "@mui/material/styles";
+import { editorialBorderRadius, editorialTypographyScope } from "@nodia/ui-preferences/theme";
 
 export const SelectContainer = styled(Box, {
   shouldForwardProp: (prop) => prop !== "fullWidth",
@@ -38,7 +39,8 @@ export const SelectTrigger = styled(Box, {
     prop !== "isOpen" && prop !== "isError" && prop !== "isDisabled" && prop !== "compactAdornment",
 })<{ isOpen?: boolean; isError?: boolean; isDisabled?: boolean; compactAdornment?: boolean }>(
   ({ theme, isOpen, isError, isDisabled, compactAdornment }) => {
-    const defaultBorder = theme.palette.border?.default ?? theme.palette.divider;
+    const defaultBorder = theme.editorial ? theme.palette.text.secondary :
+      (theme.palette.border?.default ?? theme.palette.divider);
     let borderColor = defaultBorder;
     if (isError) {
       borderColor = theme.palette.error.main;
@@ -54,7 +56,7 @@ export const SelectTrigger = styled(Box, {
       justifyContent: "space-between",
       gap: compactAdornment ? theme.spacing(0.5) : undefined,
       padding: compactAdornment ? theme.spacing(0, 1) : "6px 12px",
-      borderRadius:
+      borderRadius: theme.editorial && !compactAdornment ? editorialBorderRadius :
         typeof theme.shape.borderRadius === "number"
           ? theme.shape.borderRadius * 1.5
           : 8,
@@ -81,7 +83,7 @@ export const SelectTrigger = styled(Box, {
           ? theme.palette.error.main
           : isOpen
           ? theme.palette.primary.main
-          : theme.palette.text.secondary,
+          : theme.editorial ? theme.palette.text.primary : theme.palette.text.secondary,
       },
     };
   }
@@ -133,11 +135,12 @@ export const PlaceholderText = styled(Typography)(({ theme }) => ({
 }));
 
 export const StyledPopover = styled(Popover)(({ theme }) => {
-  const borderColor = theme.palette.border?.default ?? theme.palette.divider;
+  const borderColor = theme.editorial ? theme.palette.divider : (theme.palette.border?.default ?? theme.palette.divider);
 
   return {
     "& .MuiPaper-root": {
-      borderRadius:
+      ...(theme.editorial && editorialTypographyScope),
+      borderRadius: theme.editorial ? undefined :
         typeof theme.shape.borderRadius === "number"
           ? theme.shape.borderRadius * 1.5
           : 8,
@@ -167,7 +170,7 @@ export const SearchContainer = styled(Box)(({ theme }) => {
 
 export const SearchField = styled(TextField)(({ theme }) => ({
   "& .MuiOutlinedInput-root": {
-    borderRadius:
+    borderRadius: theme.editorial ? undefined :
       typeof theme.shape.borderRadius === "number"
         ? theme.shape.borderRadius
         : 6,
@@ -177,10 +180,10 @@ export const SearchField = styled(TextField)(({ theme }) => ({
         ? "rgba(255, 255, 255, 0.05)"
         : "rgba(0, 0, 0, 0.03)",
     "& fieldset": {
-      borderColor: "transparent",
+      borderColor: theme.editorial ? theme.palette.text.secondary : "transparent",
     },
     "&:hover fieldset": {
-      borderColor: theme.palette.primary.light,
+      borderColor: theme.editorial ? theme.palette.primary.main : theme.palette.primary.light,
     },
     "&.Mui-focused fieldset": {
       borderColor: theme.palette.primary.main,
@@ -188,6 +191,7 @@ export const SearchField = styled(TextField)(({ theme }) => ({
   },
   "& .MuiOutlinedInput-input": {
     padding: "6px 8px",
+    "&::placeholder": theme.editorial ? { color: theme.palette.text.secondary, opacity: 1 } : undefined,
   },
 }));
 

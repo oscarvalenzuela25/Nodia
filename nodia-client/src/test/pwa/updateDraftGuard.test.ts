@@ -43,4 +43,12 @@ describe("protecting local work before a PWA reload", () => {
     document.body.append(chat);
     expect(hasOpenUpdateDraft(document, edited)).toBe(true);
   });
+
+  it("protects a draft explicitly marked by a custom control until it is saved or discarded", () => {
+    const form = document.body.appendChild(document.createElement("form"));
+    form.dataset.pwaUpdateDraft = "";
+    expect(hasOpenUpdateDraft(document, edited)).toBe(true);
+    delete form.dataset.pwaUpdateDraft;
+    expect(hasOpenUpdateDraft(document, edited)).toBe(false);
+  });
 });

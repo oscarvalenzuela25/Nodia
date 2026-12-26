@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -31,23 +31,30 @@ const key: AiApiKeyEntity = {
   updated_at: "",
 };
 let rows: AiApiKeyEntity[];
-const mount = () =>
-  render(
-    <QueryClientProvider
-      client={
-        new QueryClient({
-          defaultOptions: {
-            queries: { retry: false },
-            mutations: { retry: false },
-          },
-        })
-      }
-    >
-      <ApiKeyManager providerId="instance-42" />
-    </QueryClientProvider>,
-  );
+const clients = new Set<QueryClient>();
+const mount = () => {
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false },
+      mutations: { retry: false },
+    },
+  });
+  clients.add(client);
+  const view = (providerId: string) => <QueryClientProvider client={client}><ApiKeyManager providerId={providerId} /></QueryClientProvider>;
+  const rendered = render(view("instance-42"));
+  return { ...rendered, switchProvider: (provider: string) => rendered.rerender(view(provider)) };
+};
+
 describe("API key management", () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(async () => {
+    cleanup();
+    await Promise.all([...clients].map(async client => {
+      await client.cancelQueries();
+      client.clear();
+    }));
+    clients.clear();
+    vi.restoreAllMocks();
+  });
   const mobile = () =>
     vi.spyOn(window, "matchMedia").mockImplementation((query) => ({
       matches: query.includes("599.95"),
@@ -95,7 +102,7 @@ describe("API key management", () => {
       "Work API",
     );
     await user.type(
-      screen.getByLabelText(/^API key/),
+      within(screen.getByRole("dialog", { name: "Agregar API key" })).getByLabelText(/^API key/),
       "synthetic-only-test-secret",
     );
     await user.click(screen.getByRole("button", { name: "Guardar" }));
@@ -131,7 +138,7 @@ describe("API key management", () => {
       "Retry API",
     );
     await user.type(
-      screen.getByLabelText(/^API key/),
+      within(screen.getByRole("dialog", { name: "Agregar API key" })).getByLabelText(/^API key/),
       "synthetic-retry-secret",
     );
     await user.click(screen.getByRole("button", { name: "Guardar" }));
@@ -140,7 +147,7 @@ describe("API key management", () => {
     expect(screen.getByRole("textbox", { name: /Etiqueta/ })).toHaveValue(
       "Retry API",
     );
-    expect(screen.getByLabelText(/^API key/)).toHaveValue(
+    expect(within(screen.getByRole("dialog", { name: "Agregar API key" })).getByLabelText(/^API key/)).toHaveValue(
       "synthetic-retry-secret",
     );
   });
@@ -149,7 +156,7 @@ describe("API key management", () => {
     const user = userEvent.setup();
     mount();
     await screen.findByText("Work API");
-    await user.click(screen.getByRole("button", { name: "Eliminar clave" }));
+    await user.click(screen.getByRole("button", { name: "Eliminar clave: Work API" }));
     expect(services.deleteAiApiKey).not.toHaveBeenCalled();
     await user.click(
       within(screen.getByRole("dialog")).getByRole("button", {
@@ -172,7 +179,7 @@ describe("API key management", () => {
     });
     expect(selection).toBeChecked();
     expect(selection).toBeDisabled();
-    const deletion = screen.getByRole("button", { name: "Eliminar clave" });
+    const deletion = screen.getByRole("button", { name: "Eliminar clave: Work API" });
     expect(
       within(deletion).getByTestId("DeleteOutlinedIcon"),
     ).toBeInTheDocument();
@@ -237,7 +244,7 @@ describe("API key management", () => {
       }),
     ).toBeDisabled();
     await user.click(
-      within(card).getByRole("button", { name: "Eliminar clave" }),
+      within(card).getByRole("button", { name: "Eliminar clave: Work API" }),
     );
     expect(services.deleteAiApiKey).not.toHaveBeenCalled();
     await user.click(
@@ -291,5 +298,116 @@ describe("API key management", () => {
         q: { provider_id_eq: "instance-42" },
       }),
     );
+  });
+
+  it("redacts a reflected secret from visible errors and keeps the protected draft for retry", async () => {
+    const temporary = crypto.randomUUID();
+    const rejection = Object.assign(new AxiosError("Fixture rejection"), {
+      response: { data: { message: ["Unexpected echo " + temporary] } },
+    });
+    vi.mocked(services.createAiApiKey).mockRejectedValueOnce(rejection);
+    const user = userEvent.setup();
+    mount();
+    const add = await screen.findByRole("button", { name: "Agregar API key" });
+    await waitFor(() => expect(add).toBeEnabled());
+    await user.click(add);
+    const dialog = screen.getByRole("dialog", { name: "Agregar API key" });
+    await user.type(within(dialog).getByRole("textbox", { name: /Etiqueta/ }), "Safe label");
+    const password = within(dialog).getByLabelText<HTMLInputElement>(/^API key/);
+    await user.type(password, temporary);
+    const save = within(dialog).getByRole("button", { name: "Guardar" });
+    await user.click(save);
+
+    await waitFor(() => expect(sileo.error).toHaveBeenCalledOnce());
+    expect(password.type).toBe("password");
+    expect(password.value === temporary).toBe(true);
+    expect(document.body.textContent?.includes(temporary)).toBe(false);
+    expect(JSON.stringify(vi.mocked(sileo.error).mock.calls).includes(temporary)).toBe(false);
+    await waitFor(() => expect(save).toHaveFocus());
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    await waitFor(() => expect(add).toHaveFocus());
+  });
+
+  it("keeps pagination out of initial loading and retains rows during a page read", async () => {
+    mobile();
+    let resolvePage: () => void = () => {};
+    const fixture = Array.from({ length: 11 }, (_, i) => ({ ...key, id: String(i + 1), label: "Key " + (i + 1) }));
+    vi.mocked(services.getAiApiKeys).mockImplementation(async ({ page, limit }) => {
+      await new Promise<void>(resolve => { resolvePage = resolve; });
+      return { data: fixture.slice((page - 1) * limit, page * limit), meta: { page, limit, total_items: 11, total_pages: 2 } };
+    });
+    const user = userEvent.setup();
+    mount();
+    expect(screen.queryByRole("button", { name: "Página siguiente" })).not.toBeInTheDocument();
+    await act(async () => { resolvePage(); });
+    const leftBehind = await screen.findByRole("article", { name: "Key 1" });
+    await user.click(screen.getByRole("button", { name: "Página siguiente" }));
+    expect(leftBehind).toBeVisible();
+    expect(within(leftBehind).getByRole("button", { name: "Eliminar clave: Key 1" })).toBeDisabled();
+    expect(screen.getByRole("progressbar", { name: "Actualizando claves API" })).toBeVisible();
+    await act(async () => { resolvePage(); });
+    expect(await screen.findByRole("article", { name: "Key 11" })).toBeVisible();
+    expect(leftBehind).not.toBeInTheDocument();
+  });
+
+  it("returns the focus to a canceling row and to the heading after removing the final row of a page", async () => {
+    let fixture = Array.from({ length: 11 }, (_, i) => ({ ...key, id: String(i + 1), label: "Key " + (i + 1) }));
+    vi.mocked(services.getAiApiKeys).mockImplementation(async ({ page, limit }) => ({
+      data: fixture.slice((page - 1) * limit, page * limit),
+      meta: { page, limit, total_items: fixture.length, total_pages: Math.ceil(fixture.length / limit) },
+    }));
+    vi.mocked(services.deleteAiApiKey).mockImplementation(async id => {
+      fixture = fixture.filter(row => row.id !== id);
+    });
+    const user = userEvent.setup();
+    mount();
+    await screen.findByText("Key 1");
+    await user.click(screen.getByRole("button", { name: "Página siguiente" }));
+    const remove = await screen.findByRole("button", { name: "Eliminar clave: Key 11" });
+    await user.click(remove);
+    const confirmation = screen.getByRole("dialog", { name: "Eliminar clave" });
+    await waitFor(() => expect(within(confirmation).getByRole("button", { name: "Cancelar" })).toHaveFocus());
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(remove).toHaveFocus());
+    expect(services.deleteAiApiKey).not.toHaveBeenCalled();
+
+    await user.click(remove);
+    await user.click(within(confirmation).getByRole("button", { name: "Confirmar" }));
+    await screen.findByText("Key 1");
+    await waitFor(() => expect(confirmation).not.toBeInTheDocument());
+    expect(services.deleteAiApiKey).toHaveBeenCalledWith("11");
+    expect(screen.getByRole("button", { name: "Página anterior" })).toBeDisabled();
+    await waitFor(() => expect(screen.getByRole("heading", { name: "API keys" })).toHaveFocus());
+  });
+
+  it("offers a keyboard retry for a list error without showing a provisional empty state", async () => {
+    vi.mocked(services.getAiApiKeys).mockRejectedValueOnce(new AxiosError("Fixture outage"));
+    const user = userEvent.setup();
+    mount();
+    const retry = await screen.findByRole("button", { name: "Reintentar" });
+    expect(screen.queryByText(/No hay claves registradas/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Página siguiente" })).not.toBeInTheDocument();
+    retry.focus();
+    await user.keyboard("{Enter}");
+    await screen.findByText(/No hay claves registradas/);
+    await waitFor(() => expect(screen.getByRole("heading", { name: "API keys" })).toHaveFocus());
+  });
+
+  it("never uses the previous instance's key metadata as placeholder data", async () => {
+    let complete: () => void = () => {};
+    vi.mocked(services.getAiApiKeys).mockImplementation(async ({ q }) => {
+      if (q?.provider_id_eq === "instance-42") {
+        return { data: [key], meta: { page: 1, limit: 10, total_items: 1, total_pages: 1 } };
+      }
+      await new Promise<void>(resolve => { complete = resolve; });
+      return { data: [], meta: { page: 1, limit: 10, total_items: 0, total_pages: 0 } };
+    });
+    const view = mount();
+    await screen.findByText(key.label);
+    view.switchProvider("instance-next");
+    expect(screen.queryByText(key.label)).not.toBeInTheDocument();
+    await act(async () => { complete(); });
+    expect(await screen.findByText(/No hay claves registradas/)).toBeVisible();
   });
 });

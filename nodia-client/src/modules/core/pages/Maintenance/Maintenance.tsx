@@ -1,7 +1,6 @@
-import EngineeringOutlinedIcon from "@mui/icons-material/EngineeringOutlined";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
-import { ContentWrapper, Description, PrimaryButton, IconWrapper, Page, Title } from "./styles";
+import { ActionButton, ContentWrapper, Description, Page, Title } from "../../../../layouts/PublicLayout/editorialStyles";
 
 const Maintenance = () => {
   const { t } = useTranslation();
@@ -9,14 +8,11 @@ const Maintenance = () => {
   return (
     <Page>
       <ContentWrapper>
-        <IconWrapper>
-          <EngineeringOutlinedIcon fontSize="inherit" />
-        </IconWrapper>
         <Title>{t("core:maintenance_title")}</Title>
         <Description>{t("core:maintenance_message")}</Description>
-        <PrimaryButton component={Link} to="/" variant="contained">
+        <ActionButton component={Link} to="/" variant="contained">
           {t("core:go_home")}
-        </PrimaryButton>
+        </ActionButton>
       </ContentWrapper>
     </Page>
   );

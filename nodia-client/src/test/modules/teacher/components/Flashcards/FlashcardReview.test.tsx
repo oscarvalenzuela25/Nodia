@@ -40,7 +40,9 @@ it("reveals the answer and its image together, retries the same mark, and finish
   await user.click(screen.getByRole("button", { name: "Repasar de nuevo" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo confirmar la marca");
   expect(screen.getByText("Hola")).toBeVisible();
-  await user.click(screen.getByRole("button", { name: /reintentar/i }));
+  const retry = screen.getByRole("button", { name: /reintentar/i });
+  await waitFor(() => expect(retry).toHaveFocus());
+  await user.keyboard("{Enter}");
   expect(await screen.findByRole("heading", { name: "¿Despedidas?" })).toHaveFocus();
   expect(rate.mock.calls[0]).toEqual(rate.mock.calls[1]);
   await user.click(screen.getByRole("button", { name: "Mostrar respuesta" }));

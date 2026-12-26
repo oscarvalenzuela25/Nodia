@@ -20,6 +20,7 @@ import ProductAliasInput from "../../../../../../components/ProductAliasInput";
 import { productAliasUsesName, resolveProductAlias } from "../../../../../../infrastructure/productAliases";
 import PriceSuggestion from "../PriceSuggestion";
 import { useDeferredProductSave } from "./hooks/useDeferredProductSave";
+import { useProductCommandFocus } from "./hooks/useProductCommandFocus";
 import type { ProductSaveTarget } from "./hooks/useDeferredProductSave";
 import { validVersion } from "./hooks/productSaveRecovery";
 import { MEASUREMENT_UNITS } from "../../../../../../infrastructure/measurementUnits";
@@ -37,7 +38,7 @@ import { useInvoiceMatchProduct } from "../ProductInvoiceImport/InvoiceProductMa
 import { BusinessDemoCatalogContext } from "../../../../../../infrastructure/demoBusinessCatalogContext";
 import { getDemoProductProviderOptions } from "../../../../../../infrastructure/demoBusinessCatalog";
 import type { DemoProductImageChange } from "../../../../../../infrastructure/demoProductImage";
-import { FormContainer, SwitchWrapper, StyledFormControlLabel, StyledSwitch, ModalActionsContainer } from "./styles";
+import { FormContainer, ProductFormHeading, SwitchWrapper, StyledFormControlLabel, StyledSwitch, ModalActionsContainer } from "./styles";
 import { calculateProductPricing, validProductTaxRate, type ProductPricingField } from "./productPricing";
 
 import { productFormDefaults, productFormSchema, type ProductFormInput, type ProductFormValues } from "./productFormSchema";
@@ -56,14 +57,17 @@ interface Props {
   businessId: string;
   initialData?: ProductEntity | null; providers?: Pick<ProviderEntity, "id" | "name">[];
   initialBarcode?: string;
+  keepFieldHelpInDialog?: boolean;
   providerSearch?: Pick<SelectSingleInputProps, "onSearchChange" | "onLoadMore" | "hasMore" | "loadingOptions">;
   isSubmitting?: boolean;
+  editActivity?: boolean;
 }
 const initialTaxRate = (product?: ProductEntity | null) => {
   if (!product || product.cost_price <= 0) return 19;
   const derived = Math.round((product.cost_price_tax / product.cost_price - 1) * 100);
   return derived >= 0 ? derived : 19;
 };
+
 type Saving = { save: (data: ProductFormData, image: ProductPhotoDraft) => Promise<ProductEntity> } &
   Pick<ReturnType<typeof useDeferredProductSave>, "busy" | "adoptReviewed"> &
   Partial<Pick<ReturnType<typeof useDeferredProductSave>, "savedProduct" | "phase" | "pendingIntent" | "reconcile" | "cancel">>;
@@ -111,11 +115,14 @@ export const ProductModal = (props: Props) => (
 
 type LocalProviderQuery = { isFetching: boolean; error: Error | null; refetch: () => Promise<unknown> };
 
-function ProductEditor({ open, onClose, onSaved, businessId, initialData, initialBarcode, providers = [], providerSearch,
-  isSubmitting: submitting = false, localProviderQuery, saving }: Props & { saving: Saving; localProviderQuery?: LocalProviderQuery }) {
+function ProductEditor({ open, onClose, onSaved, businessId, initialData, initialBarcode, keepFieldHelpInDialog = false, providers = [], providerSearch,
+  isSubmitting: submitting = false, editActivity = true, localProviderQuery, saving }: Props & { saving: Saving; localProviderQuery?: LocalProviderQuery }) {
   const { t, i18n } = useTranslation(["business", "core", "product"]);
   const catalog = useContext(BusinessDemoCatalogContext);
-  const mobile = useMediaQuery(useTheme().breakpoints.down("sm"));
+  const theme = useTheme();
+  const editorial = Boolean(theme.editorial);
+  const dialogFieldHelp = editorial && keepFieldHelpInDialog;
+  const mobile = useMediaQuery(theme.breakpoints.down("sm"));
   const [imageChange, setImageChange] = useState<ProductPhotoDraft>({ kind: "keep" });
   const [restoredProduct] = useState(() => saving.savedProduct ?? initialData);
   const [openingBarcode] = useState(initialBarcode);
@@ -129,6 +136,7 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
   useEffect(() => { if (open) savedCompletion.current = false; }, [open, initialData]);
   const [latest, setLatest] = useState<ProductEntity | null>(null);
   const isSubmitting = submitting || imageBusy || checking || saving.busy || completing;
+  const rememberFocus = useProductCommandFocus(isSubmitting, editorial);
   const imageRecoveryPending = Boolean(saving.pendingIntent) || saving.phase === "image_pending" || saving.phase === "image_conflict";
   const form = useRef<HTMLFormElement>(null);
   const barcodeFocusPending = useRef(false);
@@ -154,6 +162,9 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
   const [previousProduct, setPreviousProduct] = useState(initialData);
   if (previousProduct !== initialData) { setPreviousProduct(initialData); setTaxRate(initialTaxRate(initialData)); setPricingError(null); setImageChange({ kind: "keep" }); setAliasUsesName(productAliasUsesName(initialData?.name ?? "", initialData?.alias)); }
   const currentProduct = saving.savedProduct ?? initialData;
+  const allowActivity = editActivity || !currentProduct;
+  const reviewTrigger = useRef<HTMLButtonElement>(null);
+  const formId = useId();
   const version = currentProduct?.version;
   const publicationVersion = currentProduct?.publication_version;
   const canEditPublication = !catalog && Boolean(initialData) && typeof currentProduct?.is_publish === "boolean" &&
@@ -208,6 +219,11 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
     reset(editorDefaults);
   } }, [initialData, restoredProduct, open, reset, openingBarcode]);
   const help = (name: string, label: string) => <Tooltip title={t(name === "code" ? "product:supplier_code_optional_help" : name === "measurement_unit" ? "product:measurement_unit_help" : name === "sale_price" ? "business:product_field_help_sale_price" : `business:pos.field_help.${name}`)} open={activeHelp === name}
+    disableFocusListener={dialogFieldHelp} disableHoverListener={dialogFieldHelp} disableTouchListener={dialogFieldHelp}
+    describeChild={dialogFieldHelp} slotProps={dialogFieldHelp ? {
+      popper: { container: () => form.current?.closest<HTMLElement>("[role=dialog]") ?? null },
+      tooltip: { sx: { borderRadius: 0, maxWidth: "min(300px, calc(100vw - 64px))" } },
+    } : undefined}
     onOpen={() => setActiveHelp(name)} onClose={() => setActiveHelp(null)}>
     <IconButton type="button" size="small" disabled={isSubmitting} aria-label={t("business:pos.field_help_label", { field: label })}
       onClick={() => setActiveHelp(activeHelp === name ? null : name)} onBlur={() => setActiveHelp(null)}
@@ -281,7 +297,8 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
   };
   const reviewRows = latest ? (Object.keys(fieldLabels) as (keyof typeof fieldLabels)[]).filter(field => field !== "is_publish" || !catalog).map(field => {
     const saved = canonicalReviewValue(field, latest[field]);
-    const untouchedField = (field === "is_publish" && !publicationChanged)
+    const untouchedField = (field === "is_active" && !allowActivity)
+      || (field === "is_publish" && !publicationChanged)
       || (field === "track_stock" && !dirtyFields.track_stock)
       || (field === "allow_zero_stock_sales" && !dirtyFields.allow_zero_stock_sales)
       || (field === "stock" && !sendStockBalance)
@@ -292,10 +309,12 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
   }) : [];
   const submitForm = async ({ track_stock, allow_zero_stock_sales, stock, is_publish, ...data }: ProductFormValues) => {
     if (savedCompletion.current || isSubmitting || pricingError || !validProductTaxRate(taxRate) || !priceReviewed) return;
+    rememberFocus();
     if (!publicationOnly) setValue("sale_price", data.sale_price, { shouldDirty: true });
     let product: ProductEntity;
     try { product = await saving.save({
       ...data,
+      is_active: allowActivity ? data.is_active : currentProduct?.is_active ?? data.is_active,
       ...(sendStockTracking ? { track_stock } : {}),
       ...(!currentProduct || dirtyFields.allow_zero_stock_sales ? { allow_zero_stock_sales } : {}),
       ...(sendStockBalance ? { stock } : {}),
@@ -320,11 +339,15 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
     catch (error) { notifyError(error); }
     finally { onClose(); setCompleting(false); }
   };
-  return <BaseModal open={open} onClose={() => { if (!isSubmitting) { saving.cancel?.(); onClose(); } }} title={t(currentProduct ? "business:pos.edit_product" : "business:add_single_product")} size="md" actions={<ModalActionsContainer>
-    <Button disabled={isSubmitting} onClick={() => { saving.cancel?.(); onClose(); }}>{t("business:cancel")}</Button>
-    <Button variant="contained" disabled={isSubmitting || saving.phase === "fields_unknown" || Boolean(pricingError) || !validProductTaxRate(taxRate) || !validSalePrice || !priceReviewed} type="submit" form="product-form" data-testid="save-product-btn">{t("business:save")}</Button>
+  return <BaseModal open={open} onClose={() => { if (!isSubmitting) { saving.cancel?.(); onClose(); } }}
+    disableEscapeKeyDown={editorial && isSubmitting} showCloseButton={!editorial || !isSubmitting}
+    title={t(currentProduct ? "business:pos.edit_product" : "business:add_single_product")} size="md" actions={<ModalActionsContainer>
+    <Button variant={editorial ? "outlined" : "text"} disabled={isSubmitting} onClick={() => { saving.cancel?.(); onClose(); }}>{t("business:cancel")}</Button>
+    <Button variant="contained" loading={editorial && saving.busy}
+      disabled={isSubmitting || saving.phase === "fields_unknown" || Boolean(pricingError) || !validProductTaxRate(taxRate) || !validSalePrice || !priceReviewed}
+      type="submit" form={formId} data-testid="save-product-btn">{t("business:save")}</Button>
   </ModalActionsContainer>}>
-    <FormContainer ref={form} id="product-form" onSubmit={event => {
+    <FormContainer ref={form} id={formId} noValidate={editorial} onSubmit={event => {
       if (aliasUsesName) setValue("alias", getValues("name"));
       void handleSubmit(submitForm)(event);
     }}>
@@ -333,20 +356,22 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
       {imageRecoveryPending && <Alert severity="warning" action={<Button disabled={isSubmitting} onClick={() => void saving.reconcile?.().catch(() => undefined)}>{t("business:pos.reconcile")}</Button>}>{t(saving.phase === "image_conflict" ? "business:pos.image_review_before_retry" : "business:pos.image_pending")}</Alert>}
       {pricingError && <Alert severity="error">{t("business:product_price_calculation_invalid")}</Alert>}
       <Grid container spacing={2}>
+        {editorial && <Grid size={12}><ProductFormHeading>{t("product:detail.identity")}</ProductFormHeading></Grid>}
         <Grid size={12}><Controller name="name" control={control} render={({ field }) => <TextInput id="product-name" name="name" label={t("business:product_name")} labelAdornment={help("name", t("business:product_name"))}
           value={field.value} onChange={field.onChange} error={Boolean(errors.name)} helperText={errors.name ? t("business:pos.invalid_field") : undefined}
           disabled={isSubmitting} required autoFocus={focusProductName} data-testid="product-name-input" />} /></Grid>
         <Grid size={12}><ProductAliasInput name={productName} value={productAlias} useName={aliasUsesName} disabled={isSubmitting}
           error={Boolean(errors.alias)} helperText={errors.alias ? t("business:product_alias_invalid") : undefined}
           onChange={value => setValue("alias", value, { shouldDirty: true })} onUseNameChange={setAliasUsesName} /></Grid>
-        {(["barcode", "code"] as const).map((name) => <Grid key={name} size={12}><Controller name={name} control={control} render={({ field }) => <TextInput
+        {(editorial ? ["code", "barcode"] as const : ["barcode", "code"] as const).map((name) => <Grid key={name} size={12}><Controller name={name} control={control} render={({ field }) => <TextInput
           id={`product-${name}`} name={name} label={t(name === "barcode" ? "business:pos.barcode" : "business:pos.supplier_code")}
-          labelAdornment={help(name, t(name === "barcode" ? "business:pos.barcode" : "business:pos.supplier_code"))} type="text"
+          labelAdornment={editorial && name === "code" ? undefined : help(name, t(name === "barcode" ? "business:pos.barcode" : "business:pos.supplier_code"))} type="text"
           autoFocus={name === "barcode" && !focusProductName}
           value={field.value ?? ""} onChange={(event) => field.onChange(name === "barcode" && event.target.value === "" ? null : event.target.value)}
           onFocus={name === "barcode" ? (event) => event.currentTarget.select() : undefined}
           onKeyDown={name === "barcode" ? (event) => { if (event.key === "Enter") { event.preventDefault(); event.stopPropagation(); } } : undefined}
-          error={Boolean(errors[name])} helperText={errors[name] ? t("business:pos.invalid_field") : name === "barcode" ? t("business:pos.barcode_input_help") : undefined} disabled={isSubmitting} data-testid={`product-${name}-input`} /> } /></Grid>)}
+          error={Boolean(errors[name])} helperText={errors[name] ? t("business:pos.invalid_field") : name === "barcode" ? t("business:pos.barcode_input_help")
+            : editorial ? t("product:supplier_code_optional_help") : undefined} disabled={isSubmitting} data-testid={`product-${name}-input`} /> } /></Grid>)}
         <Grid size={12}><Controller name="measurement_unit" control={control} render={({ field }) => <SelectSingleInput id="product-measurement-unit" label={t("product:measurement_unit")} labelAdornment={help("measurement_unit", t("product:measurement_unit"))} required clearable={false}
           value={field.value} options={MEASUREMENT_UNITS.map((unit) => ({ value: unit, label: t(`product:units.${unit}`) }))}
           onChange={(value) => {
@@ -356,6 +381,7 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
             }
             field.onChange(value);
           }} disabled={isSubmitting} error={Boolean(errors.measurement_unit)} helperText={errors.measurement_unit ? t("product:invalid_measurement_unit") : undefined} data-testid="product-measurement-unit-input" /> } /></Grid>
+        {editorial && <Grid size={12}><ProductFormHeading>{t("product:detail.prices")}</ProductFormHeading></Grid>}
         <Grid size={{ xs: 12, sm: 6 }}>{moneyField("cost_price", t("business:product_cost_price"))}</Grid>
         <Grid size={{ xs: 12, sm: 6 }}><TextInput label={t("business:product_tax_rate")} labelAdornment={<Box sx={{ minHeight: 44, display: "inline-flex", alignItems: "center" }}>{help("tax_rate", t("business:product_tax_rate"))}</Box>} type="number" value={Number.isFinite(taxRate) ? String(taxRate) : ""} data-testid="product-tax-rate-input" disabled={isSubmitting} error={!Number.isFinite(taxRate) || taxRate < 0} onChange={(event) => {
           const value = event.target.value === "" ? Number.NaN : Number(event.target.value); setTaxRate(value);
@@ -384,6 +410,7 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
             <Controller name="is_offer_enabled" control={control} render={({ field }) => <SwitchWrapper sx={{ height: { xs: "auto", sm: 42 }, minHeight: { xs: 44, sm: 0 }, boxSizing: "border-box" }}><StyledFormControlLabel labelPlacement="start" label={t(field.value ? "business:pos.alternate_applied" : "business:status_inactive")} control={<StyledSwitch checked={field.value} onChange={(_, value) => field.onChange(value)} disabled={isSubmitting} slotProps={{ input: { "aria-label": t("business:pos.use_alternate") } }} />} /></SwitchWrapper>} />
           </Box>
         </Box></Grid>
+        {editorial && <Grid size={12}><ProductFormHeading>{t("product:detail.inventory")}</ProductFormHeading></Grid>}
         <Grid size={12}><Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, columnGap: 2, alignItems: "end" }}>
           <Controller name="track_stock" control={control} render={({ field }) => <SwitchWrapper sx={{ mb: { xs: 2, sm: 0 } }}>
             <StyledFormControlLabel labelPlacement="start" label={t("business:stock_tracking.track")} control={
@@ -416,9 +443,10 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
           {localProviderQuery?.error && <Alert severity="error" action={<Button disabled={localProviderQuery.isFetching} onClick={() => void localProviderQuery.refetch()}>
             {t("core:retry")}</Button>}>{t(demoStorageErrorKey(localProviderQuery.error) ?? "product:demo_provider_unavailable")}</Alert>}
         </Grid>
-        <Grid size={12} container spacing={2}>
-          <Grid size={{ xs: 12, sm: catalog ? 12 : 6 }}><Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 0.5 }}><Typography variant="body2" sx={{ fontWeight: 600 }}>{t("business:active_label")}</Typography>{help("is_active", t("business:active_label"))}</Box><Controller name="is_active" control={control} render={({ field }) => <SwitchWrapper data-testid="product-active-switch"><StyledFormControlLabel labelPlacement="start" label={t("business:active_label")} control={<StyledSwitch checked={field.value} onChange={(_, value) => field.onChange(value)} disabled={isSubmitting} />} /></SwitchWrapper>} /></Grid>
-          {!catalog && <Grid size={{ xs: 12, sm: 6 }}>
+        {(allowActivity || !catalog) && <Grid size={12} container spacing={2}>
+          {editorial && !catalog && <Grid size={12}><ProductFormHeading>{t("product:detail.status")}</ProductFormHeading></Grid>}
+          {allowActivity && <Grid size={{ xs: 12, sm: catalog ? 12 : 6 }}><Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 0.5 }}><Typography variant="body2" sx={{ fontWeight: 600 }}>{t("business:active_label")}</Typography>{help("is_active", t("business:active_label"))}</Box><Controller name="is_active" control={control} render={({ field }) => <SwitchWrapper data-testid="product-active-switch"><StyledFormControlLabel labelPlacement="start" label={t("business:active_label")} control={<StyledSwitch checked={field.value} onChange={(_, value) => field.onChange(value)} disabled={isSubmitting} />} /></SwitchWrapper>} /></Grid>}
+          {!catalog && <Grid size={{ xs: 12, sm: allowActivity ? 6 : 12 }}>
             <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, mb: 0.5 }}>
               <Typography variant="body2" sx={{ fontWeight: 600 }}>{t("business:publication.label")}</Typography>
               {help("is_publish", t("business:publication.label"))}
@@ -431,13 +459,16 @@ function ProductEditor({ open, onClose, onSaved, businessId, initialData, initia
             </SwitchWrapper>} />
             {publicationHint && <FormHelperText id={publicationHintId} sx={{ mx: 1.75 }}>{publicationHint}</FormHelperText>}
           </Grid>}
-        </Grid>
+        </Grid>}
       </Grid>
       <ProductImageDraft businessId={businessId} productId={currentProduct?.id} value={imageChange} onChange={setImageChange}
         disabled={isSubmitting} onBusyChange={setImageBusy} readLocal={catalog?.readImage} />
-      {currentProduct && <Button disabled={isSubmitting} onClick={() => void inspectCurrent()}>{t("business:pos.inspect_product")}</Button>}
+      {currentProduct && <Button ref={reviewTrigger} disabled={isSubmitting} onClick={() => void inspectCurrent()}>{t("business:pos.inspect_product")}</Button>}
     </FormContainer>
-    <ConfirmDialog open={Boolean(latest)} size="lg" onClose={() => setLatest(null)} confirmDisabled={!latest?.version || saving.phase === "fields_unknown" || Boolean(saving.pendingIntent && !saving.pendingIntent.needsReview)} onConfirm={() => {
+    <ConfirmDialog open={Boolean(latest)} size="lg" onClose={() => setLatest(null)}
+      autoFocusCancel={editorial} closeOnEscape={editorial}
+      onExited={editorial ? () => reviewTrigger.current?.focus({ preventScroll: true }) : undefined}
+      confirmDisabled={!latest?.version || saving.phase === "fields_unknown" || Boolean(saving.pendingIntent && !saving.pendingIntent.needsReview)} onConfirm={() => {
       if (!latest?.version) return;
       try {
         saving.adoptReviewed(latest);

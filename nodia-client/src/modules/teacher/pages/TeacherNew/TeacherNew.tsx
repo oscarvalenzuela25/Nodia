@@ -14,8 +14,8 @@ import RequestRecovery from "../../components/RequestRecovery";
 import { NODIA_TEACHER_ROUTE } from "../../constants/routes";
 import { setupSteps, useStudySetup } from "../../hooks/useStudySetup";
 import type { Selection } from "../../infrastructure/schemas";
-import { Page, Panel, ProductBrand } from "../Teacher/styles";
-import { CreateActions, NewPlanForm, SetupLayout, StepButton, StepList, StudyNote, SummaryEntry } from "./styles";
+import { Page, ProductBrand } from "../Teacher/styles";
+import { CreateActions, NewPlanForm, SetupHeader, SetupLayout, StepButton, StepList, StudyFields, StudyNote, SummaryEntry } from "./styles";
 
 function NewSession() {
   const { t, i18n } = useTranslation();
@@ -40,8 +40,8 @@ function NewSession() {
   </Stack>;
 
   return <Page>
-    <Button variant="contained" component={Link} to={NODIA_TEACHER_ROUTE} startIcon={<ArrowBackOutlined />} disabled={command.isPending || form.formState.isSubmitting} sx={{ alignSelf: "flex-start", width: { xs: "100%", sm: "auto" } }}>{t("teacher:my_plans")}</Button>
-    <Stack sx={{ gap: 1 }}><ProductBrand variant="overline" color="primary">{t("teacher:product")}</ProductBrand><Typography component="h1" variant="h4" sx={{ fontWeight: 700 }}>{t("teacher:wizard.title")}</Typography><Typography color="text.secondary">{t("teacher:wizard.intro")}</Typography></Stack>
+    <Button variant="outlined" component={Link} to={NODIA_TEACHER_ROUTE} startIcon={<ArrowBackOutlined />} disabled={command.isPending || form.formState.isSubmitting} sx={{ alignSelf: "flex-start" }}>{t("teacher:my_plans")}</Button>
+    <SetupHeader><ProductBrand variant="overline" color="primary">{t("teacher:product")}</ProductBrand><Typography component="h1" variant="h4" sx={{ fontWeight: 700 }}>{t("teacher:wizard.title")}</Typography><Typography color="text.secondary">{t("teacher:wizard.intro")}</Typography></SetupHeader>
     <RequestRecovery command={command} onRecovered={result => {
       if (command.uncertain?.path === "sessions") openSession(result);
     }} />
@@ -54,9 +54,9 @@ function NewSession() {
       </StepList>
       <Stack sx={{ gap: 1 }}><Typography variant="overline" color="text.secondary">{t("teacher:wizard.step_count", { current: step + 1, total: 3 })}</Typography><Typography ref={headingRef} tabIndex={-1} component="h2" variant="h5" sx={{ fontWeight: 700, scrollMarginBlock: "80px" }}>{t(`teacher:wizard.steps.${stepKey}`)}</Typography><Typography variant="body2" color="text.secondary">{t(`teacher:wizard.descriptions.${stepKey}`)}</Typography></Stack>
       <SetupLayout>
-        {step === 2 && <StudyNote sx={{ gridColumn: { lg: 2 }, gridRow: { lg: 1 } }}>{summary}</StudyNote>}
-        <Stack sx={{ gap: 3, minWidth: 0, gridColumn: { lg: 1 }, gridRow: { lg: 1 } }}>
-          <Panel>
+        {step === 2 && <StudyNote data-setup-summary>{summary}</StudyNote>}
+        <Stack data-setup-form sx={{ gap: 2.5, minWidth: 0 }}>
+          <StudyFields>
             <Stack sx={{ gap: 3 }}>
               <Box hidden={step !== 0}><SessionFields control={form.control} errors={form.formState.errors} busy={busy} section="goal" /></Box>
               <Stack hidden={step !== 1} sx={{ gap: 3, display: step !== 1 ? "none" : undefined }}>
@@ -66,7 +66,7 @@ function NewSession() {
               {step === 2 && <Alert severity="info">{t("teacher:wizard.proposal_notice")}</Alert>}
               {visited === 2 && <Box hidden={step !== 2}><SelectionPanel intent="create" initial={null} busy={busy} onSelectionChange={onSelectionChange} /></Box>}
             </Stack>
-          </Panel>
+          </StudyFields>
           <CreateActions>
             {step > 0 && <Button type="button" variant="outlined" disabled={busy} startIcon={<ArrowBackOutlined />} onClick={() => void goTo(step - 1)}>{t("teacher:wizard.previous")}</Button>}
             {step < 2 ? <Button type="submit" variant="contained" disabled={busy} endIcon={<ArrowForwardOutlined />}>{t("teacher:wizard.next")}</Button> : <>
@@ -76,10 +76,10 @@ function NewSession() {
           </CreateActions>
           <Typography variant="caption" color="text.secondary">{t(step === 2 ? "teacher:wizard.save_notice" : "teacher:wizard.local_notice")}</Typography>
         </Stack>
-        {step !== 2 && <StudyNote><Stack sx={{ gap: 2 }}><Typography component="h3" variant="h6">{t("teacher:wizard.note_title")}</Typography><Typography variant="body2" color="text.secondary">{t("teacher:wizard.note_body")}</Typography><Typography variant="body2">{t(`teacher:wizard.notes.${stepKey}`)}</Typography></Stack></StudyNote>}
+        {step !== 2 && <StudyNote data-setup-summary><Stack sx={{ gap: 2 }}><Typography component="h3" variant="h6">{t("teacher:wizard.note_title")}</Typography><Typography variant="body2" color="text.secondary">{t("teacher:wizard.note_body")}</Typography><Typography variant="body2">{t(`teacher:wizard.notes.${stepKey}`)}</Typography></Stack></StudyNote>}
       </SetupLayout>
     </NewPlanForm>
-    <ConfirmDialog open={blocker.state === "blocked"} title={t("teacher:wizard.exit_title")} message={t(command.uncertain ? "teacher:wizard.exit_uncertain" : "teacher:wizard.exit_message")} cancelText={t("teacher:wizard.keep_editing")} confirmText={t("teacher:wizard.leave")} onClose={() => blocker.reset?.()} onConfirm={leaveWithoutSaving} isLoading={Boolean(command.isPending || form.formState.isSubmitting)} additionalActions={canSaveDraft ? <Button variant="outlined" onClick={() => void saveDraft()}>{t("teacher:wizard.save_draft")}</Button> : undefined} />
+    <ConfirmDialog open={blocker.state === "blocked"} title={t("teacher:wizard.exit_title")} message={t(command.uncertain ? "teacher:wizard.exit_uncertain" : "teacher:wizard.exit_message")} cancelText={t("teacher:wizard.keep_editing")} confirmText={t("teacher:wizard.leave")} autoFocusCancel closeOnEscape onClose={() => blocker.reset?.()} onConfirm={leaveWithoutSaving} isLoading={Boolean(command.isPending || form.formState.isSubmitting)} additionalActions={canSaveDraft ? <Button variant="outlined" onClick={() => void saveDraft()}>{t("teacher:wizard.save_draft")}</Button> : undefined} />
   </Page>;
 }
 

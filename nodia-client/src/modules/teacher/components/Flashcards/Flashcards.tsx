@@ -30,7 +30,7 @@ import FlashcardImportDrawer from "./FlashcardImportDrawer";
 import FlashcardRegenerateDrawer from "./FlashcardRegenerateDrawer";
 import FlashcardReview from "./FlashcardReview";
 import FlashcardRow from "./FlashcardRow";
-import { FlashcardActions, FlashcardDetailHeader, FlashcardDetailPanel, FlashcardHeader, FlashcardWorkspace } from "./styles";
+import { FlashcardActions, FlashcardDetailHeader, FlashcardDetailPanel, FlashcardHeader, FlashcardSectionHeading, FlashcardWorkspace } from "./styles";
 
 type Drawer = { kind: "create" | "notes" | "new-set" } | { kind: "new-deck"; setId?: string }
   | { kind: "import"; newDeckOnly?: boolean; setId?: string }
@@ -248,9 +248,9 @@ function FlashcardLibrary({ active, demo }: { active: boolean; demo: boolean }) 
   const localError = demo && decks.error ? demoStorageErrorKey(decks.error) : undefined;
   return <Stack component="section" aria-labelledby={headingId} spacing={3} sx={{ minWidth: 0 }}>
     <FlashcardHeader>
-      <Typography component="h2" id={headingId} variant="h5" sx={{ fontWeight: 700 }}>
+      <FlashcardSectionHeading component="h2" id={headingId} variant="h5">
         {t("teacher:flashcards.heading")}
-      </Typography>
+      </FlashcardSectionHeading>
       <FlashcardActions>
         <Button variant="outlined" startIcon={<ContentPasteOutlined />} disabled={!canCreate} onClick={() => setDrawer({ kind: "import" })}>
           {t("teacher:flashcard_import.title")}
@@ -296,9 +296,9 @@ function FlashcardLibrary({ active, demo }: { active: boolean; demo: boolean }) 
             <Stack spacing={0.5} sx={{ gridArea: "summary", minWidth: 0 }}>
               <Stack direction="row" spacing={1} sx={{ alignItems: "center" }}>
                 {(deck || collectionId) && <FlashcardLibraryMark kind={selectedSet ? "set" : deckId === flashcardGeneralDeck ? "general" : "deck"} />}
-                <Typography id={listId} ref={activeDeckHeading} tabIndex={-1} component="h3" variant="h6" sx={{ overflowWrap: "anywhere" }}>
+                <FlashcardSectionHeading id={listId} ref={activeDeckHeading} tabIndex={-1} component="h3" variant="h6">
                   {title}
-                </Typography>
+                </FlashcardSectionHeading>
               </Stack>
               {deck && <Stack direction="row" spacing={0.75} useFlexGap sx={{ alignItems: "center", flexWrap: "wrap" }}>
                 <Typography variant="body2" color="text.secondary">{t("teacher:flashcards.card_count", { count: deck.card_count })}</Typography>
@@ -398,7 +398,7 @@ function FlashcardLibrary({ active, demo }: { active: boolean; demo: boolean }) 
       description={deckTitle} onClose={closeDrawer}>
       <FlashcardContent card={drawer.card} revealed />
     </CalendarDrawer>}
-    {deleting && <ConfirmDialog open
+    {deleting && <ConfirmDialog open autoFocusCancel closeOnEscape
       title={t(removingCard ? "teacher:flashcards.delete_card" : removingSet ? "teacher:flashcard_sets.confirm_set_title" : "teacher:flashcard_sets.confirm_deck_title")}
       message={deleting.kind === "card" ? t("teacher:flashcards.delete_message", { question: deleting.item.question, deck: deckTitle })
         : t(deleting.kind === "set" ? "teacher:flashcard_sets.confirm_set_message" : "teacher:flashcard_sets.confirm_deck_message", { title: deleting.item.title })}
@@ -421,7 +421,10 @@ function CollectionToolbar({ label, view, disabled, onChange }: {
 }
 
 function LibraryEmpty({ children }: { children: string }) {
-  return <Box sx={{ px: 2, py: 3, textAlign: "center", border: 1, borderColor: "divider", borderRadius: 1.5 }}>
+  return <Box sx={theme => ({
+    px: theme.editorial ? 0 : 2, py: 3, textAlign: theme.editorial ? "start" : "center",
+    border: theme.editorial ? 0 : 1, borderColor: "divider", borderRadius: theme.editorial ? 0 : 1.5,
+  })}>
     <Typography color="text.secondary">{children}</Typography>
   </Box>;
 }

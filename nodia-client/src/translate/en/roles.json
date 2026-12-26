@@ -21,7 +21,12 @@
     "name_en": "Name (English)",
     "name_en_placeholder": "e.g.: Main Administrator",
     "actions": "Associated Actions",
-    "actions_placeholder": "Select permitted actions..."
+    "actions_placeholder": "Select permitted actions...",
+    "actions_error": "Could not load the actions catalog.",
+    "actions_loading": "Loading actions",
+    "actions_empty": "No actions available",
+    "actions_retry": "Retry actions catalog",
+    "key_required": "Enter an identifier."
   },
   "table": {
     "id": "Id",
@@ -29,7 +34,8 @@
     "key": "Identifier",
     "actions": "Associated Actions",
     "active": "Active",
-    "row_actions": "Actions"
+    "row_actions": "Actions",
+    "region": "Roles list"
   },
   "actions_menu": {
     "update": "Update"
@@ -104,5 +110,15 @@
     "first": "First page",
     "last": "Last page"
   },
-  "invalid_actions": "One or more actions do not exist or are invalid."
+  "invalid_actions": "One or more actions do not exist or are invalid.",
+  "copy_error": "Could not copy ID",
+  "refreshing": "Refreshing roles",
+  "hide_actions": "Hide additional actions",
+  "show_actions": "Show all {{count}} assigned actions",
+  "no_actions": "No assigned actions",
+  "catalogue_error": "Could not load the roles catalog.",
+  "no_matches": {
+    "title": "No matching roles",
+    "description": "Change the search or filters to see more roles."
+  }
 }

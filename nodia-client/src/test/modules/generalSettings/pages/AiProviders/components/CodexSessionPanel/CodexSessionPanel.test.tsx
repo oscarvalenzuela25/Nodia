@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import CodexSessionPanel from "../../../../../../../modules/generalSettings/pages/AiProviders/components/CodexSessionPanel";
 import {
@@ -56,13 +57,17 @@ const session: CodexSession = {
   lastInferenceAt: null,
 };
 const label = (key: string) => i18n.t(`ai_providers:codex.${key}`);
-const mount = (state = session, disabled = false) => {
+const clients: QueryClient[] = [];
+const editorialTheme = Object.assign(createTheme(), { editorial: true });
+const mount = (state = session, disabled = false, editorial = false) => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
+  clients.push(client);
+  const panel = <CodexSessionPanel providerId="42" session={state} disabled={disabled} />;
   const rendered = render(
     <QueryClientProvider client={client}>
-      <CodexSessionPanel providerId="42" session={state} disabled={disabled} />
+      {editorial ? <ThemeProvider theme={editorialTheme}>{panel}</ThemeProvider> : panel}
     </QueryClientProvider>,
   );
   return { client, ...rendered };
@@ -96,6 +101,13 @@ beforeEach(() => {
     userCode: null,
   });
   mock.logout.mockResolvedValue({ disconnected: true });
+});
+afterEach(async () => {
+  cleanup();
+  await Promise.all(clients.splice(0).map(async (client) => {
+    await client.cancelQueries();
+    client.clear();
+  }));
 });
 describe("Codex session panel", () => {
   it("blocks login for an unavailable runtime and permits connecting only after a successful recheck", async () => {
@@ -190,6 +202,21 @@ describe("Codex session panel", () => {
     expect(screen.getByText("TEST-ONLY")).toBeVisible();
     expect(screen.getByRole("dialog")).toBeVisible();
   });
+  it("returns focus to the management trigger after a confirmed cancellation", async () => {
+    mount();
+    const user = userEvent.setup();
+    const trigger = screen.getByRole("button", { name: label("manage") });
+    await waitFor(() => expect(trigger).toBeEnabled());
+    trigger.focus();
+    await user.keyboard("{Enter}");
+    const connect = screen.getByRole("button", { name: label("connect") });
+    await waitFor(() => expect(connect).toBeEnabled());
+    await user.click(connect);
+    await screen.findByText("TEST-ONLY");
+    await user.click(screen.getByRole("button", { name: label("cancel") }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(trigger).toHaveFocus());
+  });
   it("closes only after verified success and refreshes health/models", async () => {
     mock.status.mockResolvedValue({
       ...job,
@@ -249,6 +276,32 @@ describe("Codex session panel", () => {
     mount(quotaObservation);
     expect(await screen.findByText(/0\s*%/)).toBeVisible();
     expect(screen.queryByText(/100\s*%/)).not.toBeInTheDocument();
+  });
+  it("distinguishes observed zero from a reported window with unknown usage in the editorial panel", async () => {
+    const quotaObservation: CodexSession = {
+      ...session,
+      authenticated: true,
+      reason: null,
+      quotas: [{
+        id: "synthetic",
+        name: null,
+        primary: { usedPercent: 0, windowDurationMins: 300, resetsAt: null },
+        secondary: { usedPercent: null, windowDurationMins: 1440, resetsAt: null },
+      }],
+    };
+    mock.session.mockResolvedValue(quotaObservation);
+    mount(quotaObservation, false, true);
+    expect(await screen.findByText("Ventana 300 minutos: 0 % utilizado")).toBeVisible();
+    expect(screen.getByText("Ventana 1440 minutos: uso sin informar")).toBeVisible();
+    expect(screen.queryByText(label("quota_unknown"))).not.toBeInTheDocument();
+    expect(screen.queryByText(label("quota_exhausted"))).not.toBeInTheDocument();
+  });
+  it("presents the missing quota as unknown for a connected editorial account", async () => {
+    const connected = { ...session, authenticated: true, reason: null };
+    mock.session.mockResolvedValue(connected);
+    mount(connected, false, true);
+    expect(await screen.findByText(label("quota_unknown"))).toBeVisible();
+    expect(screen.queryByText(/0\s*%/)).not.toBeInTheDocument();
   });
   it("does not overwrite fresh parent health with an old modal observation", async () => {
     const connected = { ...session, authenticated: true, checkedAt: "2026-11-01T18:00:00Z" }; mock.session.mockResolvedValue(connected);

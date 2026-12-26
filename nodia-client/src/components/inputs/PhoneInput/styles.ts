@@ -17,7 +17,7 @@ export const IntegratedPhoneField = styled("div")(({ theme }) => ({
   gridTemplateColumns: "auto minmax(0,1fr)",
   alignItems: "center",
   border: `1.5px solid ${theme.palette.border?.default ?? theme.palette.divider}`,
-  borderRadius: typeof theme.shape.borderRadius === "number" ? theme.shape.borderRadius * 1.5 : 8,
+  borderRadius: theme.editorial ? 0 : (typeof theme.shape.borderRadius === "number" ? theme.shape.borderRadius * 1.5 : 8),
   backgroundColor: theme.palette.background.paper,
   transition: theme.transitions.create("border-color", { duration: theme.transitions.duration.shorter }),
   "&:not([data-disabled], [data-error]):hover": { borderColor: theme.palette.text.secondary },

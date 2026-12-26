@@ -96,6 +96,9 @@ export function useOrderDrag({ items, disabled, contextKey, onDrop, onStep }: Op
       onDrop(value.source, target, value.placement);
     }
   };
+  const cancelPointer = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (session.current?.pointerId === event.pointerId) cancelDrag();
+  };
   const getHandleProps = (item: DragOrderItem): DragHandleBindings => ({
     onPointerDown: (event) => {
       if (disabled || session.current || event.button !== 0 || !event.isPrimary) return;
@@ -116,8 +119,8 @@ export function useOrderDrag({ items, disabled, contextKey, onDrop, onStep }: Op
       updateTarget(value);
     },
     onPointerUp: finish,
-    onPointerCancel: cancelDrag,
-    onLostPointerCapture: cancelDrag,
+    onPointerCancel: cancelPointer,
+    onLostPointerCapture: cancelPointer,
     onKeyDown: (event) => {
       if (event.key === "Escape") { event.preventDefault(); cancelDrag(); return; }
       if (disabled || session.current || !["ArrowUp", "ArrowDown"].includes(event.key)) return;

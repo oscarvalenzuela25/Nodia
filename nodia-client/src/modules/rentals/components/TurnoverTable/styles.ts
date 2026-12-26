@@ -5,6 +5,12 @@ export const Wrapper = styled("section")(({ theme }) => ({
   minWidth: 0,
   gap: theme.spacing(3),
 }));
+export const Transition = styled("span")(({ theme }) => ({
+  display: "grid",
+  gap: theme.spacing(0.5),
+  fontVariantNumeric: "tabular-nums",
+  "& > span": { color: theme.palette.text.secondary },
+}));
 export const Filters = styled("div")(({ theme }) => ({
   display: "grid",
   gap: theme.spacing(2),

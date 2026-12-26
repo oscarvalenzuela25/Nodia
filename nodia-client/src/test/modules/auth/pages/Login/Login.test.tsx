@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
@@ -7,7 +7,8 @@ import { AxiosError } from "axios";
 import Login from "../../../../../modules/auth/pages/Login";
 import PublicLayout from "../../../../../layouts/PublicLayout";
 import useAuthStore from "../../../../../store/authStore";
-import { loginWithGoogle } from "../../../../../modules/auth/infrastructure/services";
+import { loginWithGoogle, logoutSession } from "../../../../../modules/auth/infrastructure/services";
+import { useSignOut } from "../../../../../modules/auth/infrastructure/useServices";
 import { sileo } from "sileo";
 import envs from "../../../../../config/.envs";
 import i18n from "../../../../../translate";
@@ -25,7 +26,7 @@ vi.mock("@react-oauth/google", async () => ({
 const session = { token: "nodia-jwt", expiresAt: Date.now() + 900_000, user: { id: "42", name: "Oscar", image_url: "https://example.com/avatar.png" } };
 const renderLogin = (state?: unknown) => {
   const router = createMemoryRouter([
-    { path: "/login", element: <PublicLayout><Login /></PublicLayout> },
+    { path: "/login", element: <PublicLayout editorial><Login /></PublicLayout> },
     { path: "/", element: <div data-testid="home" /> },
     { path: "/business/:id", element: <div data-testid="business" /> },
   ], { initialEntries: [{ pathname: "/login", state }] });
@@ -82,6 +83,7 @@ describe("Login", () => {
     expect(screen.getByRole("status")).toHaveTextContent(i18n.t("auth:google_failed"));
     expect(screen.queryByRole("button", { name: "Google" })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: "Reintentar" }));
+    expect(screen.getByRole("group", { name: i18n.t("auth:google_access") })).toHaveFocus();
     expect(failedScript).not.toBeInTheDocument();
     expect(googleScript()).not.toBe(failedScript);
     expect(document.querySelectorAll('script[src^="https://accounts.google.com/gsi/client"]')).toHaveLength(1);
@@ -149,6 +151,32 @@ describe("Login", () => {
     expect(useAuthStore.getState().token).toBeNull();
     complete(session);
     await screen.findByTestId("home");
+  });
+
+  it("blocks a Google callback while signing out from another screen", async () => {
+    let complete!: () => void;
+    const heldLogout = new Promise<void>((resolve) => { complete = resolve; });
+    const signOut = renderHook(useSignOut);
+    try {
+      renderLogin();
+      const login = screen.getByRole("button", { name: "Google" });
+      vi.mocked(logoutSession).mockImplementation(() => {
+        // GIS can call the registered handler before React updates the DOM.
+        expect(login.closest("[inert]")).toBeNull();
+        fireEvent.click(login);
+        return heldLogout;
+      });
+      act(() => signOut.result.current.mutate());
+      await waitFor(() => expect(login.closest("[inert]")).toBeTruthy());
+      fireEvent.click(login);
+      expect(loginWithGoogle).not.toHaveBeenCalled();
+      complete();
+      await waitFor(() => expect(login.closest("[inert]")).toBeNull());
+    } finally {
+      complete();
+      await waitFor(() => expect(signOut.result.current.isPending).toBe(false));
+      signOut.unmount();
+    }
   });
 
   it("returns home with an error toast and no session for an unapproved account", async () => {

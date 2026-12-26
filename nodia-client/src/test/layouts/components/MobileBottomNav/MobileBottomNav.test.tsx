@@ -1,7 +1,7 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, afterEach, expect, it, vi } from "vitest";
-import { MemoryRouter } from "react-router";
+import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router";
 import { ThemeProvider } from "@mui/material/styles";
 import { mobileTestTheme } from "../../../utils/mobileTestTheme";
 import { sileo } from "sileo";
@@ -141,4 +141,21 @@ it("closes the editor across identity changes and hides navigation while the vir
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   expect(store.getState().ownerId).toBe("b");
   expect(store.getState().preferences.slots).toEqual([null, null, null, null]);
+});
+
+it("discards an open editor when history changes without remounting the dock", async () => {
+  const router = createMemoryRouter([{ path: "*", element: <MobileBottomNav /> }]);
+  const view = render(<ThemeProvider theme={mobileTestTheme}><RouterProvider router={router} /></ThemeProvider>);
+  try {
+    await userEvent.click(screen.getAllByRole("button", { name: /Agregar acceso:/ })[0]);
+    await userEvent.click(await screen.findByRole("radio", { name: "Reservas" }));
+    await act(async () => { await router.navigate("/users"); });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await act(async () => { await router.navigate(-1); });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(store.getState().preferences.slots[0]).toBeNull();
+  } finally {
+    view.unmount();
+    router.dispose();
+  }
 });

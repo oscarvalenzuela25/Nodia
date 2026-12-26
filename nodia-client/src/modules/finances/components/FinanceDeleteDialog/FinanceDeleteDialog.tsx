@@ -1,13 +1,15 @@
-import { useRef } from "react";
-import { Alert } from "@mui/material";
+import { useRef, useState } from "react";
+import { Alert, useMediaQuery, useTheme } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
+import { getHttpErrorMessage } from "../../../../config/httpFeedback";
 import {
   useFinanceBusy,
   useFinanceDelete,
 } from "../../infrastructure/useServices";
 import type { FinanceResource } from "../../types";
 import { financeLocalErrorKey } from "../../infrastructure/financeDemoFeedback";
+import { mobileToastSpacing } from "./styles";
 
 export default function FinanceDeleteDialog({
   resource,
@@ -21,9 +23,15 @@ export default function FinanceDeleteDialog({
   onDeleted: () => void;
 }) {
   const { t } = useTranslation();
-  const deletion = useFinanceDelete(resource, record.updated_at);
+  const theme = useTheme();
+  const mobile = useMediaQuery(theme.breakpoints.down("sm"));
+  const deletion = useFinanceDelete(resource, record.updated_at, mobile ? "top-center" : undefined);
   const localError = financeLocalErrorKey(deletion.error);
+  const rejection = deletion.error && !deletion.isUncertain
+    ? (localError ? t(localError) : getHttpErrorMessage(deletion.error))
+    : undefined;
   const busy = useFinanceBusy() || deletion.isPending || deletion.isReviewing;
+  const [reserveToastSpacing, setReserveToastSpacing] = useState(false);
   const submitting = useRef(false);
   const confirm = async () => {
     if (busy || submitting.current) return;
@@ -37,6 +45,7 @@ export default function FinanceDeleteDialog({
       }
     } catch {
       /* Hook owns feedback; preserve target on failure. */
+      setReserveToastSpacing(true);
     } finally {
       submitting.current = false;
     }
@@ -52,6 +61,9 @@ export default function FinanceDeleteDialog({
   return (
     <ConfirmDialog
       open
+      autoFocusCancel
+      closeOnEscape
+      sx={mobile && reserveToastSpacing ? mobileToastSpacing : undefined}
       title={t("finance:delete")}
       message={t("finance:confirm_delete", { name: record.name })}
       confirmText={t(
@@ -63,15 +75,15 @@ export default function FinanceDeleteDialog({
       }}
       onConfirm={() => void confirm()}
     >
-      <Alert severity="warning" sx={{ mt: 2 }}>
-        {t(consequence)}
-      </Alert>
+      {rejection && <Alert severity="error" sx={{ mt: 2 }}>{rejection}</Alert>}
       {deletion.isUncertain && (
         <Alert severity="warning" sx={{ mt: 2 }}>
           {t("finance:uncertain_description")}
         </Alert>
       )}
-      {localError && <Alert severity="error" sx={{ mt: 2 }}>{t(localError)}</Alert>}
+      <Alert severity="warning" sx={{ mt: 2 }}>
+        {t(consequence)}
+      </Alert>
     </ConfirmDialog>
   );
 }

@@ -1,11 +1,10 @@
 import BusinessPagination from "../../../../components/BusinessPagination";
-import { TABLE_PANEL_RADIUS } from "../../../../../../theme/tablePanel";
 import { ProductMobileCard } from "../../../../components/BusinessMobileCards/BusinessMobileCards";
 import { useMediaQuery, useTheme } from "@mui/material";
 import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
 import { usePagedProviderOptions } from "../../../../infrastructure/usePagedOptions";
 import type { FC, MouseEvent } from "react";
-import { useEffect, useState, useMemo, useRef, Fragment } from "react";
+import { useEffect, useState, useMemo, useRef, useId, Fragment } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
 import {
@@ -13,19 +12,19 @@ import {
   Button,
   Chip,
   IconButton,
+  LinearProgress,
   ListItemIcon,
   ListItemText,
-  Paper,
+  Skeleton as MuiSkeleton,
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Tooltip,
   Typography,
 } from "@mui/material";
-import { styled } from "@mui/material/styles";
+import { alpha, styled } from "@mui/material/styles";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import AddCircleOutlinedIcon from "@mui/icons-material/AddCircleOutlined";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
@@ -47,7 +46,10 @@ import AddRoundedIcon from "@mui/icons-material/AddRounded";
 import RemoveRoundedIcon from "@mui/icons-material/RemoveRounded";
 import { Skeleton } from "boneyard-js/react";
 import { sileo } from "sileo";
+import { isAxiosError } from "axios";
 
+import EditorialThemeProvider from "../../../../../../providers/EditorialThemeProvider";
+import { clientEditorialTypography } from "../../../../../../theme/editorialTypography";
 import { TableSkeleton } from "../../../../../../components/skeletons";
 import InputSearch from "../../../../../../components/inputs/InputSearch";
 import SelectSingleInput from "../../../../../../components/inputs/SelectSingleInput";
@@ -56,6 +58,7 @@ import ActiveStatusSelect from "../../../../../../components/Filter/components/A
 import TextInput from "../../../../../../components/inputs/TextInput";
 import { formatStock, parseStockQuantity } from "../../../../infrastructure/productStock";
 import { formatQuantity } from "../../../../infrastructure/saleQuantities";
+import { formatClp } from "../../../../infrastructure/salesPolicies";
 import ConfirmDialog from "../../../../../../components/ConfirmDialog";
 import Filter from "../../../../../../components/Filter";
 import FilterChips from "../../../../../../components/Filter/components/FilterChips";
@@ -100,6 +103,7 @@ import {
 } from "./helpers";
 import { StatusDot } from "../../styles";
 import { zeroSalePriceSx } from "./productRowStyles";
+import { ProductCatalog, ProductCatalogHeading, ProductCatalogResults, ProductCatalogTableScroll } from "./catalogStyles";
 
 const ActiveFilters = styled(Box)(({ theme }) => ({
   display: "flex",
@@ -110,13 +114,14 @@ const ActiveFilters = styled(Box)(({ theme }) => ({
 
 const AdditionalColumnHeader = styled(TableCell)(({ theme }) => ({
   "&&": {
-    backgroundColor: theme.palette.primary.dark,
-    color: theme.palette.getContrastText(theme.palette.primary.dark),
+    backgroundColor: theme.editorial ? alpha(theme.palette.primary.main, 0.07) : theme.palette.primary.dark,
+    color: theme.editorial ? theme.palette.text.primary : theme.palette.getContrastText(theme.palette.primary.dark),
   },
 }));
 
 interface Props {
   businessId: string;
+  editorial?: boolean;
   productNavigation?: ProductCatalogueNavigation;
   isCreateModalOpenDirectly?: boolean;
   onCloseDirectCreateModal?: () => void;
@@ -124,6 +129,7 @@ interface Props {
 
 export const ProductsTab: FC<Props> = ({
   businessId,
+  editorial = false,
   productNavigation,
   isCreateModalOpenDirectly = false,
   onCloseDirectCreateModal,
@@ -153,6 +159,11 @@ export const ProductsTab: FC<Props> = ({
   const restored = resume?.catalogue;
   const focusOnReturn = useRef(resume);
   const catalogueRoot = useRef<HTMLDivElement>(null);
+  const catalogueHeading = useRef<HTMLHeadingElement>(null);
+  const layerOpener = useRef<{ trigger: HTMLElement | string; menu?: Element | null } | null>(null);
+  const manageButton = useRef<HTMLButtonElement>(null);
+  const downloadButton = useRef<HTMLButtonElement>(null);
+  const menuIds = useId();
   const [search, setSearch] = useState(restored?.search ?? "");
   const [showAdditionalColumns, setShowAdditionalColumns] = useState(restored?.showAdditionalColumns ?? false);
   const [page, setPage] = useState(restored?.page ?? 0);
@@ -279,6 +290,8 @@ export const ProductsTab: FC<Props> = ({
     isLoading,
     isFetching,
     isError,
+    isPlaceholderData,
+    error,
     refetch,
   } = useProducts({
     page: page + 1,
@@ -286,10 +299,14 @@ export const ProductsTab: FC<Props> = ({
     includes: true,
     q: productFilters,
   });
-  const products = useMemo(
-    () => productsData?.data ?? [],
-    [productsData?.data],
-  );
+  const errorStatus = isAxiosError(error) ? error.response?.status : undefined;
+  const denied = errorStatus === 401 || errorStatus === 403 || errorStatus === 404;
+  const snapshot = editorial && denied ? undefined : productsData;
+  const products = useMemo(() => snapshot?.data ?? [], [snapshot?.data]);
+  const lastPage = Math.max(0, Math.ceil((snapshot?.meta?.total_items ?? products.length) / rowsPerPage) - 1);
+  if (editorial && snapshot && !isFetching && !isPlaceholderData && !isError && page > lastPage) {
+    setPage(lastPage);
+  }
 
   // Server supplies one bounded, authoritative previous normal-price snapshot per product.
   const productLogs = useMemo(() => products.flatMap((product) => product.previous_price_snapshot ? [product.previous_price_snapshot] : []), [products]);
@@ -339,7 +356,34 @@ export const ProductsTab: FC<Props> = ({
     createMutation.isPending ||
     updateMutation.isPending;
   const isExporting = exportMutation.isPending;
-  const detailDisabled = isBusy || productNavigation?.disabled === true;
+  const unavailable = editorial && isError;
+  const controlsDisabled = isBusy || (editorial && denied);
+  const detailDisabled = controlsDisabled || unavailable || productNavigation?.disabled === true;
+  const layerBusy = controlsDisabled || isExporting || isBulkMode || isInvoiceMode ||
+    Boolean(confirmToggleProduct || historyProduct || priceRuleSource || ocrDivisionProduct || imageProduct ||
+      isSingleModalOpen || isCreateModalOpenDirectly);
+
+  useEffect(() => {
+    if (layerBusy || !layerOpener.current) return;
+    const frame = requestAnimationFrame(() => {
+      const root = catalogueRoot.current;
+      const origin = layerOpener.current;
+      layerOpener.current = null;
+      if (!root || !origin) return;
+      const { activeElement, body } = root.ownerDocument;
+      if (activeElement && activeElement !== body && !root.contains(activeElement) &&
+        !origin.menu?.contains(activeElement) && !activeElement.closest('[role="dialog"]')) return;
+      const target = typeof origin.trigger === "string"
+        ? root.ownerDocument.getElementById(origin.trigger)
+        : origin.trigger;
+      if (target?.isConnected && !target.matches(":disabled, [aria-disabled='true']")) {
+        target.focus({ preventScroll: true });
+      } else {
+        (catalogueHeading.current ?? root).focus();
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [layerBusy]);
 
   useEffect(() => {
     const origin = focusOnReturn.current;
@@ -409,6 +453,21 @@ export const ProductsTab: FC<Props> = ({
     setDownloadMenuAnchorEl(null);
   };
 
+  const rememberOpener = (trigger: HTMLElement | string | null) => {
+    if (editorial && trigger) {
+      layerOpener.current = { trigger, menu: document.activeElement?.closest('[role="menu"]') };
+    }
+  };
+
+  const rememberProductMenu = (product: ProductEntity) => rememberOpener(productCatalogueFocusId(product.id, "menu"));
+
+  const openImage = (product: ProductEntity) => {
+    if (controlsDisabled || unavailable) return;
+    const active = document.activeElement;
+    rememberOpener(active instanceof HTMLButtonElement ? active : productCatalogueFocusId(product.id, "menu"));
+    setImageProduct(product);
+  };
+
   const handleDownloadCurrentView = async () => {
     handleCloseDownloadMenu();
     if (products.length === 0) {
@@ -417,6 +476,7 @@ export const ProductsTab: FC<Props> = ({
       });
       return;
     }
+    rememberOpener(downloadButton.current);
     try {
       const csvContent = await exportMutation.mutateAsync({ business_id: businessId, lang: i18n.language, q: productFilters });
       const filename = i18n.language?.startsWith("en") ? "products_view.csv" : "productos_vista.csv";
@@ -428,6 +488,7 @@ export const ProductsTab: FC<Props> = ({
   };
 
   const handleDownloadAll = async () => {
+    rememberOpener(downloadButton.current);
     handleCloseDownloadMenu();
     try {
       const csvData = await exportMutation.mutateAsync({
@@ -447,22 +508,27 @@ export const ProductsTab: FC<Props> = ({
   };
 
   const handleOpenAddSingle = () => {
+    rememberOpener(manageButton.current);
     handleCloseMenu();
     setSelectedProduct(null);
     setIsSingleModalOpen(true);
   };
 
   const handleOpenBulk = () => {
+    rememberOpener(manageButton.current);
     handleCloseMenu();
     setIsBulkMode(true);
   };
 
   const handleOpenInvoice = () => {
+    rememberOpener(manageButton.current);
     handleCloseMenu();
     setIsInvoiceMode(true);
   };
 
   const handleOpenEdit = (product: ProductEntity) => {
+    if (controlsDisabled || unavailable) return;
+    rememberProductMenu(product);
     setSelectedProduct(product);
     setIsSingleModalOpen(true);
   };
@@ -480,7 +546,7 @@ export const ProductsTab: FC<Props> = ({
   };
 
   const handleConfirmToggle = async () => {
-    if (!confirmToggleProduct) return;
+    if (!confirmToggleProduct || isBusy || unavailable) return;
     try {
       await updateMutation.mutateAsync({
         id: confirmToggleProduct.id,
@@ -556,43 +622,42 @@ export const ProductsTab: FC<Props> = ({
   // If bulk import view is active
   if (isBulkMode) {
     return (
-      <ProductBulkImport
-        businessId={businessId}
-        onCancel={() => setIsBulkMode(false)}
-        onSuccess={() => {
-          setIsBulkMode(false);
-          void refetch();
-        }}
-      />
+      <EditorialThemeProvider enabled={editorial}>
+        <ProductBulkImport
+          businessId={businessId}
+          onCancel={() => setIsBulkMode(false)}
+          onSuccess={() => {
+            setIsBulkMode(false);
+            void refetch();
+          }}
+        />
+      </EditorialThemeProvider>
     );
   }
 
   // If invoice import view is active
   if (isInvoiceMode) {
     return (
-      <ProductInvoiceImport
-        businessId={businessId}
-        onCancel={() => setIsInvoiceMode(false)}
-        onSuccess={() => {
-          setIsInvoiceMode(false);
-          void refetch();
-        }}
-      />
+      <EditorialThemeProvider enabled={editorial}>
+        <ProductInvoiceImport
+          businessId={businessId}
+          onCancel={() => setIsInvoiceMode(false)}
+          onSuccess={() => {
+            setIsInvoiceMode(false);
+            void refetch();
+          }}
+        />
+      </EditorialThemeProvider>
     );
   }
 
   const menuDetailLink = menuProduct && productNavigation?.link(menuProduct.id, "menu", catalogueState);
-  return (
-    <Box ref={catalogueRoot} tabIndex={-1} sx={{ display: "flex", flexDirection: "column" }}>
-      <QueryErrorAlert
-        isError={isError}
-        isFetching={isFetching}
-        onRetry={refetch}
-      />
-      {/* Filter Row */}
-      <Box sx={{ display: "flex", alignItems: "center", mb: 2 }}>
+  const columnsLabel = editorial
+    ? t(showAdditionalColumns ? "product:table_hide_catalog_details" : "product:table_show_catalog_details")
+    : t(showAdditionalColumns ? "product:table_hide_additional_columns" : "product:table_show_additional_columns");
+  const filter = (
         <Filter
-          disabled={isBusy}
+          disabled={controlsDisabled}
           onOpen={handleOpenFilters}
           applyDisabled={stockMaximumInvalid}
           onFilter={handleApplyFilters}
@@ -649,10 +714,9 @@ export const ProductsTab: FC<Props> = ({
             disabled={isBusy}
           />
         </Filter>
-      </Box>
+  );
 
-      {/* Active Filters Chips */}
-      {activeFiltersCount > 0 && (
+  const appliedFilters = activeFiltersCount > 0 && (
         <ActiveFilters sx={{ mb: 2 }}>
           {codePresence && <FilterChips label={`${t("business:product_code_presence")}: ${t(`business:product_presence_${codePresence}`)}`}
             disabled={isBusy} onAction={() => { setCodePresence(null); setDraftCodePresence(null); setPage(0); }} />}
@@ -665,6 +729,7 @@ export const ProductsTab: FC<Props> = ({
               <FilterChips
                 key={`prov-${provId}`}
                 label={t("business:filter_chips_provider", { value: provName })}
+                disabled={controlsDisabled}
                 onAction={() => {
                   setAppliedFilterProviders((prev) =>
                     prev.filter((p) => p !== provId),
@@ -679,6 +744,7 @@ export const ProductsTab: FC<Props> = ({
           })}
           {appliedStockMaximum !== null && <FilterChips
             label={t("business:filter_chips_stock", { value: `≤ ${formatQuantity(appliedStockMaximum, i18n.language)}` })}
+            disabled={controlsDisabled}
             onAction={() => {
               setAppliedStockMaximum(null);
               setDraftFilterStock("");
@@ -691,6 +757,7 @@ export const ProductsTab: FC<Props> = ({
               <FilterChips
                 key={`price-change-${value}`}
                 label={t("business:filter_chips_price_change", { value: label })}
+                disabled={controlsDisabled}
                 onAction={() => {
                   setAppliedFilterPriceChange((prev) => prev.filter((variation) => variation !== value));
                   setDraftFilterPriceChange((prev) => prev.filter((variation) => variation !== value));
@@ -700,6 +767,7 @@ export const ProductsTab: FC<Props> = ({
             ))}
           {appliedFilterActive !== null && (
             <FilterChips
+              disabled={controlsDisabled}
               label={t("business:filter_chips_status", {
                 value:
                   appliedFilterActive === "active"
@@ -714,20 +782,47 @@ export const ProductsTab: FC<Props> = ({
             />
           )}
         </ActiveFilters>
+  );
+
+  return (
+    <EditorialThemeProvider enabled={editorial}>
+    <ProductCatalog ref={catalogueRoot} tabIndex={-1}>
+      {editorial && (
+        <ProductCatalogHeading ref={catalogueHeading} tabIndex={-1}>{t("business:tab_products")}</ProductCatalogHeading>
+      )}
+      <QueryErrorAlert isError={isError} isFetching={isFetching} onRetry={refetch} />
+      {/* Filter Row */}
+      {!editorial && (
+        <>
+          <Box sx={{ display: "flex", alignItems: "center", mb: 2 }}>{filter}</Box>
+          {appliedFilters}
+        </>
       )}
 
       {/* Action Toolbar */}
       <Box
         sx={{
-          display: "flex",
-          justifyContent: "space-between",
+          ...(editorial ? {
+            display: "grid",
+            gridTemplateColumns: {
+              xs: "minmax(0, 1fr) auto",
+              sm: "minmax(130px, 1fr) auto minmax(180px, 1.5fr)",
+              md: "minmax(160px, 20rem) auto minmax(0, 1fr)",
+            },
+            "& > :last-child": { gridColumn: { xs: "1 / -1", sm: "auto" } },
+            gap: 1.5,
+            mb: 1.5,
+          } : {
+            display: "flex",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 2,
+            mb: 3,
+          }),
           alignItems: "center",
-          flexWrap: "wrap",
-          gap: 2,
-          mb: 3,
         }}
       >
-        <Box sx={{ width: { xs: "100%", sm: 320 } }}>
+        <Box sx={editorial ? { minWidth: 0 } : { width: { xs: "100%", sm: 320 } }}>
           <InputSearch
             value={search}
             onChange={(val: string) => {
@@ -738,41 +833,63 @@ export const ProductsTab: FC<Props> = ({
             ariaLabel={t("business:search_products_label")}
             autoFocus={!isCreateModalOpenDirectly && !resume}
             fullWidth
-            disabled={isBusy}
+            disabled={controlsDisabled}
           />
         </Box>
 
+        {editorial && filter}
         <Box
           sx={{
             display: "flex",
             alignItems: "center",
+            justifyContent: "flex-end",
+            flexWrap: { xs: "nowrap", sm: "wrap" },
             gap: 1.5,
             flexDirection: { xs: "column", sm: "row" },
             width: { xs: "100%", sm: "auto" },
             "& > button": {
               width: { xs: "100%", sm: "auto" },
-              minHeight: { xs: 44, sm: "auto" },
+              minHeight: editorial ? 44 : { xs: 44, sm: "auto" },
             },
           }}
         >
+          {editorial && !mobile && (
+            <Tooltip title={columnsLabel}>
+              <IconButton
+                aria-label={columnsLabel}
+                aria-expanded={showAdditionalColumns}
+                onClick={() => setShowAdditionalColumns(shown => !shown)}
+                disabled={controlsDisabled}
+                sx={{ minWidth: 44, minHeight: 44 }}
+              >
+                {showAdditionalColumns ? <RemoveRoundedIcon fontSize="small" /> : <AddRoundedIcon fontSize="small" />}
+              </IconButton>
+            </Tooltip>
+          )}
           <Button
-            variant="outlined"
+            ref={downloadButton}
+            variant={editorial ? "text" : "outlined"}
             startIcon={<FileDownloadOutlinedIcon />}
             endIcon={<KeyboardArrowDownIcon />}
             onClick={handleOpenDownloadMenu}
-            disabled={isExporting || isLoading}
-            sx={{ borderRadius: 2 }}
+            disabled={isExporting || isLoading || (editorial && (isFetching || unavailable))}
+            sx={editorial ? undefined : { borderRadius: 2 }}
             data-testid="download-products-csv-btn"
+            aria-haspopup="menu"
+            aria-expanded={Boolean(downloadMenuAnchorEl)}
+            aria-controls={downloadMenuAnchorEl ? `${menuIds}-download` : undefined}
           >
             {t("business:download_csv")}
           </Button>
 
           <MenuWithHelp
+            id={`${menuIds}-download`}
             anchorEl={downloadMenuAnchorEl}
             open={Boolean(downloadMenuAnchorEl)}
             onClose={handleCloseDownloadMenu}
             anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
             transformOrigin={{ vertical: "top", horizontal: "right" }}
+            slotProps={editorial ? { paper: { sx: clientEditorialTypography } } : undefined}
           >
             <MenuItemWithHelp
               help={t("business:product_menu_help.download_filtered")}
@@ -797,22 +914,28 @@ export const ProductsTab: FC<Props> = ({
           </MenuWithHelp>
 
           <Button
+            ref={manageButton}
             variant="contained"
             endIcon={<KeyboardArrowDownIcon />}
             onClick={handleOpenMenu}
-            sx={{ borderRadius: 2 }}
-            disabled={isBusy}
+            sx={editorial ? undefined : { borderRadius: 2 }}
+            disabled={controlsDisabled}
             data-testid="manage-products-btn"
+            aria-haspopup="menu"
+            aria-expanded={Boolean(menuAnchorEl)}
+            aria-controls={menuAnchorEl ? `${menuIds}-manage` : undefined}
           >
             {t("business:manage_products")}
           </Button>
 
           <MenuWithHelp
+            id={`${menuIds}-manage`}
             anchorEl={menuAnchorEl}
             open={Boolean(menuAnchorEl)}
             onClose={handleCloseMenu}
             anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
             transformOrigin={{ vertical: "top", horizontal: "right" }}
+            slotProps={editorial ? { paper: { sx: clientEditorialTypography } } : undefined}
           >
             <MenuItemWithHelp
               help={t("business:product_menu_help.add_one")}
@@ -842,21 +965,20 @@ export const ProductsTab: FC<Props> = ({
         </Box>
       </Box>
 
+      {/* Active Filters Chips */}
+      {editorial && appliedFilters}
       {/* Products Table */}
-      <Paper
-        sx={{
-          borderRadius: TABLE_PANEL_RADIUS,
-          p: { xs: 0, sm: 0 },
-          border: (theme) =>
-            mobile ? "none" : `1px solid ${theme.palette.divider}`,
-          boxShadow: "none",
-          bgcolor: mobile ? "transparent" : "background.paper",
-          overflow: "hidden",
-        }}
-      >
+      <ProductCatalogResults aria-busy={isFetching}>
+        {editorial && isFetching && !isLoading && (
+          <LinearProgress sx={{ position: "absolute", inset: "0 0 auto", height: 2 }} />
+        )}
         <Skeleton
           loading={isLoading}
-          fallback={
+          fallback={editorial && mobile ? (
+            <Box aria-hidden sx={{ display: "grid", gap: 1.5, py: 1.5 }}>
+              {[1, 2, 3].map((row) => <MuiSkeleton key={row} variant="rectangular" height={208} />)}
+            </Box>
+          ) : (
             <TableSkeleton
               columns={[
                 ...(productNavigation ? [{ width: 52, align: "center" as const }] : []),
@@ -872,13 +994,13 @@ export const ProductsTab: FC<Props> = ({
                 { align: "right", header: t("business:product_stock") },
                 ...(showAdditionalColumns ? [
                   { align: "center" as const, header: t("business:product_updated_at") },
-                  { align: "center" as const, header: t("business:product_status") },
+                  { align: "center" as const, header: t(editorial ? "business:publication.label" : "business:product_status") },
                 ] : []),
                 { align: "right", header: t("core:actions") },
               ]}
               rows={rowsPerPage > 10 ? 10 : rowsPerPage}
             />
-          }
+          )}
         >
           {mobile ? (
             <Box sx={{ display: "grid", gap: 2 }}>
@@ -896,20 +1018,21 @@ export const ProductsTab: FC<Props> = ({
                   <ProductMobileCard
                     key={prod.id}
                     product={prod}
+                    actionsTriggerId={editorial ? productCatalogueFocusId(prod.id, "menu") : undefined}
                     detail={productNavigation && {
                       shortcut: renderProductShortcut(prod),
                       menuLink: productNavigation.link(prod.id, "menu", catalogueState),
                       menuTriggerId: productCatalogueFocusId(prod.id, "menu"),
                       disabled: detailDisabled,
                     }}
-                    disabled={isBusy}
+                    disabled={controlsDisabled || unavailable}
                     formatDate={formatDateTime}
                     onEdit={handleOpenEdit}
-                    onImage={setImageProduct}
-                    onHistory={setHistoryProduct}
-                    onOcrDivision={setOcrDivisionProduct}
-                    onPriceRule={setPriceRuleSource}
-                    onToggle={setConfirmToggleProduct}
+                    onImage={openImage}
+                    onHistory={(product) => { rememberProductMenu(product); setHistoryProduct(product); }}
+                    onOcrDivision={(product) => { rememberProductMenu(product); setOcrDivisionProduct(product); }}
+                    onPriceRule={(product) => { rememberProductMenu(product); setPriceRuleSource(product); }}
+                    onToggle={(product) => { rememberProductMenu(product); setConfirmToggleProduct(product); }}
                     expanded={Boolean(expandedRows[prod.id])}
                     onExpand={() => handleToggleExpand(prod.id)}
                     historical={resolveHistoricalLog(
@@ -923,15 +1046,19 @@ export const ProductsTab: FC<Props> = ({
               )}
             </Box>
           ) : (
-            <TableContainer>
-              <Table>
+            <ProductCatalogTableScroll
+              tabIndex={editorial ? 0 : undefined}
+              role={editorial ? "region" : undefined}
+              aria-label={editorial ? t("business:manage_products") : undefined}
+            >
+              <Table aria-label={editorial ? t("business:tab_products") : undefined}>
                 <TableHead>
                   <TableRow>
                     {productNavigation && <TableCell sx={{ width: 52, p: 0.5 }} align="center" aria-label={t("business:product_detail_open")} />}
                     <TableCell sx={{ width: 48, p: 0.5 }} align="center" />
                     <TableCell align="center">{t("business:pos.barcode")}</TableCell>
                     <TableCell>{t("business:product_invoice_code")}</TableCell>
-                    <TableCell>{t("business:product_name")}</TableCell>
+                    <TableCell sx={editorial ? { minWidth: 192 } : undefined}>{t("business:product_name")}</TableCell>
                     <TableCell>{t("business:product_alias")}</TableCell>
                     <TableCell align="center">{t("business:pos.image_column")}</TableCell>
                     <TableCell>{t("business:product_provider")}</TableCell>
@@ -941,7 +1068,7 @@ export const ProductsTab: FC<Props> = ({
                     <TableCell align="right">
                       <Box component="span" sx={{ display: "inline-flex", alignItems: "center", justifyContent: "flex-end", gap: .5 }}>
                         {t("business:product_sale_price")}
-                        <Tooltip title={t(showAdditionalColumns ? "product:table_hide_additional_columns" : "product:table_show_additional_columns")}>
+                        {!editorial && <Tooltip title={columnsLabel}>
                           <Box component="span" sx={{ display: "inline-flex" }}>
                           <IconButton
                             color="inherit"
@@ -955,7 +1082,7 @@ export const ProductsTab: FC<Props> = ({
                             {showAdditionalColumns ? <RemoveRoundedIcon fontSize="small" /> : <AddRoundedIcon fontSize="small" />}
                           </IconButton>
                           </Box>
-                        </Tooltip>
+                        </Tooltip>}
                       </Box>
                     </TableCell>
                     <TableCell align="right">
@@ -966,14 +1093,16 @@ export const ProductsTab: FC<Props> = ({
                       {t("business:product_updated_at")}
                     </AdditionalColumnHeader>
                     <AdditionalColumnHeader align="center">
-                      {t("business:product_status")}
+                      {t(editorial ? "business:publication.label" : "business:product_status")}
                     </AdditionalColumnHeader>
                     </>}
-                    <TableCell align="right">{t("core:actions")}</TableCell>
+                    <TableCell align="right" data-catalogue-actions={editorial ? "" : undefined}>
+                      {t("core:actions")}
+                    </TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
-                  {!isLoading && displayedProducts.length === 0 ? (
+                  {!isLoading && (!editorial || !isError) && displayedProducts.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={(showAdditionalColumns ? 13 : 11) + (productNavigation ? 1 : 0)} align="center" sx={{ py: 6 }}>
                         <Typography
@@ -996,6 +1125,7 @@ export const ProductsTab: FC<Props> = ({
                       const comparable = !historicalLog || priceMeasurementsComparable(prod, historicalLog);
                       const priceDiff = comparable ? calculatePriceDiff(prod.sale_price, historicalLog?.sale_price) : null;
                       const isExpanded = Boolean(expandedRows[prod.id]);
+                      const alias = prod.alias?.trim();
 
                       return (
                         <Fragment key={prod.id}>
@@ -1043,12 +1173,23 @@ export const ProductsTab: FC<Props> = ({
                             <TableCell sx={{ fontWeight: 600, maxWidth: 200, overflowWrap: "anywhere" }}>
                               {prod.code ?? "—"}
                             </TableCell>
-                            <TableCell sx={{ maxWidth: 280, overflowWrap: "anywhere" }}><Typography variant="body2">{prod.name}</Typography></TableCell>
-                            <TableCell sx={{ maxWidth: 280, overflowWrap: "anywhere" }}>{prod.alias?.trim() || "—"}</TableCell>
-                            <TableCell align="center"><ProductImageThumbnail name={prod.name} image={prod.image} disabled={isBusy} onOpen={() => setImageProduct(prod)} /></TableCell>
+                            <TableCell sx={{ maxWidth: 280, overflowWrap: "anywhere" }}>
+                              <Typography variant="body2" sx={{ fontWeight: editorial ? 600 : undefined }}>{prod.name}</Typography>
+                              {editorial && (
+                                <Typography variant="caption" color="text.secondary">
+                                  {t(prod.is_active ? "business:status_active" : "business:status_inactive")}
+                                </Typography>
+                              )}
+                            </TableCell>
+                            <TableCell sx={{ maxWidth: 280, overflowWrap: "anywhere" }}>
+                              {editorial && alias === prod.name ? "—" : alias || "—"}
+                            </TableCell>
+                            <TableCell align="center"><ProductImageThumbnail name={prod.name} image={prod.image} disabled={controlsDisabled || unavailable} onOpen={() => openImage(prod)} /></TableCell>
                             <TableCell sx={{ maxWidth: 220, overflowWrap: "anywhere" }}>{prod.provider?.name ?? "-"}</TableCell>
                             <TableCell align="right">
-                              ${(prod.cost_price_tax || 0).toLocaleString()}
+                              {editorial
+                                ? formatClp(prod.cost_price_tax, i18n.language)
+                                : `$${(prod.cost_price_tax || 0).toLocaleString()}`}
                             </TableCell>
                             <TableCell align="right" sx={{ fontWeight: 700 }}>
                               <Box
@@ -1106,7 +1247,11 @@ export const ProductsTab: FC<Props> = ({
                                 )}
                               </Box>
                             </TableCell>
-                            <TableCell align="right">{formatStock(prod, i18n.language)}</TableCell>
+                            <TableCell align="right">
+                              {editorial && prod.track_stock === false
+                                ? t("business:stock_tracking.untracked")
+                                : formatStock(prod, i18n.language)}
+                            </TableCell>
                             {showAdditionalColumns && <>
                             <TableCell
                               align="center"
@@ -1119,6 +1264,11 @@ export const ProductsTab: FC<Props> = ({
                               {formatDateTime(prod.updated_at || prod.created_at)}
                             </TableCell>
                             <TableCell align="center">
+                              {editorial ? (
+                                typeof prod.is_publish === "boolean"
+                                  ? t(prod.is_publish ? "business:publication.published" : "business:publication.unpublished")
+                                  : "—"
+                              ) : (
                               <Box
                                 sx={{
                                   display: "inline-flex",
@@ -1137,16 +1287,21 @@ export const ProductsTab: FC<Props> = ({
                                     : t("business:status_inactive")}
                                 </Typography>
                               </Box>
+                              )}
                             </TableCell>
                             </>}
-                            <TableCell align="right">
+                            <TableCell align="right" data-catalogue-actions={editorial ? "" : undefined}>
                               <IconButton
-                                id={productNavigation ? productCatalogueFocusId(prod.id, "menu") : undefined}
+                                id={productNavigation || editorial ? productCatalogueFocusId(prod.id, "menu") : undefined}
                                 size="small"
                                 onClick={(e) => handleOpenActionMenu(e, prod)}
-                                disabled={isBusy}
+                                disabled={controlsDisabled || unavailable}
                                 data-testid={`product-actions-btn-${prod.id}`}
-                                aria-label={t("core:actions")}
+                                aria-label={editorial ? t("layout:mobile_cards.actions", { name: prod.name }) : t("core:actions")}
+                                aria-haspopup="menu"
+                                aria-expanded={actionMenuAnchorEl?.id === productCatalogueFocusId(prod.id, "menu")}
+                                aria-controls={actionMenuAnchorEl?.id === productCatalogueFocusId(prod.id, "menu") ? `${menuIds}-actions` : undefined}
+                                sx={editorial ? { width: 44, height: 44 } : undefined}
                               >
                                 <MoreVertIcon fontSize="small" />
                               </IconButton>
@@ -1277,13 +1432,13 @@ export const ProductsTab: FC<Props> = ({
                   )}
                 </TableBody>
               </Table>
-            </TableContainer>
+            </ProductCatalogTableScroll>
           )}
         </Skeleton>
         <BusinessPagination
           component="div"
-          count={productsData?.meta?.total_items ?? displayedProducts.length}
-          page={page}
+          count={snapshot?.meta?.total_items ?? displayedProducts.length}
+          page={editorial ? Math.min(page, lastPage) : page}
           onPageChange={(_, newPage) => setPage(newPage)}
           rowsPerPage={rowsPerPage}
           onRowsPerPageChange={(e) => {
@@ -1291,7 +1446,7 @@ export const ProductsTab: FC<Props> = ({
             setPage(0);
           }}
           rowsPerPageOptions={[25, 50, 100, 150, 200]}
-          disabled={isLoading || isFetching || isBusy}
+          disabled={controlsDisabled || unavailable}
           labelRowsPerPage={t("core:pagination.rows_per_page")}
           labelDisplayedRows={({ from, to, count }) =>
             `${from}–${to} ${t("core:pagination.of")} ${
@@ -1299,10 +1454,11 @@ export const ProductsTab: FC<Props> = ({
             }`
           }
         />
-      </Paper>
+      </ProductCatalogResults>
 
       {/* 3-Dots Actions Menu */}
       <MenuWithHelp
+        id={`${menuIds}-actions`}
         anchorEl={actionMenuAnchorEl}
         open={Boolean(actionMenuAnchorEl)}
         onClose={handleCloseActionMenu}
@@ -1311,7 +1467,8 @@ export const ProductsTab: FC<Props> = ({
         slotProps={{
           paper: {
             sx: (theme) => ({
-              borderRadius: 2,
+              ...(theme.editorial && clientEditorialTypography),
+              borderRadius: theme.editorial ? 0 : 2,
               minWidth: 160,
               boxShadow: theme.shadows[3],
               border: `1px solid ${theme.palette.divider}`,
@@ -1337,7 +1494,7 @@ export const ProductsTab: FC<Props> = ({
             component={Link}
             {...menuDetailLink}
             help={t("business:product_menu_help.open_detail")}
-            sx={{ borderRadius: 1, minHeight: 44 }}
+            sx={editorial ? { minHeight: 44 } : { borderRadius: 1, minHeight: 44 }}
           >
             <ListItemIcon><ArrowForwardOutlinedIcon fontSize="small" /></ListItemIcon>
             <ListItemText primary={t("business:product_detail_open")} />
@@ -1345,13 +1502,14 @@ export const ProductsTab: FC<Props> = ({
         ))}
         <MenuItemWithHelp
           help={t("business:product_menu_help.edit")}
+          disabled={controlsDisabled || unavailable}
           onClick={() => {
             if (menuProduct) {
               handleOpenEdit(menuProduct);
             }
             handleCloseActionMenu();
           }}
-          sx={{ borderRadius: 1 }}
+          sx={editorial ? undefined : { borderRadius: 1 }}
           data-testid="menu-item-edit-product"
         >
           <ListItemIcon>
@@ -1363,12 +1521,13 @@ export const ProductsTab: FC<Props> = ({
         {menuProduct && (
           <MenuItemWithHelp
             help={t("business:product_menu_help.history")}
-            disabled={isBusy}
+            disabled={controlsDisabled || unavailable}
             onClick={() => {
+              rememberProductMenu(menuProduct);
               setHistoryProduct(menuProduct);
               handleCloseActionMenu();
             }}
-            sx={{ borderRadius: 1 }}
+            sx={editorial ? undefined : { borderRadius: 1 }}
           >
             <ListItemIcon><HistoryOutlinedIcon fontSize="small" /></ListItemIcon>
             <ListItemText primary={t("business:product_history.action")} />
@@ -1378,12 +1537,13 @@ export const ProductsTab: FC<Props> = ({
         {menuProduct && (
           <MenuItemWithHelp
             help={t("business:product_menu_help.configure_invoice")}
-            disabled={isBusy || menuProduct.version === undefined}
+            disabled={controlsDisabled || unavailable || menuProduct.version === undefined}
             onClick={() => {
+              rememberProductMenu(menuProduct);
               setOcrDivisionProduct(menuProduct);
               handleCloseActionMenu();
             }}
-            sx={{ borderRadius: 1 }}
+            sx={editorial ? undefined : { borderRadius: 1 }}
           >
             <ListItemIcon><CalculateOutlinedIcon fontSize="small" /></ListItemIcon>
             <ListItemText primary={t("business:invoice_price_division.catalog_action")} />
@@ -1393,12 +1553,13 @@ export const ProductsTab: FC<Props> = ({
         {menuProduct && (
           <MenuItemWithHelp
             help={t("business:product_menu_help.update_other")}
-            disabled={isBusy}
+            disabled={controlsDisabled || unavailable}
             onClick={() => {
+              rememberProductMenu(menuProduct);
               setPriceRuleSource(menuProduct);
               handleCloseActionMenu();
             }}
-            sx={{ borderRadius: 1 }}
+            sx={editorial ? undefined : { borderRadius: 1 }}
           >
             <ListItemIcon><LinkOutlinedIcon fontSize="small" /></ListItemIcon>
             <ListItemText primary={t("business:price_update.action")} />
@@ -1408,11 +1569,13 @@ export const ProductsTab: FC<Props> = ({
         {menuProduct && (
           <MenuItemWithHelp
             help={t(menuProduct.is_active ? "business:product_menu_help.deactivate" : "business:product_menu_help.activate")}
+            disabled={controlsDisabled || unavailable}
             onClick={() => {
+              rememberProductMenu(menuProduct);
               setConfirmToggleProduct(menuProduct);
               handleCloseActionMenu();
             }}
-            sx={{ borderRadius: 1 }}
+            sx={editorial ? undefined : { borderRadius: 1 }}
             data-testid="menu-item-toggle-product"
           >
             <ListItemIcon>
@@ -1462,11 +1625,14 @@ export const ProductsTab: FC<Props> = ({
             : t("business:action_activate")
         }
         isLoading={updateMutation.isPending}
+        confirmDisabled={unavailable}
+        closeOnEscape={editorial}
+        autoFocusCancel={editorial}
       />
 
       {/* Single Product Modal */}
       {ocrDivisionProduct?.business_id === businessId && (
-        <InvoicePriceDivision mode="catalog" product={ocrDivisionProduct} disabled={isBusy || ocrDivisionProduct.version === undefined}
+        <InvoicePriceDivision mode="catalog" product={ocrDivisionProduct} disabled={controlsDisabled || unavailable || ocrDivisionProduct.version === undefined}
           onClose={() => setOcrDivisionProduct(null)} onSave={async preferences => {
             await updateMutation.mutateAsync({ id: ocrDivisionProduct.id, payload: {
               expected_version: ocrDivisionProduct.version, ...preferences,
@@ -1475,7 +1641,7 @@ export const ProductsTab: FC<Props> = ({
       )}
       {priceRuleSource?.business_id === businessId && (
         <PriceRuleEditor mode="products" businessId={businessId} source={priceRuleSource}
-          disabled={isBusy || priceRuleSource.version === undefined} onClose={() => setPriceRuleSource(null)}
+          disabled={controlsDisabled || unavailable || priceRuleSource.version === undefined} onClose={() => setPriceRuleSource(null)}
           onSave={async (price_update_rule, price_update_divisor) => {
             await updateMutation.mutateAsync({ id: priceRuleSource.id, payload: {
               expected_version: priceRuleSource.version, price_update_rule, price_update_divisor,
@@ -1495,6 +1661,7 @@ export const ProductsTab: FC<Props> = ({
           }}
           onSubmit={handleFormSubmit}
           initialData={selectedProduct}
+          editActivity={!editorial}
           providers={providers}
           providerSearch={{
             onSearchChange: providerQuery.setSearch,
@@ -1504,10 +1671,11 @@ export const ProductsTab: FC<Props> = ({
             hasMore: providerQuery.hasNextPage,
             loadingOptions: providerQuery.isFetching,
           }}
-          isSubmitting={isBusy}
+          isSubmitting={controlsDisabled || unavailable}
         />
       )}
-    </Box>
+    </ProductCatalog>
+    </EditorialThemeProvider>
   );
 };
 

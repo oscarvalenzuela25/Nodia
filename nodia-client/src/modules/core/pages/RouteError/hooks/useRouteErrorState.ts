@@ -7,17 +7,9 @@ const useRouteErrorState = () => {
   const navigate = useNavigate();
   const { t } = useTranslation();
 
-  let title = t("core:route_error_title");
-  let message = t("core:route_error_message");
-
-  if (isRouteErrorResponse(error)) {
-    if (error.status === 404) {
-      title = t("core:route_not_found_title");
-      message = t("core:route_not_found_message");
-    } else {
-      title = t("core:route_status_title", { status: error.status });
-    }
-  }
+  const notFound = isRouteErrorResponse(error) && error.status === 404;
+  const title = t(notFound ? "core:route_not_found_title" : "core:route_error_title");
+  const message = t(notFound ? "core:route_not_found_message" : "core:route_error_message");
 
   useEffect(() => {
     if (import.meta.env.DEV) {

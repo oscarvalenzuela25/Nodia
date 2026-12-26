@@ -18,13 +18,15 @@ export const PreparationSection = styled("fieldset")(({ theme }) => ({
   gridTemplateColumns: "minmax(0, 1fr)",
   minWidth: 0,
   margin: 0,
-  padding: theme.spacing(2),
+  padding: theme.spacing(2, 0, 0),
   gap: theme.spacing(2),
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.shape.borderRadius,
+  border: 0,
+  borderBlockStart: `1px solid ${theme.palette.divider}`,
   "& > legend": {
-    ...theme.typography.subtitle2,
-    paddingInline: theme.spacing(0.5),
+    fontFamily: "var(--nodia-editorial-display)",
+    fontSize: "1.3rem",
+    fontWeight: 600,
+    paddingInlineEnd: theme.spacing(1),
   },
 }));
 export const ModalActions = styled("div")(({ theme }) => ({

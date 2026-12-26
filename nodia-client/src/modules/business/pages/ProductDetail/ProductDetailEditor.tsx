@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Alert, Box, Button, Checkbox, FormControlLabel, LinearProgress, Stack, Typography } from "@mui/material";
 import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
 import SaveOutlined from "@mui/icons-material/SaveOutlined";
@@ -11,6 +11,7 @@ import ConfirmDialog from "../../../../components/ConfirmDialog";
 import QueryErrorAlert from "../../../../components/QueryErrorAlert";
 import PriceUpdatePreview from "../../components/PriceUpdatePreview";
 import { previewPriceUpdate, priceUpdateRule } from "../../infrastructure/priceUpdate";
+import { formatClp } from "../../infrastructure/salesPolicies";
 import { usePagedProviderOptions } from "../../infrastructure/usePagedOptions";
 import { useInvoiceMatchProduct } from "../BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/InvoiceProductMatch/infrastructure/useServices";
 import {
@@ -26,18 +27,29 @@ import { ProductDetailPanels } from "./ProductDetailPanels";
 import { ProductDetailRecovery } from "./ProductDetailRecovery";
 import type { ProductDetailSaveInput, useProductDetailSave } from "./infrastructure/detailSave";
 import {
-  buildProductFieldChanges, editableFields, galleryOrderMatches, previewProductFields, productDraftIsDirty, rebaseGallery,
+  buildProductFieldChanges, editableFields, galleryOrderMatches, previewProductFields, productDraftIsDirty, rebaseGallery, type DetailField,
 } from "./infrastructure/productDetailDraft";
 import { productGalleryLimit, type ProductDetailData } from "./infrastructure/services";
 import type { ProductDetailScope } from "./infrastructure/useServices";
 import { useProductGalleryDraft } from "./infrastructure/useProductGalleryDraft";
-import { DraftActions, Header, SummaryGrid } from "./styles";
+import { DetailEditorForm, EditorActions, EditorHeader, EditorLayout, EditorNotice, EditorTitle, ReviewHeading, ReviewList, ReviewRow } from "./editorStyles";
 
 type SaveFlow = ReturnType<typeof useProductDetailSave>;
 type Confirm =
   | { kind: "remove"; imageId: string; name: string }
   | { kind: "cancel" }
   | { kind: "activity"; command: ProductDetailSaveInput; active: boolean };
+
+type FocusRequest = { target: "commit" | "compare" | "rebase" | "recovery"; origin: Element | null };
+
+const fieldLabels: Record<DetailField, string> = {
+  name: "business:product_name", alias: "business:product_alias", code: "business:product_invoice_code",
+  barcode: "business:pos.barcode", measurement_unit: "product:measurement_unit", provider_id: "business:product_provider",
+  cost_price: "business:product_cost_price", cost_price_tax: "business:product_cost_tax", sale_price: "business:product_sale_price",
+  offer_price: "business:pos.alternate_price", is_offer_enabled: "business:pos.use_alternate",
+  track_stock: "business:stock_tracking.track", allow_zero_stock_sales: "business:stock_tracking.allow_zero_sales",
+  stock: "business:product_stock", is_active: "product:detail.pos_activity", is_publish: "business:publication.label",
+};
 
 export function ProductDetailEditor({ data, scope, busy, save, onReload, onExit }: {
   data: ProductDetailData;
@@ -47,20 +59,30 @@ export function ProductDetailEditor({ data, scope, busy, save, onReload, onExit 
   onReload: () => Promise<ProductDetailData | null>;
   onExit: () => void;
 }) {
-  const { t } = useTranslation(["business", "core", "product"]);
+  const { t, i18n } = useTranslation(["business", "core", "product"]);
   const [baseline, setBaseline] = useState(data);
   const [provider, setProvider] = useState(data.provider);
   const [preview, setPreview] = useState(false);
   const [confirmation, setConfirmation] = useState<Confirm | null>(null);
   const [latest, setLatest] = useState<ProductDetailData | null>(null);
   const [reviewedPrice, setReviewedPrice] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [focusRequest, setFocusRequest] = useState<FocusRequest | null>(null);
+  const handledFocus = useRef<FocusRequest | null>(null);
   const galleryRoot = useRef<HTMLDivElement>(null);
+  const removedImage = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
+  const saveButton = useRef<HTMLButtonElement>(null);
+  const checkReceipt = useRef<HTMLButtonElement>(null);
+  const compareButton = useRef<HTMLButtonElement>(null);
+  const reviewHeading = useRef<HTMLHeadingElement>(null);
+  const priceReview = useRef<HTMLInputElement>(null);
   const gallery = useProductGalleryDraft(baseline.images, data.images);
   const form = useForm<ProductFormInput, unknown, ProductFormValues>({
     resolver: zodResolver(productFormSchema), mode: "onTouched", defaultValues: productFormDefaults(data.product),
   });
-  const values = { ...productFormDefaults(baseline.product), ...useWatch({ control: form.control }) };
+  const baselineValues = productFormDefaults(baseline.product);
+  const values = { ...baselineValues, ...useWatch({ control: form.control }) };
   const validValues = productFormSchema.safeParse(values);
   const changes = validValues.success ? buildProductFieldChanges(baseline.product, values, validValues.data) : {};
   const galleryChanged = !galleryOrderMatches(gallery.draft, baseline.images);
@@ -68,7 +90,7 @@ export function ProductDetailEditor({ data, scope, busy, save, onReload, onExit 
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname);
   const blocked = blocker.state === "blocked";
   const waiting = save.pendingRecovery || save.issue === "uncertain";
-  const controlsDisabled = busy || save.isPending || waiting;
+  const controlsDisabled = busy || save.isPending || waiting || checking;
   const suppliers = usePagedProviderOptions(scope.businessId, true, { actorScope: [scope.actorId, scope.sessionVersion] });
   const effectiveDraft = previewProductFields(baseline.product, changes);
   const rule = priceUpdateRule(baseline.product.price_update_rule);
@@ -87,6 +109,9 @@ export function ProductDetailEditor({ data, scope, busy, save, onReload, onExit 
     || data.product.publication_version !== baseline.product.publication_version;
   const rebasedGallery = latest && rebaseGallery(gallery.draft, baseline.images, latest.images);
   const exceedsLimit = Boolean(rebasedGallery && rebasedGallery.length > productGalleryLimit);
+  const leave = blocked || confirmation?.kind === "cancel";
+  const remove = !leave && confirmation?.kind === "remove" ? confirmation : null;
+  const activity = !leave && confirmation?.kind === "activity" ? confirmation : null;
 
   useEffect(() => {
     if (!dirty) return;
@@ -99,6 +124,32 @@ export function ProductDetailEditor({ data, scope, busy, save, onReload, onExit 
   }, [dirty]);
 
   useEffect(() => { heading.current?.focus(); }, [preview]);
+
+  useLayoutEffect(() => {
+    if (!focusRequest || focusRequest === handledFocus.current || busy || save.isPending || checking) return;
+    if (focusRequest.target === "recovery" && waiting) {
+      handledFocus.current = focusRequest;
+      return;
+    }
+    const { activeElement, body } = document;
+    const isFallback = activeElement === body || activeElement?.matches('[role="dialog"], .MuiDialog-container');
+    if (!isFallback && activeElement !== focusRequest.origin && activeElement !== heading.current) return;
+
+    let target: HTMLElement | null = saveButton.current;
+    if (focusRequest.target === "compare") target = latest ? reviewHeading.current : compareButton.current;
+    if (focusRequest.target === "recovery" && hasConflict) target = compareButton.current;
+    if (focusRequest.target === "commit") {
+      if (waiting) target = checkReceipt.current;
+      else if (hasConflict) target = compareButton.current;
+      else if (activity && focusRequest.origin instanceof HTMLElement) target = focusRequest.origin;
+    }
+    if (focusRequest.target === "rebase" && saveButton.current?.disabled) {
+      if (priceTarget.isFetching) return;
+      target = priceReview.current;
+    }
+    handledFocus.current = focusRequest;
+    (target && !target.matches(":disabled") ? target : heading.current)?.focus();
+  }, [activity, busy, checking, focusRequest, hasConflict, latest, priceTarget.isFetching, save.isPending, waiting]);
 
   const refreshMedia = async () => Boolean(await onReload());
   const beginPreview = form.handleSubmit(() => setPreview(true));
@@ -117,11 +168,12 @@ export function ProductDetailEditor({ data, scope, busy, save, onReload, onExit 
     onExit();
   };
   const commit = async (command: ProductDetailSaveInput) => {
+    const origin = document.activeElement;
     try {
       await save.save(command);
       finish();
     } catch {
-      // Keep the draft and its confirmation open. Save reports the failure.
+      setFocusRequest({ target: "commit", origin });
     }
   };
   const submit = form.handleSubmit(async (fields) => {
@@ -139,21 +191,33 @@ export function ProductDetailEditor({ data, scope, busy, save, onReload, onExit 
     else await commit(command);
   });
   const compare = async () => {
-    const [current] = await Promise.all([onReload(), related.length ? priceTarget.refetch() : undefined]);
-    if (current) setLatest(current);
+    if (controlsDisabled) return;
+    const origin = document.activeElement;
+    if (activity) setConfirmation(null);
+    setChecking(true);
+    try {
+      const [current] = await Promise.all([onReload(), related.length ? priceTarget.refetch() : undefined]);
+      if (current) setLatest(current);
+    } catch {
+      // The detail and related price queries expose retryable errors.
+    } finally {
+      setChecking(false);
+      setFocusRequest({ target: "compare", origin });
+    }
   };
+  const changed = (field: DetailField) =>
+    validValues.success ? Object.hasOwn(changes, field) : values[field] !== baselineValues[field];
+
   const applyReview = () => {
     if (!latest || !rebasedGallery || exceedsLimit) return;
-    const previous = productFormDefaults(baseline.product);
+    const origin = document.activeElement;
     const current = productFormDefaults(latest.product);
-    const changed = (field: typeof editableFields[number]) =>
-      validValues.success ? Object.hasOwn(changes, field) : values[field] !== previous[field];
     const transfer = <Field extends typeof editableFields[number]>(field: Field) => {
       if (changed(field)) current[field] = values[field];
     };
     editableFields.forEach(transfer);
     if (!changed("provider_id")) setProvider(latest.provider);
-    if (!changed("measurement_unit") && changed("stock") && current.measurement_unit !== previous.measurement_unit) {
+    if (!changed("measurement_unit") && changed("stock") && current.measurement_unit !== baselineValues.measurement_unit) {
       current.stock = "";
     }
     form.reset(current);
@@ -162,20 +226,35 @@ export function ProductDetailEditor({ data, scope, busy, save, onReload, onExit 
     setLatest(null);
     setReviewedPrice(null);
     save.resetIssue();
+    setFocusRequest({ target: "rebase", origin });
   };
 
-  const leave = blocked || confirmation?.kind === "cancel";
-  const remove = !leave && confirmation?.kind === "remove" ? confirmation : null;
-  const activity = !leave && confirmation?.kind === "activity" ? confirmation : null;
   const confirmRemoval = () => {
     if (!remove) return;
+    removedImage.current = true;
     gallery.remove(remove.imageId);
     setConfirmation(null);
-    requestAnimationFrame(() => {
-      const selector = gallery.draft.length === 1 ? "[data-gallery-add]" : "button[aria-pressed='true']";
-      galleryRoot.current?.querySelector<HTMLElement>(selector)?.focus();
-    });
   };
+  const focusGalleryAfterRemoval = () => {
+    if (!removedImage.current) return;
+    removedImage.current = false;
+    const root = galleryRoot.current;
+    const control = root?.querySelector<HTMLElement>("button[aria-pressed='true']") ?? root?.querySelector<HTMLElement>("[data-gallery-add]");
+    control?.focus();
+  };
+
+  const reviewValue = (field: DetailField, value: ProductFormInput[DetailField], supplier: typeof provider) => {
+    if (value === null || value === undefined || value === "") return t("business:pos.value_not_set");
+    if (field === "provider_id") return supplier?.name ?? value;
+    if (field === "measurement_unit") return t(`product:units.${value}`);
+    if (typeof value === "boolean") return t(value ? "business:pos.yes" : "business:pos.no");
+    if (typeof value === "number") {
+      return Number.isFinite(value) ? formatClp(value, i18n.language) : t("business:pos.value_not_set");
+    }
+    return value;
+  };
+  const latestValues = latest && productFormDefaults(latest.product);
+  const comparison = latestValues && editableFields.filter(field => changed(field) || baselineValues[field] !== latestValues[field]);
 
   const review = related.length > 0 && <Stack spacing={1}>
     <QueryErrorAlert isError={priceTarget.isError} isFetching={priceTarget.isFetching} onRetry={() => priceTarget.refetch()} />
@@ -185,62 +264,82 @@ export function ProductDetailEditor({ data, scope, busy, save, onReload, onExit 
     </Skeleton>
     <FormControlLabel label={t("business:price_update.review_confirmation")} control={<Checkbox
       checked={priceReviewed} disabled={controlsDisabled || reviewKey === null}
+      slotProps={{ input: { ref: priceReview } }}
       onChange={(_, checked) => setReviewedPrice(checked ? reviewKey : null)}
     />} />
   </Stack>;
 
-  return <Stack component="form" noValidate onSubmit={submit} spacing={3} useFlexGap sx={{ minWidth: 0, position: "relative" }}>
+  const compareAction = <Button ref={compareButton} variant="outlined" type="button" disabled={controlsDisabled}
+    loading={checking} onClick={() => void compare()}>{t("product:detail.review_latest")}</Button>;
+  const recovery = waiting && <ProductDetailRecovery save={save} busy={busy || save.isPending} checkRef={checkReceipt}
+    onCommitted={finish} onFailure={origin => setFocusRequest({ target: "recovery", origin })} />;
+
+  return <DetailEditorForm noValidate onSubmit={submit}>
     {save.isPending && <LinearProgress aria-label={t("product:detail.saving")} sx={{ position: "absolute", insetInline: 0, top: -12 }} />}
-    <Header>
+    <EditorHeader>
       <Box sx={{ minWidth: 0 }}>
-        <Typography ref={heading} tabIndex={-1} component="h1" variant="h4" sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>
+        <EditorTitle ref={heading} tabIndex={-1}>
           {t(preview ? "product:detail.preview_title" : "product:detail.edit")}
-        </Typography>
+        </EditorTitle>
         <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }}>{effectiveDraft.name}</Typography>
       </Box>
-      <DraftActions>
-        <Button type="button" variant="text" disabled={save.isPending} onClick={() => dirty ? setConfirmation({ kind: "cancel" }) : discard()}>
+      <EditorActions>
+        <Button type="button" variant="outlined" disabled={save.isPending} onClick={() => dirty ? setConfirmation({ kind: "cancel" }) : discard()}>
           {t("core:cancel")}
         </Button>
         <Button type="button" variant="outlined" startIcon={<VisibilityOutlined />} disabled={controlsDisabled}
           onClick={() => preview ? setPreview(false) : void beginPreview()}
         >{t(preview ? "product:detail.preview_back" : "product:detail.preview")}</Button>
-        <Button type="submit" variant="contained" startIcon={<SaveOutlined />}
+        <Button ref={saveButton} type="submit" variant="contained" startIcon={<SaveOutlined />}
           disabled={controlsDisabled || !dirty || !priceReviewed || hasConflict}
         >{t("product:detail.save_changes")}</Button>
-      </DraftActions>
-    </Header>
+      </EditorActions>
+    </EditorHeader>
 
-    {waiting && <ProductDetailRecovery save={save} busy={busy || save.isPending} onCommitted={finish} />}
-    {save.issue === "error" && <Alert severity="error">{t("product:detail.save_failed")}</Alert>}
-    {preview && !priceReviewed && <Alert severity="info">{t("product:detail.preview_price_review")}</Alert>}
-    {hasConflict && !waiting && <Alert severity="warning">
-      {t("product:detail.review_conflict")}
-      <DraftActions>
-        {!latest && <Button type="button" disabled={busy} onClick={() => void compare()}>{t("product:detail.review_latest")}</Button>}
-        {latest && <Button type="button" disabled={busy || exceedsLimit} onClick={applyReview}>{t("product:detail.review_apply")}</Button>}
-      </DraftActions>
-      {latest && <Stack spacing={1} sx={{ mt: 1 }}>
-        <Typography variant="body2">{t("product:detail.review_summary", { name: latest.product.name, count: latest.images.length })}</Typography>
-        {exceedsLimit && <Typography variant="body2">{t("product:detail.review_gallery_full", { limit: productGalleryLimit })}</Typography>}
-        <ProductDetailPanels data={latest} gallery={null} />
+    {!activity && recovery}
+    {save.issue === "error" && !activity && <EditorNotice severity="error">{t("product:detail.save_failed")}</EditorNotice>}
+    {preview && !priceReviewed && <EditorNotice severity="info">{t("product:detail.preview_price_review")}</EditorNotice>}
+    {hasConflict && !waiting && !activity && <Stack spacing={2}>
+      <EditorNotice severity="warning">
+        <Typography variant="body2">{t("product:detail.review_conflict")}</Typography>
+        {!latest && <Box sx={{ mt: 1 }}>{compareAction}</Box>}
+      </EditorNotice>
+      {latest && latestValues && comparison && <Stack component="section" spacing={1.5} sx={{ minWidth: 0 }}>
+        <ReviewHeading ref={reviewHeading} tabIndex={-1}>
+          {t("product:detail.review_summary", { name: latest.product.name, count: latest.images.length })}
+        </ReviewHeading>
+        {exceedsLimit && <EditorNotice severity="warning">{t("product:detail.review_gallery_full", { limit: productGalleryLimit })}</EditorNotice>}
+        {comparison.length > 0 && <ReviewList>
+          {comparison.map(field => <ReviewRow key={field}>
+            <Typography component="h3" variant="body2" sx={{ fontWeight: 600 }}>{t(fieldLabels[field])}</Typography>
+            <dl>
+              <div><dt>{t("business:price_update.preview_current")}</dt><dd>{reviewValue(field, latestValues[field], latest.provider)}</dd></div>
+              <div><dt>{t("business:pos.my_changes")}</dt><dd>{reviewValue(field, changed(field) ? values[field] : latestValues[field], changed(field) ? provider : latest.provider)}</dd></div>
+            </dl>
+          </ReviewRow>)}
+        </ReviewList>}
+        <Button variant="outlined" type="button" disabled={controlsDisabled || exceedsLimit} onClick={applyReview}
+          sx={{ minHeight: 44, alignSelf: { xs: "stretch", sm: "start" } }}>
+          {t("product:detail.review_apply")}
+        </Button>
       </Stack>}
-    </Alert>}
+    </Stack>}
 
     {preview ? <ProductDetailPanels
       data={{ product: effectiveDraft, provider }}
       gallery={<ProductGallery images={gallery.images} productName={effectiveDraft.name} selectedId={gallery.selectedId}
         onSelect={gallery.setSelection} onRefresh={refreshMedia} busy={busy || save.isPending} />}
-    /> : <SummaryGrid>
-      <ProductGalleryEditor gallery={gallery} productName={effectiveDraft.name} onRefresh={refreshMedia} disabled={controlsDisabled}
-        focusRef={galleryRoot} onRemove={(imageId, name) => setConfirmation({ kind: "remove", imageId, name })} />
+    /> : <EditorLayout>
       <ProductDetailFields form={form} values={values} original={baseline.product} busy={controlsDisabled}
         suppliers={suppliers} provider={provider} onProvider={setProvider} priceReview={review} />
-    </SummaryGrid>}
+      <ProductGalleryEditor gallery={gallery} productName={effectiveDraft.name} onRefresh={refreshMedia} disabled={controlsDisabled}
+        focusRef={galleryRoot} onRemove={(imageId, name) => setConfirmation({ kind: "remove", imageId, name })} />
+    </EditorLayout>}
 
     <ConfirmDialog open={Boolean(remove)} closeOnEscape autoFocusCancel
       title={t("product:detail.gallery_remove_title")} message={t("product:detail.gallery_remove_message", { name: remove?.name })}
       confirmText={t("product:detail.gallery_remove_confirm")} onClose={closeConfirmation} onConfirm={confirmRemoval}
+      onExited={focusGalleryAfterRemoval}
     />
     <ConfirmDialog open={leave} closeOnEscape autoFocusCancel
       title={t("product:detail.discard_title")} message={t("product:detail.discard_message")}
@@ -249,11 +348,17 @@ export function ProductDetailEditor({ data, scope, busy, save, onReload, onExit 
     />
     <ConfirmDialog open={Boolean(activity)} closeOnEscape autoFocusCancel isLoading={save.isPending}
       title={t(activity?.active ? "business:confirm_activate_product_title" : "business:confirm_deactivate_product_title")}
-      message={t(waiting ? "product:detail.save_unconfirmed"
-        : activity?.active ? "business:confirm_activate_product_message" : "business:confirm_deactivate_product_message")}
+      message={waiting ? undefined : t(activity?.active ? "business:confirm_activate_product_message" : "business:confirm_deactivate_product_message")}
       cancelText={waiting ? t("core:close") : undefined}
       confirmText={t("product:detail.save_changes")} confirmDisabled={controlsDisabled || hasConflict}
       onClose={closeConfirmation} onConfirm={() => { if (activity) return commit(activity.command); }}
-    />
-  </Stack>;
+    >
+      {activity && recovery}
+      {activity && hasConflict && !waiting && <EditorNotice severity="warning" sx={{ mt: 2 }}>
+        <Typography variant="body2">{t("product:detail.review_conflict")}</Typography>
+        <Box sx={{ mt: 1 }}>{compareAction}</Box>
+      </EditorNotice>}
+      {activity && save.issue === "error" && <EditorNotice severity="error" sx={{ mt: 2 }}>{t("product:detail.save_failed")}</EditorNotice>}
+    </ConfirmDialog>
+  </DetailEditorForm>;
 }

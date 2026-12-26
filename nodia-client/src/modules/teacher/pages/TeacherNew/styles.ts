@@ -1,8 +1,16 @@
-import { alpha, Button, Stack, styled } from "@mui/material";
+import { Button, Stack, styled } from "@mui/material";
 import { Panel } from "../Teacher/styles";
 import { Fields } from "../../components/SessionForm/styles";
 
-export const NewPlanForm = styled(Fields)(({ theme }) => ({ gap: theme.spacing(3), minWidth: 0 }));
+const wideSetup = "@container teacherSetup (min-width: 54rem)";
+
+export const NewPlanForm = styled(Fields)(({ theme }) => ({
+  gap: theme.spacing(2.5), minWidth: 0, container: "teacherSetup / inline-size",
+}));
+export const SetupHeader = styled(Stack)(({ theme }) => ({
+  gap: theme.spacing(.75), paddingBlockEnd: theme.spacing(2), borderBlockEnd: `1px solid ${theme.palette.divider}`,
+  "& p": { maxWidth: "60ch" },
+}));
 export const CreateActions = styled(Stack)(({ theme }) => ({
   flexDirection: "row",
   flexWrap: "wrap",
@@ -18,12 +26,11 @@ export const StepList = styled("ol")(({ theme }) => ({
   [theme.breakpoints.down("sm")]: { gap: theme.spacing(1) },
 }));
 export const StepButton = styled(Button)(({ theme }) => ({
-  width: "100%", minWidth: 0, minHeight: 56, height: "100%", justifyContent: "flex-start", gap: theme.spacing(1.5), textAlign: "left",
-  color: theme.palette.text.secondary, borderColor: theme.palette.divider,
+  width: "100%", minWidth: 0, minHeight: 52, height: "100%", justifyContent: "flex-start", gap: theme.spacing(1.25), textAlign: "start",
+  color: theme.palette.text.secondary, border: 0, borderRadius: 0, borderBlockEnd: `2px solid ${theme.palette.divider}`,
   "&[aria-current=step]": {
-    borderColor: theme.palette.primary.main,
+    borderBlockEndColor: theme.palette.primary.main,
     color: theme.palette.text.primary,
-    backgroundColor: alpha(theme.palette.primary.main, 0.1),
     "& .step-number": {
       backgroundColor: theme.palette.primary.main,
       color: theme.palette.primary.contrastText,
@@ -36,28 +43,24 @@ export const StepButton = styled(Button)(({ theme }) => ({
   },
   "& .step-number": { display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0, width: 28, height: 28, borderRadius: "50%", border: "1px solid currentColor" },
   "& .step-label": { overflowWrap: "anywhere" },
+  "&.Mui-disabled": { borderBlockEndColor: theme.palette.divider },
   [theme.breakpoints.down("sm")]: {
-    flexDirection: "column",
-    justifyContent: "flex-start",
-    gap: theme.spacing(0.5),
-    padding: theme.spacing(0.75, 0.5),
-    textAlign: "center",
-    "& .step-label": {
-      ...theme.typography.caption,
-      lineHeight: 1.25,
-      letterSpacing: 0,
-      textWrap: "balance",
-    },
-    "&.Mui-disabled .step-label": { color: theme.palette.text.secondary },
+    justifyContent: "center", minHeight: 44, padding: theme.spacing(.75, .5),
+    "& .step-label": { display: "none" },
   },
 }));
 export const SetupLayout = styled("div")(({ theme }) => ({
   display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: theme.spacing(3, 2), alignItems: "start", minWidth: 0,
-  [theme.breakpoints.up("lg")]: { gridTemplateColumns: "minmax(0, 1fr) minmax(260px, 340px)" },
+  [wideSetup]: {
+    gridTemplateColumns: "minmax(0, 1fr) minmax(240px, 320px)",
+    "& > [data-setup-form]": { gridColumn: 1, gridRow: 1 },
+    "& > [data-setup-summary]": { gridColumn: 2, gridRow: 1 },
+  },
 }));
-export const StudyNote = styled(Panel)(({ theme }) => ({
-  borderTop: `3px solid ${theme.palette.primary.main}`,
-  boxShadow: "none",
-  backgroundImage: `linear-gradient(${alpha(theme.palette.primary.main, 0.055)}, transparent 112px)`,
+export const StudyFields = styled(Panel)(({ theme }) => ({
+  borderRadius: 0, boxShadow: "none", borderColor: theme.palette.divider,
+}));
+export const StudyNote = styled("aside")(({ theme }) => ({
+  minWidth: 0, overflowWrap: "anywhere", padding: theme.spacing(2, 0), borderBlockStart: `1px solid ${theme.palette.divider}`,
 }));
 export const SummaryEntry = styled("div")({ minWidth: 0, overflowWrap: "anywhere", "& dd": { margin: 0, whiteSpace: "pre-wrap" } });

@@ -1,8 +1,9 @@
 import { getBusinessDescription } from "../../../../infrastructure/businessDescription";
 import type { FC, FormEvent, ChangeEvent } from "react";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import BaseModal from "../../../../../../components/BaseModal";
 import TextInput from "../../../../../../components/inputs/TextInput";
 import type { BusinessModalProps } from "./types";
@@ -18,22 +19,49 @@ import {
 const BusinessModalInner: FC<BusinessModalProps> = ({
   open,
   onClose,
+  onExited,
   onSubmit,
   initialData,
+  editActivity = true,
   isSubmitting = false,
 }) => {
   const { t } = useTranslation(["business", "core"]);
+  const { editorial } = useTheme();
+  const formId = useId();
   const isEditing = Boolean(initialData?.id);
 
   const [name, setName] = useState<string>(initialData?.name ?? "");
   const [isActive, setIsActive] = useState<boolean>(initialData?.is_active ?? true);
   const [description, setDescription] = useState(() => getBusinessDescription(initialData));
+  const [submitting, setSubmitting] = useState(false);
+  const submitLock = useRef(false);
+  const submitButton = useRef<HTMLButtonElement>(null);
+  const previousFocus = useRef<HTMLElement | null>(null);
 
   const isFormValid = name.trim().length >= 2;
+  const isSaving = submitting || isSubmitting;
 
-  const handleSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    if (!isFormValid || isSubmitting) return;
+  useEffect(() => {
+    if (isSaving || !open) return;
+    const element = previousFocus.current;
+    previousFocus.current = null;
+    if (element?.isConnected && element.ownerDocument.activeElement?.contains(element)) {
+      element.focus();
+    }
+  }, [isSaving, open]);
+
+  const handleClose = () => {
+    if (!submitLock.current && !isSaving) onClose();
+  };
+
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!isFormValid || isSaving || submitLock.current) return;
+    const form = event.currentTarget;
+    const active = form.ownerDocument.activeElement;
+    if (active instanceof HTMLElement && (form.contains(active) || active === submitButton.current)) {
+      previousFocus.current = active;
+    }
 
     // Keep the existing API contract with one description in both UI languages.
     const text = description.trim();
@@ -44,11 +72,18 @@ const BusinessModalInner: FC<BusinessModalProps> = ({
     const payload: BusinessFormData = {
       ...(initialData?.id ? { id: initialData.id } : {}),
       name: name.trim(),
-      is_active: isActive,
+      is_active: editActivity ? isActive : initialData?.is_active ?? true,
       translates,
     };
 
-    onSubmit(payload);
+    submitLock.current = true;
+    setSubmitting(true);
+    try {
+      await onSubmit(payload);
+    } finally {
+      submitLock.current = false;
+      setSubmitting(false);
+    }
   };
 
   const modalTitle = isEditing
@@ -58,21 +93,23 @@ const BusinessModalInner: FC<BusinessModalProps> = ({
   const modalActions = (
     <ModalActionsContainer>
       <Button
-        variant="contained"
-        color="error"
-        onClick={onClose}
-        disabled={isSubmitting}
-        sx={{ borderRadius: 2, px: 2.5 }}
+        variant={editorial ? "outlined" : "contained"}
+        color={editorial ? "inherit" : "error"}
+        onClick={handleClose}
+        disabled={isSaving}
+        sx={{ ...(editorial ? { minHeight: 44 } : { borderRadius: 2 }), px: 2.5 }}
       >
         {t("business:cancel")}
       </Button>
       <Button
+        ref={submitButton}
         type="submit"
-        form="business-form"
+        form={formId}
         variant="contained"
         color="primary"
-        disabled={!isFormValid || isSubmitting}
-        sx={{ borderRadius: 2, px: 2.5 }}
+        loading={editorial && isSaving}
+        disabled={!isFormValid || isSaving}
+        sx={{ ...(editorial ? { minHeight: 44 } : { borderRadius: 2 }), px: 2.5 }}
       >
         {t("business:save")}
       </Button>
@@ -82,25 +119,27 @@ const BusinessModalInner: FC<BusinessModalProps> = ({
   return (
     <BaseModal
       open={open}
-      onClose={onClose}
+      onClose={handleClose}
+      onExited={onExited}
+      closeDisabled={isSaving}
       title={modalTitle}
       subtitle={t("business:subtitle")}
       actions={modalActions}
     >
-      <FormContainer id="business-form" onSubmit={handleSubmit}>
-        <SwitchWrapper>
+      <FormContainer id={formId} onSubmit={handleSubmit} aria-busy={isSaving}>
+        {editActivity && <SwitchWrapper>
           <StyledFormControlLabel
             control={
               <StyledSwitch
                 checked={isActive}
                 onChange={(e) => setIsActive(e.target.checked)}
-                disabled={isSubmitting}
+                disabled={isSaving}
               />
             }
             label={t("business:active_label")}
             labelPlacement="start"
           />
-        </SwitchWrapper>
+        </SwitchWrapper>}
 
         <TextInput
           id="business-name"
@@ -111,7 +150,7 @@ const BusinessModalInner: FC<BusinessModalProps> = ({
           onChange={(e: ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
           required
           autoFocus
-          disabled={isSubmitting}
+          disabled={isSaving}
         />
 
         <TextInput
@@ -123,7 +162,7 @@ const BusinessModalInner: FC<BusinessModalProps> = ({
           onChange={(event) => setDescription(event.target.value)}
           multiline
           rows={3}
-          disabled={isSubmitting}
+          disabled={isSaving}
         />
       </FormContainer>
     </BaseModal>
@@ -131,13 +170,19 @@ const BusinessModalInner: FC<BusinessModalProps> = ({
 };
 
 const BusinessModal: FC<BusinessModalProps> = (props) => {
-  const { open, initialData } = props;
-  if (!open) return null;
+  const { open, initialData, onExited } = props;
+  const [hasExited, setHasExited] = useState(!open);
+  if (open && hasExited) setHasExited(false);
+  if (!open && (hasExited || !onExited)) return null;
 
   return (
     <BusinessModalInner
       key={initialData?.id ?? "create-new-business"}
       {...props}
+      onExited={() => {
+        setHasExited(true);
+        onExited?.();
+      }}
     />
   );
 };

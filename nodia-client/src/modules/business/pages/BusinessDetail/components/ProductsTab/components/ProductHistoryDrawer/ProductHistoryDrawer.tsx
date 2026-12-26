@@ -1,5 +1,5 @@
-import { useId, useMemo } from "react";
-import { Box, Button, IconButton, LinearProgress, Stack, Typography } from "@mui/material";
+import { useEffect, useId, useMemo, useRef } from "react";
+import { Alert, Box, Button, IconButton, LinearProgress, Stack, Typography, useTheme } from "@mui/material";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import ArrowForwardOutlined from "@mui/icons-material/ArrowForwardOutlined";
 import CalendarTodayOutlined from "@mui/icons-material/CalendarTodayOutlined";
@@ -21,7 +21,7 @@ import { formatClp } from "../../../../../../infrastructure/salesPolicies";
 import { groupProductHistory, HISTORY_TIME_ZONE } from "./history";
 import {
   ChangeList, DayHeading, EventCard, EventGlyph, EventList, EventRow, HistoryBody,
-  HistoryDrawer, HistoryEmblem, HistoryHeader, ValueCell, ValueComparison,
+  HistoryDrawer, HistoryEmblem, HistoryFooter, HistoryHeader, ValueCell, ValueComparison,
 } from "./styles";
 
 type Props = {
@@ -45,8 +45,15 @@ type Change = ReturnType<typeof groupProductHistory>[number]["events"][number]["
 
 export default function ProductHistoryDrawer({ product, onClose }: Props) {
   const { t, i18n } = useTranslation(["business", "core", "product"]);
+  const { editorial } = useTheme();
   const headingId = useId();
   const productId = useId();
+  const scope = `${product.business_id}:${product.id}`;
+  const paper = useRef<HTMLDivElement>(null);
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const moreButton = useRef<HTMLButtonElement>(null);
+  const eventHeadings = useRef(new Map<string, HTMLElement>());
+  const pageAdvance = useRef<{ scope: string; last: string; trigger: HTMLButtonElement }>(null);
   const history = useProductHistory(product.business_id, product.id);
   const denied = isAxiosError(history.error) && [401, 403, 404].includes(history.error.response?.status ?? 0);
   const days = useMemo(
@@ -90,17 +97,37 @@ export default function ProductHistoryDrawer({ product, onClose }: Props) {
 
   const pagingError = history.isFetchNextPageError && !denied;
   const blocked = history.isPaused && !history.data;
-  const loadMore = () => history.fetchNextPage({ cancelRefetch: false });
+  const loadMore = (trigger?: HTMLButtonElement) => {
+    const last = days.at(-1)?.events.at(-1)?.id;
+    if (editorial && last && trigger && trigger === trigger.ownerDocument.activeElement) {
+      pageAdvance.current = { scope, last, trigger };
+    }
+    return history.fetchNextPage({ cancelRefetch: false });
+  };
+
+  useEffect(() => {
+    const advance = pageAdvance.current;
+    if (!advance || history.isFetching) return;
+    pageAdvance.current = null;
+    if (advance.scope !== scope) return;
+    const { activeElement, body } = advance.trigger.ownerDocument;
+    if (activeElement !== advance.trigger && activeElement !== paper.current && activeElement !== body) return;
+    const ordered = days.flatMap(({ events }) => events);
+    const previousEnd = ordered.findIndex(({ id }) => id === advance.last);
+    const olderEvent = !pagingError && previousEnd >= 0 ? ordered[previousEnd + 1] : undefined;
+    const heading = olderEvent ? eventHeadings.current.get(olderEvent.id) : undefined;
+    (heading ?? moreButton.current ?? closeButton.current)?.focus();
+  }, [days, history.isFetching, pagingError, scope]);
 
   return (
     <HistoryDrawer
       anchor="right"
       open
       onClose={onClose}
-      slotProps={{ paper: { role: "dialog", "aria-modal": true, "aria-labelledby": headingId, "aria-describedby": productId } }}
+      slotProps={{ paper: { ref: paper, role: "dialog", "aria-modal": true, "aria-labelledby": headingId, "aria-describedby": productId } }}
     >
       <HistoryHeader>
-        <HistoryEmblem aria-hidden="true"><HistoryOutlined /></HistoryEmblem>
+        {!editorial && <HistoryEmblem aria-hidden="true"><HistoryOutlined /></HistoryEmblem>}
         <Box sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
           <Typography component="h2" variant="h6" id={headingId} sx={{ fontWeight: 700, lineHeight: 1.3 }}>
             {t("business:product_history.title")}
@@ -109,7 +136,7 @@ export default function ProductHistoryDrawer({ product, onClose }: Props) {
             {product.name}
           </Typography>
         </Box>
-        <IconButton autoFocus aria-label={t("core:close")} onClick={onClose} sx={{ width: 44, height: 44, mt: -0.25 }}>
+        <IconButton ref={closeButton} autoFocus aria-label={t("core:close")} onClick={onClose} sx={{ width: 44, height: 44, mt: -0.25 }}>
           <CloseOutlined />
         </IconButton>
       </HistoryHeader>
@@ -134,11 +161,11 @@ export default function ProductHistoryDrawer({ product, onClose }: Props) {
             </Stack>
           )}
           {days.length > 0 && <Stack spacing={3} sx={{ mt: history.isError && !pagingError ? 2 : 0 }}>
-            {days.map(({ day, events }) => (
-              <Box component="section" key={day}>
+            {days.map(({ key, day, events }) => (
+              <Box component="section" key={key} id={editorial ? `${headingId}-${key}` : undefined}>
                 <DayHeading>
                   <CalendarTodayOutlined sx={{ fontSize: 16, color: "text.secondary" }} />
-                  <time dateTime={day}>{dayFormat.format(new Date(day))}</time>
+                  <time dateTime={key}>{dayFormat.format(new Date(day))}</time>
                 </DayHeading>
                 <EventList role="list">
                   {events.map((event) => {
@@ -149,7 +176,14 @@ export default function ProductHistoryDrawer({ product, onClose }: Props) {
                       </EventGlyph>
                       <EventCard>
                         <Stack direction="row" sx={{ gap: 1, justifyContent: "space-between", alignItems: "baseline" }}>
-                          <Typography component="h4" variant="subtitle2" sx={{ fontWeight: 750 }}>
+                          <Typography
+                            component="h4" variant="subtitle2" tabIndex={editorial ? -1 : undefined}
+                            ref={editorial ? (heading) => {
+                              if (heading) eventHeadings.current.set(event.id, heading);
+                              else eventHeadings.current.delete(event.id);
+                            } : undefined}
+                            sx={{ fontWeight: 750, scrollMarginBlock: 8 }}
+                          >
                             {t(`business:product_history.events.${event.kind}`)}
                           </Typography>
                           <Typography component="time" dateTime={event.created_at} variant="caption" color="text.secondary" sx={{ flexShrink: 0, fontVariantNumeric: "tabular-nums" }}>
@@ -197,8 +231,8 @@ export default function ProductHistoryDrawer({ product, onClose }: Props) {
                 </EventList>
               </Box>
             ))}
-            {pagingError && <QueryErrorAlert isError isFetching={history.isFetching} onRetry={loadMore} />}
-            {history.hasNextPage && !pagingError && (
+            {!editorial && pagingError && <QueryErrorAlert isError isFetching={history.isFetching} onRetry={loadMore} />}
+            {!editorial && history.hasNextPage && !pagingError && (
               <Button variant="outlined" startIcon={<ExpandMoreOutlined />} disabled={history.isFetching}
                 onClick={() => { void loadMore(); }} sx={{ minHeight: 44, alignSelf: { xs: "stretch", sm: "center" } }}>
                 {t("business:product_history.older")}
@@ -207,6 +241,21 @@ export default function ProductHistoryDrawer({ product, onClose }: Props) {
           </Stack>}
         </Skeleton>
       </HistoryBody>
+      {editorial && (history.hasNextPage || pagingError) && !denied && (
+        <HistoryFooter>
+          {pagingError && <Alert severity="error">{t("core:server_error_alert")}</Alert>}
+          <Button
+            ref={moreButton}
+            variant="outlined"
+            startIcon={<ExpandMoreOutlined />}
+            disabled={history.isFetching}
+            onClick={(event) => { void loadMore(event.currentTarget); }}
+            sx={{ minHeight: 44 }}
+          >
+            {pagingError ? t("core:retry") : t("business:product_history.older")}
+          </Button>
+        </HistoryFooter>
+      )}
     </HistoryDrawer>
   );
 }

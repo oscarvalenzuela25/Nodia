@@ -14,9 +14,8 @@ import i18n from "../../../translate";
 import BusinessPagination from "../../../modules/business/components/BusinessPagination";
 import { ResponsivePagination as RentalPagination } from "../../../modules/rentals/components/RentalTable/styles";
 import { ResponsivePagination as FinancePagination } from "../../../modules/finances/components/FinanceTable/styles";
-import { ListPagination as ModulesPagination } from "../../../modules/generalSettings/pages/Modules/styles";
 import { ListPagination as ActionsPagination } from "../../../modules/generalSettings/pages/Actions/styles";
-import { ListPagination as UsersPagination } from "../../../modules/generalSettings/pages/Users/styles";
+import { CatalogPagination, CatalogSurface } from "../../../modules/generalSettings/catalogStyles";
 import { ListPagination as RolesPagination } from "../../../modules/generalSettings/pages/Roles/styles";
 import { ListPagination as KeysPagination } from "../../../modules/generalSettings/pages/AiProviders/components/ApiKeyManager/styles";
 const params = new URLSearchParams(location.search);
@@ -28,7 +27,7 @@ type PagingProps = Omit<TablePaginationProps<"div">, "component">;
 const variants = [
   {
     name: "Módulos",
-    render: (p: PagingProps) => <ModulesPagination component="div" {...p} />,
+    render: (p: PagingProps) => <CatalogSurface><CatalogPagination component="div" {...p} /></CatalogSurface>,
   },
   {
     name: "Acciones",
@@ -36,7 +35,7 @@ const variants = [
   },
   {
     name: "Usuarios",
-    render: (p: PagingProps) => <UsersPagination component="div" {...p} />,
+    render: (p: PagingProps) => <CatalogSurface><CatalogPagination component="div" {...p} /></CatalogSurface>,
   },
   {
     name: "Roles",

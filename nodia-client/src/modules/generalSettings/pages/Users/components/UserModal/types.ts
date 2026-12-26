@@ -1,3 +1,5 @@
+import type { EntityWithTranslates } from "../../utils";
+
 export type UserFormData = {
   id?: string;
   name?: string | null;
@@ -11,10 +13,12 @@ export type UserFormData = {
 export type UserModalProps = {
   open: boolean;
   onClose: () => void;
-  onSubmit: (data: UserFormData) => void;
+  onSubmit: (data: UserFormData) => void | Promise<void>;
+  onExited?: () => void;
   initialData?: UserFormData | null;
-  availableRoles?: string[];
-  availableModules?: Array<{ value: string; label: string }>;
+  assignmentLabels?: {
+    roles: Array<EntityWithTranslates | string>;
+    modules: Array<EntityWithTranslates | string>;
+  };
   isSubmitting?: boolean;
 };
-

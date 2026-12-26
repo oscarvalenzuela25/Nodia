@@ -216,6 +216,10 @@ describe("ComposerSelection", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: key("cancel") }));
     expect(settings.onSelectionChange).toHaveBeenLastCalledWith(api);
     expect(settings.onDirtyChange).toHaveBeenLastCalledWith(false);
+    const trigger = await screen.findByRole("button", { name: key("selection_panel.title") });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(trigger).toHaveFocus();
+    await openSelection();
     rerender(<ComposerSelection {...settings} isFetching />);
     expect(screen.getByRole("button", { name: key("connection") })).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByRole("button", { name: key("model") })).toHaveTextContent("Configured api_key");

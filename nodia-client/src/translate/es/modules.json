@@ -1,4 +1,9 @@
 {
+  "catalog_title": "Catálogo de módulos",
+  "table_region": "Tabla de módulos",
+  "catalog_count_one": "{{count}} registro",
+  "catalog_count_other": "{{count}} registros",
+  "row_actions": "Acciones de {{name}}",
   "icons": {
     "school": "Educación",
     "calendar": "Calendario mensual",
@@ -70,6 +75,23 @@
     "icon": "Ícono",
     "icon_placeholder": "Por defecto (automático)",
     "icon_helper": "Selecciona un ícono representativo de Material-UI para este elemento.",
+    "key_required": "Introduce un identificador.",
+    "route_loading": "Cargando rutas disponibles",
+    "route_error": "No se pudo comprobar qué rutas están disponibles.",
+    "route_retry": "Reintentar catálogo de rutas",
+    "route_empty": "No hay rutas disponibles.",
+    "route_occupied": "Esta ruta ahora pertenece a otro módulo. Selecciona otra ruta.",
+    "route_required": "Selecciona una ruta.",
+    "group_loading": "Cargando grupos",
+    "group_error": "No se pudo cargar el catálogo de grupos.",
+    "group_retry": "Reintentar catálogo de grupos",
+    "group_empty": "No hay grupos disponibles.",
+    "group_required": "Selecciona un grupo.",
+    "group_unavailable": "Este grupo ya no está disponible. Selecciona otro grupo.",
+    "group_translations_subtitle": "Define cómo se mostrará el nombre del grupo en cada idioma.",
+    "icon_picker": "Selector de iconos",
+    "icon_results": "Iconos disponibles",
+    "icon_historical": "El icono guardado ya no está en el catálogo.",
     "search_icon": "Buscar ícono...",
     "default_icon": "Usar ícono por defecto",
     "no_icons_found": "No se encontraron íconos"
@@ -97,6 +119,8 @@
     "active_only": "Solo activos"
   },
   "groups": {
+    "table_region": "Tabla de grupos de módulos",
+    "load_error": "No se pudieron cargar los grupos de módulos",
     "title": "Grupos de Módulos",
     "subtitle": "Administra los grupos lógicos para clasificar y organizar los módulos del sistema.",
     "new_group": "Nuevo Grupo",
@@ -104,7 +128,7 @@
     "edit_modal_title": "Actualizar Grupo de Módulos",
     "create_button": "Crear Grupo",
     "update_button": "Actualizar Grupo",
-    "search_placeholder": "Buscar por nombre o identificador de grupo...",
+    "search_placeholder": "Buscar por clave de grupo...",
     "table": {
       "id": "Id",
       "icon": "Ícono",

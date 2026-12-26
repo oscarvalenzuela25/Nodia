@@ -1,4 +1,4 @@
-import { Box, FormControlLabel, Switch } from "@mui/material";
+import { Box, FormControlLabel, Switch, Typography } from "@mui/material";
 import { styled } from "@mui/material/styles";
 
 export const SwitchWrapper = styled(Box)(({ theme }) => {
@@ -47,14 +47,45 @@ export const StyledSwitch = styled(Switch)(({ theme }) => ({
 export const FormContainer = styled("form")(({ theme }) => ({
   display: "flex",
   flexDirection: "column",
-  gap: theme.spacing(2.5),
+  gap: theme.spacing(3),
+  minWidth: 0,
+}));
+
+export const ProviderEditorFields = styled("div")(({ theme }) => ({
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
+  gap: theme.spacing(2),
+  [theme.breakpoints.up("sm")]: {
+    gridTemplateColumns: "minmax(0, 2fr) minmax(0, 1fr)",
+    alignItems: "start",
+  },
+}));
+
+export const ProviderEditorSection = styled("section")(({ theme }) => ({
+  display: "grid",
+  gap: theme.spacing(2),
+  borderTop: `1px solid ${theme.palette.divider}`,
+  paddingTop: theme.spacing(2),
+  minWidth: 0,
+}));
+
+export const ProviderEditorHeading = styled(Typography)(({ theme }) => ({
+  ...(theme.editorial && { fontFamily: "var(--nodia-editorial-display)" }),
+  fontSize: "1.375rem",
+  lineHeight: 1.15,
+  fontWeight: 600,
 }));
 
 export const ModalActionsContainer = styled(Box)(({ theme }) => ({
-  [theme.breakpoints.down("sm")]: { flexDirection: "column-reverse", alignItems: "stretch", "& button": { width: "100%", minHeight: 44 } },
   display: "flex",
   alignItems: "center",
   justifyContent: "flex-end",
-  gap: theme.spacing(2),
+  gap: theme.spacing(1),
   width: "100%",
+  "& button": { minHeight: 44 },
+  [theme.breakpoints.down("sm")]: {
+    flexDirection: "column",
+    alignItems: "stretch",
+    "& button": { width: "100%" },
+  },
 }));

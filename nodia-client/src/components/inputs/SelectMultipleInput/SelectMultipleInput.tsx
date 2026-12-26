@@ -1,5 +1,5 @@
-import type { FC, KeyboardEvent, MouseEvent } from "react";
-import { useState, useMemo, useId } from "react";
+import type { FC, KeyboardEvent, MouseEvent, SyntheticEvent } from "react";
+import { useState, useMemo, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Checkbox,
@@ -13,6 +13,9 @@ import {
   Box,
   Tooltip,
 } from "@mui/material";
+import { editorialBorderRadius } from "@nodia/ui-preferences/theme";
+import CheckBoxIcon from "@mui/icons-material/CheckBox";
+import CheckBoxOutlineBlankIcon from "@mui/icons-material/CheckBoxOutlineBlank";
 import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import SearchIcon from "@mui/icons-material/Search";
 import CloseIcon from "@mui/icons-material/Close";
@@ -21,6 +24,7 @@ import {
   SelectContainer,
   LabelTypography,
   RequiredStar,
+  SelectFrame,
   SelectTrigger,
   SelectedChipsContainer,
   PlaceholderText,
@@ -42,6 +46,8 @@ const SelectMultipleInput: FC<SelectMultipleInputProps> = ({
   searchPlaceholder,
   disabled = false,
   onSearchChange, onLoadMore, hasMore = false, loadingOptions = false,
+  searchWhileLoading = false,
+  emptyOptionsContent,
   required = false,
   error = false,
   helperText,
@@ -51,12 +57,21 @@ const SelectMultipleInput: FC<SelectMultipleInputProps> = ({
   const { t } = useTranslation("core");
   const generatedId = useId();
   const inputId = id ?? generatedId;
+  const optionsId = `${inputId}-options`;
+  const helperId = `${inputId}-helper`;
 
-  const [anchorEl, setAnchorEl] = useState<HTMLDivElement | null>(null);
+  const [anchorEl, setAnchorEl] = useState<HTMLButtonElement | null>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const optionsRef = useRef<HTMLUListElement>(null);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedLabelCache, setSelectedLabelCache] = useState<Record<string, string>>({});
 
   const isOpen = Boolean(anchorEl);
+  const isDisabled = disabled || loadingOptions;
+  const triggerLabel = label ?? placeholder ?? t("select_placeholder");
+  const searchLabel = searchPlaceholder ?? t("search");
+  const selectionIds = value.map((_, index) => `${inputId}-selection-${index}`);
 
   const normalizedOptions: SelectMultipleOption[] = useMemo(() => {
     return options.map((opt) => {
@@ -77,9 +92,8 @@ const SelectMultipleInput: FC<SelectMultipleInputProps> = ({
     );
   }, [normalizedOptions, searchTerm, onSearchChange]);
 
-  const handleOpen = (e: MouseEvent<HTMLDivElement>) => {
-    if (disabled || loadingOptions) return;
-    setAnchorEl(e.currentTarget);
+  const handleOpen = () => {
+    if (!isDisabled) setAnchorEl(triggerRef.current);
   };
 
   const handleClose = () => {
@@ -117,11 +131,10 @@ const SelectMultipleInput: FC<SelectMultipleInputProps> = ({
       : Array.from(new Set([...value, ...visibleValues])));
   };
 
-  const handleDeleteChip = (
-    e: MouseEvent<unknown>,
-    optionValue: string
-  ) => {
+  const handleDeleteChip = (e: SyntheticEvent, optionValue: string) => {
     e.stopPropagation();
+    if (isDisabled) return;
+    triggerRef.current?.focus();
     onChange(value.filter((v) => v !== optionValue));
   };
 
@@ -129,18 +142,17 @@ const SelectMultipleInput: FC<SelectMultipleInputProps> = ({
     e.stopPropagation();
     setSearchTerm("");
     onSearchChange?.("");
+    searchRef.current?.focus();
   };
 
-  const handleKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (disabled || loadingOptions) return;
-    if (e.key === "Enter" || e.key === " ") {
-      e.preventDefault();
-      if (!isOpen) {
-        setAnchorEl(e.currentTarget);
-      }
-    } else if (e.key === "Escape" && isOpen) {
-      handleClose();
-    }
+  const focusFirstOption = (event: KeyboardEvent) => {
+    if (event.key !== "ArrowDown" || event.nativeEvent.isComposing || loadingOptions) return;
+    const firstOption = optionsRef.current?.querySelector<HTMLElement>(
+      '[role="option"]:not([aria-disabled="true"])',
+    );
+    if (!firstOption) return;
+    event.preventDefault();
+    firstOption.focus();
   };
 
   const selectedLabelsMap = useMemo(() => {
@@ -159,43 +171,61 @@ const SelectMultipleInput: FC<SelectMultipleInputProps> = ({
         </LabelTypography>
       )}
 
-      <SelectTrigger
-        id={inputId}
-        role="button"
-        aria-label={label}
-        tabIndex={disabled || loadingOptions ? -1 : 0}
-        aria-haspopup="listbox"
-        aria-expanded={isOpen}
-        aria-disabled={disabled || loadingOptions}
-        onClick={handleOpen}
-        onKeyDown={handleKeyDown}
+      <SelectFrame
         isOpen={isOpen}
         isError={error}
-        isDisabled={disabled || loadingOptions}
+        isDisabled={isDisabled}
       >
+        <SelectTrigger
+          id={inputId}
+          ref={triggerRef}
+          aria-label={triggerLabel}
+          aria-haspopup="listbox"
+          aria-expanded={isOpen}
+          aria-controls={isOpen ? optionsId : undefined}
+          aria-invalid={error || undefined}
+          aria-describedby={[...selectionIds, ...(helperText ? [helperId] : [])].join(" ") || undefined}
+          disableRipple
+          disabled={disabled || (loadingOptions && !searchWhileLoading)}
+          aria-disabled={loadingOptions || undefined}
+          tabIndex={loadingOptions && searchWhileLoading ? -1 : undefined}
+          onClick={handleOpen}
+        />
         <SelectedChipsContainer>
           {value.length === 0 ? (
             <PlaceholderText>
               {placeholder ?? t("select_placeholder", "Seleccionar...")}
             </PlaceholderText>
           ) : (
-            value.map((val) => {
+            value.map((val, index) => {
               const displayLabel = selectedLabelsMap.get(val) ?? val;
               return (
                 <Chip
                   key={val}
                   label={displayLabel}
+                  slotProps={{ label: { id: selectionIds[index] } }}
+                  title={displayLabel}
                   size="small"
                   color="primary"
                   variant="outlined"
-                  onDelete={
-                    disabled || loadingOptions ? undefined : (e) => handleDeleteChip(e, val)
-                  }
-                  sx={{
-                    borderRadius: "6px",
-                    fontWeight: 500,
-                    height: "26px",
+                  aria-label={isDisabled ? undefined : t("remove_selection_option", { label: displayLabel })}
+                  onDelete={isDisabled ? undefined : (e) => handleDeleteChip(e, val)}
+                  onKeyDown={isDisabled ? undefined : (event) => {
+                    if (event.key !== "Enter" && event.key !== " ") return;
+                    event.preventDefault();
+                    handleDeleteChip(event, val);
                   }}
+                  sx={(theme) => ({
+                    borderRadius: theme.editorial ? editorialBorderRadius : "6px",
+                    fontWeight: 500,
+                    height: theme.editorial ? "auto" : "26px",
+                    minHeight: "26px",
+                    maxWidth: "100%",
+                    ...(theme.editorial && {
+                      "& .MuiChip-label": { py: 0.25, whiteSpace: "normal", overflowWrap: "anywhere" },
+                      "& .MuiChip-deleteIcon": { flexShrink: 0 },
+                    }),
+                  })}
                 />
               );
             })
@@ -216,9 +246,10 @@ const SelectMultipleInput: FC<SelectMultipleInputProps> = ({
             }),
             flexShrink: 0,
             ml: 1,
+            pointerEvents: "none",
           })}
         />
-      </SelectTrigger>
+      </SelectFrame>
 
       <StyledPopover
         open={isOpen}
@@ -244,13 +275,16 @@ const SelectMultipleInput: FC<SelectMultipleInputProps> = ({
         <SearchContainer onClick={(e) => e.stopPropagation()}>
           <SearchField
             autoFocus
+            inputRef={searchRef}
             fullWidth
             size="small"
             value={searchTerm}
-            disabled={loadingOptions}
+            disabled={searchWhileLoading ? disabled : loadingOptions}
             onChange={(e) => { setSearchTerm(e.target.value); onSearchChange?.(e.target.value); }}
-            placeholder={searchPlaceholder ?? t("search", "Buscar...")}
+            placeholder={searchLabel}
+            onKeyDown={focusFirstOption}
             slotProps={{
+              htmlInput: { "aria-label": searchLabel },
               input: {
                 startAdornment: (
                   <InputAdornment position="start">
@@ -296,6 +330,7 @@ const SelectMultipleInput: FC<SelectMultipleInputProps> = ({
                       "aria-label": isAllSelected
                         ? t(onSearchChange ? "deselect_loaded" : "deselect_all")
                         : t(onSearchChange ? "select_loaded" : "select_all"),
+                      "aria-checked": isSomeSelected && !isAllSelected ? "mixed" : isAllSelected,
                     },
                   }}
                   sx={{
@@ -309,48 +344,50 @@ const SelectMultipleInput: FC<SelectMultipleInputProps> = ({
         </SearchContainer>
 
         {loadingOptions && <LinearProgress sx={{ height: 2 }} />}
-        <OptionsList role="listbox" aria-multiselectable="true">
-          {filteredOptions.length === 0 ? (
-            <Box sx={{ py: 2, px: 2, textAlign: "center" }}>
-              <Typography variant="body2" color="text.secondary">
-                {t("no_options_found", "No se encontraron resultados")}
-              </Typography>
-            </Box>
-          ) : (
-            filteredOptions.map((opt) => {
-              const isChecked = value.includes(opt.value);
-              return (
-                <StyledMenuItem
-                  disabled={disabled || loadingOptions}
-                  key={opt.value}
-                  selected={isChecked}
-                  onClick={() => handleToggleOption(opt.value)}
-                >
-                  <Checkbox
-                    size="small"
-                    checked={isChecked}
-                    color="primary"
-                    sx={{ p: 0.5 }}
-                  />
-                  <ListItemText
-                    primary={opt.label}
-                    slotProps={{
-                      primary: {
-                        variant: "body2",
-                        sx: { fontWeight: isChecked ? 600 : 400 },
-                      },
-                    }}
-                  />
-                </StyledMenuItem>
-              );
-            })
-          )}
+        <OptionsList
+          ref={optionsRef}
+          id={optionsId}
+          role="listbox"
+          aria-label={triggerLabel}
+          aria-multiselectable="true"
+          aria-busy={loadingOptions || undefined}
+        >
+          {filteredOptions.map((opt) => {
+            const isChecked = value.includes(opt.value);
+            const CheckedIcon = isChecked ? CheckBoxIcon : CheckBoxOutlineBlankIcon;
+            return (
+              <StyledMenuItem
+                disabled={isDisabled}
+                key={opt.value}
+                role="option"
+                aria-selected={isChecked}
+                selected={isChecked}
+                onClick={() => handleToggleOption(opt.value)}
+              >
+                <CheckedIcon fontSize="small" sx={{ m: 0.5, color: isChecked ? "primary.main" : "text.secondary" }} />
+                <ListItemText
+                  primary={opt.label}
+                  slotProps={{
+                    primary: {
+                      variant: "body2",
+                      sx: { fontWeight: isChecked ? 600 : 400 },
+                    },
+                  }}
+                />
+              </StyledMenuItem>
+            );
+          })}
         </OptionsList>
+        {!loadingOptions && filteredOptions.length === 0 && (emptyOptionsContent ?? (
+          <Typography role="status" variant="body2" color="text.secondary" sx={{ p: 2, textAlign: "center" }}>
+            {t("no_options_found")}
+          </Typography>
+        ))}
         {hasMore && <Button fullWidth disabled={loadingOptions || disabled} onClick={onLoadMore}>{t("load_more")}</Button>}
       </StyledPopover>
 
       {helperText && (
-        <HelperTypography isError={error}>{helperText}</HelperTypography>
+        <HelperTypography id={helperId} isError={error}>{helperText}</HelperTypography>
       )}
     </SelectContainer>
   );

@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { useState } from "react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import FinanceFilters from "../../../../../modules/finances/components/FinanceFilters";
+import FinanceFilters, { FinanceFilterLabelsProvider } from "../../../../../modules/finances/components/FinanceFilters";
 import type { SelectSingleInputProps } from "../../../../../components/inputs/SelectSingleInput/types";
 import type { FinanceQuery } from "../../../../../modules/finances/types";
 import type { FinanceRemoteMultiSelectProps } from "../../../../../modules/finances/components/FinanceRemoteSelect/types";
@@ -210,5 +210,29 @@ describe("FinanceFilters", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.getByRole("button", { name: "Quitar filtro: Categoría: Comida (food)" })).toBeInTheDocument();
     expect(within(screen.getByRole("button", { name: "Abrir filtros" })).getByText("2")).toBeInTheDocument();
+  });
+
+  it("retains group names across sections until the finance owner changes", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const query = { active: "active", category_group_ids: ["1"] } satisfies FinanceQuery;
+    const groupName = "Quitar filtro: Grupos de categorías: Comida (food)";
+    const filters = (owner: string, resource: "overview" | "movements") => (
+      <FinanceFilterLabelsProvider key={owner}>
+        <FinanceFilters key={resource} resource={resource} query={query} onChange={onChange} />
+      </FinanceFilterLabelsProvider>
+    );
+    const { rerender } = render(filters("owner-1", "overview"));
+    await user.click(screen.getByRole("button", { name: "Abrir filtros" }));
+    await user.click(screen.getByRole("button", { name: "Grupos de categorías" }));
+    await user.click(screen.getByRole("button", { name: "Filtrar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(screen.getByRole("button", { name: groupName })).toBeInTheDocument();
+
+    rerender(filters("owner-1", "movements"));
+    expect(screen.getByRole("button", { name: groupName })).toBeInTheDocument();
+
+    rerender(filters("owner-2", "movements"));
+    expect(screen.getByRole("button", { name: "Quitar filtro: Grupos de categorías: #1" })).toBeInTheDocument();
   });
 });

@@ -10,11 +10,12 @@ describe("OCR alias local review", () => {
     const onApply = vi.fn().mockReturnValue(true); const onClose = vi.fn();
     render(<InvoiceAliasReview name="INV ABBREV" alias={null} disabled={false} onApply={onApply} onClose={onClose} />);
     expect(screen.getByText("INV ABBREV")).toBeVisible();
-    expect(screen.getAllByRole("textbox")).toHaveLength(1);
+    const alias = screen.getByRole("textbox", { name: new RegExp(`^${label("product_alias")}`) });
+    expect(alias).toHaveFocus();
     const save = screen.getByTestId("save-invoice-alias"); expect(save).toBeDisabled();
-    fireEvent.change(screen.getByRole("textbox", { name: new RegExp(`^${label("product_alias")}`) }), { target: { value: "  Human commercial alias  " } });
+    fireEvent.change(alias, { target: { value: "  Human commercial alias  " } });
     expect(onApply).not.toHaveBeenCalled();
-    await userEvent.click(save);
+    await userEvent.keyboard("{Enter}");
     expect(onApply).toHaveBeenCalledExactlyOnceWith("Human commercial alias");
     expect(onClose).toHaveBeenCalledOnce();
     expect(screen.getByText("INV ABBREV")).toBeVisible();

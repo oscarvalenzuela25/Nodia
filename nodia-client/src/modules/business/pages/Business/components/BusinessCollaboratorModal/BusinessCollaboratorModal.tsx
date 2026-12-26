@@ -1,5 +1,5 @@
-import type { FC, ChangeEvent } from "react";
-import { useState, useMemo } from "react";
+import type { FC, ChangeEvent, MouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -9,6 +9,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import AddIcon from "@mui/icons-material/Add";
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import PersonOutlinedIcon from "@mui/icons-material/PersonOutlined";
@@ -18,7 +19,7 @@ import SelectMultipleInput from "../../../../../../components/inputs/SelectMulti
 import TextInput from "../../../../../../components/inputs/TextInput";
 import { useUsers } from "../../../../../generalSettings/pages/Users/infrastructure/useServices";
 import { useBusinessActions } from "../../../../../generalSettings/pages/Actions/infrastructure/useServices";
-import { useAssignCollaborators } from "../../../../infrastructure/useServices";
+import { useAssignCollaborators, useBusiness } from "../../../../infrastructure/useServices";
 import { getTranslatedName } from "../../../../../../store/generalSettings/helpers";
 import useAuthStore from "../../../../../../store/authStore";
 import type { User } from "../../../../../generalSettings/pages/Users/types";
@@ -44,37 +45,55 @@ const createEmptyRow = (): CollaboratorRowState => ({
 const BusinessCollaboratorModalInner: FC<BusinessCollaboratorModalProps> = ({
   open,
   onClose,
+  onExited,
   businessId,
   businessName,
   initialCollaborators,
 }) => {
   const { t, i18n } = useTranslation(["business", "core"]);
+  const { editorial } = useTheme();
   const lang = i18n.language || "es";
   const currentUserId = useAuthStore((state) => state.user?.id);
 
   // Queries for users and business actions
-  const { data: usersResponse, isLoading: isLoadingUsers } = useUsers(
+  const usersQuery = useUsers(
     { all: true },
     { enabled: open }
   );
 
-  const { data: actionsResponse, isLoading: isLoadingActions } =
-    useBusinessActions({ all: true }, { enabled: open });
+  const actionsQuery = useBusinessActions({ all: true }, { enabled: open });
+  const membershipQuery = useBusiness(businessId, {
+    enabled: open && editorial === true,
+    refetchOnMount: "always",
+  });
+  const { data: usersResponse } = usersQuery;
+  const { data: actionsResponse } = actionsQuery;
+  const collaborators = editorial ? membershipQuery.data?.collaborators : initialCollaborators;
+  const membershipKnown = !editorial || (membershipQuery.isSuccess &&
+    membershipQuery.data?.id === businessId && Array.isArray(collaborators) &&
+    collaborators.every((collaborator) => typeof collaborator?.user_id === "string" && collaborator.user_id.trim() !== ""));
+  const membershipError = Boolean(editorial && (membershipQuery.isError || (membershipQuery.isSuccess && !membershipKnown)));
 
   const assignMutation = useAssignCollaborators();
+  const submitLock = useRef(false);
+  const previousSaveFocus = useRef<HTMLButtonElement | null>(null);
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const retryDocument = useRef<Document | null>(null);
 
   // Rows state initialized empty for assigning new collaborators
-  const [rows, setRows] = useState<CollaboratorRowState[]>([createEmptyRow()]);
+  const [rows, setRows] = useState<CollaboratorRowState[]>(() => [createEmptyRow()]);
+  const firstUserFieldId = `collaborator-user-${rows[0].tempId}`;
 
   // Set of already assigned collaborator user IDs to exclude from selection
-  const existingCollabUserIds = useMemo(() => {
-    return new Set(
-      (initialCollaborators ?? []).map((c) => String(c.user_id))
-    );
-  }, [initialCollaborators]);
+  const existingCollabUserIds = useMemo(() => new Set(
+    membershipKnown && Array.isArray(collaborators)
+      ? collaborators.map((collaborator) => String(collaborator.user_id))
+      : [],
+  ), [collaborators, membershipKnown]);
 
   // Options for users (excluding the current authenticated user and existing collaborators)
   const userOptions = useMemo(() => {
+    if (!membershipKnown) return [];
     return (usersResponse?.data ?? [])
       .filter(
         (u: User) =>
@@ -85,7 +104,7 @@ const BusinessCollaboratorModalInner: FC<BusinessCollaboratorModalProps> = ({
         value: String(u.id),
         label: `${u.name} (${u.email})`,
       }));
-  }, [usersResponse, currentUserId, existingCollabUserIds]);
+  }, [usersResponse, currentUserId, existingCollabUserIds, membershipKnown]);
 
   // Options for business actions
   const actionOptions = useMemo(() => {
@@ -135,12 +154,46 @@ const BusinessCollaboratorModalInner: FC<BusinessCollaboratorModalProps> = ({
     validRows.every((r) => r.action_ids.length > 0);
 
   const isFormValid = hasAtLeastOneCollaborator && allSelectedHaveActions;
-  const isBusy =
-    isLoadingUsers || isLoadingActions || assignMutation.isPending;
+  const isSaving = assignMutation.isPending;
+  const isBusy = isSaving || (editorial
+    ? usersQuery.isFetching || actionsQuery.isFetching || membershipQuery.isFetching
+    : usersQuery.isLoading || actionsQuery.isLoading);
+  const hasCatalogError = editorial && (usersQuery.isError || actionsQuery.isError || membershipError);
+  const canSave = isFormValid && membershipKnown && !isBusy && !hasCatalogError &&
+    validRows.every((row) => !existingCollabUserIds.has(row.user_id));
 
-  const handleSubmit = async () => {
-    if (!isFormValid || isBusy) return;
+  useEffect(() => {
+    if (isBusy || !open) return;
+    const previous = previousSaveFocus.current;
+    previousSaveFocus.current = null;
+    if (previous?.isConnected && previous.ownerDocument.activeElement?.contains(previous)) {
+      previous.focus();
+    }
+    const document = retryDocument.current;
+    retryDocument.current = null;
+    if (!document) return;
+    if (document.activeElement === document.body || document.activeElement?.getAttribute("role") === "dialog") {
+      (hasCatalogError ? retryButton.current : document.getElementById(firstUserFieldId))?.focus();
+    }
+  }, [firstUserFieldId, hasCatalogError, isBusy, open]);
 
+  const handleClose = () => {
+    if (!submitLock.current && !isSaving) onClose();
+  };
+
+  const retryCatalog = (event: MouseEvent<HTMLButtonElement>) => {
+    const document = event.currentTarget.ownerDocument;
+    if (document.activeElement === event.currentTarget) retryDocument.current = document;
+    if (usersQuery.isError) void usersQuery.refetch();
+    if (actionsQuery.isError) void actionsQuery.refetch();
+    if (membershipError) void membershipQuery.refetch();
+  };
+
+  const handleSubmit = async (event: MouseEvent<HTMLButtonElement>) => {
+    if (!canSave || submitLock.current) return;
+    const button = event.currentTarget;
+    if (button === button.ownerDocument.activeElement) previousSaveFocus.current = button;
+    submitLock.current = true;
     try {
       await assignMutation.mutateAsync({
         businessId,
@@ -156,17 +209,19 @@ const BusinessCollaboratorModalInner: FC<BusinessCollaboratorModalProps> = ({
       onClose();
     } catch {
       // Do not close modal on error, allowing user to retry
+    } finally {
+      submitLock.current = false;
     }
   };
 
   const modalActions = (
     <ModalActionsContainer>
       <Button
-        variant="contained"
-        color="error"
-        onClick={onClose}
-        disabled={isBusy}
-        sx={{ borderRadius: 2, px: 2.5 }}
+        variant={editorial ? "outlined" : "contained"}
+        color={editorial ? "inherit" : "error"}
+        onClick={handleClose}
+        disabled={editorial ? isSaving : isBusy}
+        sx={{ ...(editorial ? { minHeight: 44 } : { borderRadius: 2 }), px: 2.5 }}
       >
         {t("business:cancel")}
       </Button>
@@ -174,8 +229,9 @@ const BusinessCollaboratorModalInner: FC<BusinessCollaboratorModalProps> = ({
         variant="contained"
         color="primary"
         onClick={handleSubmit}
-        disabled={!isFormValid || isBusy}
-        sx={{ borderRadius: 2, px: 2.5 }}
+        loading={editorial && isSaving}
+        disabled={!canSave}
+        sx={{ ...(editorial ? { minHeight: 44 } : { borderRadius: 2 }), px: 2.5 }}
       >
         {t("business:save")}
       </Button>
@@ -185,23 +241,40 @@ const BusinessCollaboratorModalInner: FC<BusinessCollaboratorModalProps> = ({
   return (
     <BaseModal
       open={open}
-      onClose={onClose}
+      onClose={handleClose}
+      onExited={onExited}
+      closeDisabled={isSaving}
       title={t("business:manage_collaborators_title")}
       subtitle={t("business:manage_collaborators_subtitle", {
         name: businessName,
       })}
       actions={modalActions}
     >
-      <ModalContainer>
+      <ModalContainer aria-busy={isBusy}>
         {/* Banner rule explanation */}
-        <Alert severity="info" sx={{ mb: 1 }}>
+        <Alert severity="info" sx={{ mb: editorial ? 0 : 1 }}>
           {t("business:collaborators_info_banner")}
         </Alert>
 
         {/* Warning if a row has a user selected but 0 actions */}
-        {validRows.some((r) => r.action_ids.length === 0) && (
+        {!editorial && validRows.some((r) => r.action_ids.length === 0) && (
           <Alert severity="warning">
             {t("business:collaborators_required_action_warning")}
+          </Alert>
+        )}
+
+        {hasCatalogError && (
+          <Alert severity="error">
+            {t("core:server_error_alert")}
+            <Button
+              ref={retryButton}
+              variant="text"
+              disabled={isBusy}
+              onClick={retryCatalog}
+              sx={{ minHeight: 44 }}
+            >
+              {t("core:retry")}
+            </Button>
           </Alert>
         )}
 
@@ -231,6 +304,7 @@ const BusinessCollaboratorModalInner: FC<BusinessCollaboratorModalProps> = ({
                     <IconButton
                       size="small"
                       color="error"
+                      aria-label={t("business:remove_collaborator")}
                       disabled={isBusy || (rows.length === 1 && !row.user_id)}
                       onClick={() => handleRemoveRow(row.tempId)}
                     >
@@ -250,7 +324,7 @@ const BusinessCollaboratorModalInner: FC<BusinessCollaboratorModalProps> = ({
                 onChange={(val: string | null) =>
                   handleUserChange(row.tempId, val)
                 }
-                disabled={isBusy}
+                disabled={isBusy || !membershipKnown || (editorial && usersQuery.isError)}
                 required
               />
 
@@ -265,7 +339,7 @@ const BusinessCollaboratorModalInner: FC<BusinessCollaboratorModalProps> = ({
                     onChange={(ids: string[]) =>
                       handleActionsChange(row.tempId, ids)
                     }
-                    disabled={isBusy}
+                    disabled={isBusy || (editorial && actionsQuery.isError)}
                     required
                     error={row.action_ids.length === 0}
                     helperText={
@@ -299,7 +373,7 @@ const BusinessCollaboratorModalInner: FC<BusinessCollaboratorModalProps> = ({
             startIcon={<AddIcon />}
             onClick={handleAddRow}
             disabled={isBusy}
-            sx={{ borderRadius: 2 }}
+            sx={editorial ? { minHeight: 44, width: { xs: "100%", sm: "auto" } } : { borderRadius: 2 }}
           >
             {t("business:add_new_collaborator")}
           </Button>
@@ -310,13 +384,19 @@ const BusinessCollaboratorModalInner: FC<BusinessCollaboratorModalProps> = ({
 };
 
 const BusinessCollaboratorModal: FC<BusinessCollaboratorModalProps> = (props) => {
-  const { open, businessId } = props;
-  if (!open) return null;
+  const { open, businessId, onExited } = props;
+  const [hasExited, setHasExited] = useState(!open);
+  if (open && hasExited) setHasExited(false);
+  if (!open && (hasExited || !onExited)) return null;
 
   return (
     <BusinessCollaboratorModalInner
       key={`collab-modal-${businessId}`}
       {...props}
+      onExited={() => {
+        setHasExited(true);
+        onExited?.();
+      }}
     />
   );
 };

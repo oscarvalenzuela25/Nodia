@@ -2,11 +2,12 @@ import { useMemo, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import type { AxiosError } from "axios";
 import {
-  useVisibleModules,
   getModulePath,
   getTranslatedName,
   getModuleIcon,
 } from "../../../../../store/generalSettings";
+import { useVisibleModulesFromContext } from "../../../../../store/generalSettings/useGeneralSettings";
+import { normalizeModulePath } from "../../../../../store/generalSettings/helpers";
 import type {
   ModuleContext,
   ModuleGroupContext,
@@ -15,9 +16,16 @@ import { useAuthorizationContext } from "../../../../../services/authorizationSe
 
 const useHome = () => {
   const { t, i18n } = useTranslation(["home", "core"]);
-  const userModules = useVisibleModules();
-  const { isError, error, refetch, isLoading } = useAuthorizationContext();
+  const { data, isError, error, errorUpdatedAt, refetch, isLoading, isFetching } = useAuthorizationContext();
+  const userModules = useVisibleModulesFromContext(data);
   const currentLang = i18n.language || "es";
+  const hasError = isError || (!data && isFetching && errorUpdatedAt > 0);
+
+  const catalog = useMemo(() => userModules.map(group => ({
+    group,
+    destinations: group.modules.map(module => ({ module, path: getModulePath(module) }))
+      .filter(({ path }) => normalizeModulePath(path) !== "/"),
+  })).filter(({ destinations }) => destinations.length > 0), [userModules]);
 
   const errorMessage = useMemo(() => {
     if (!error) return null;
@@ -102,15 +110,15 @@ const useHome = () => {
 
   return {
     t,
-    userModules,
-    isError,
+    catalog,
+    hasError,
     errorMessage,
-    isLoading,
+    isLoading: isLoading && !hasError,
+    isFetching,
     refetchAuthContext: refetch,
     getGroupTitle,
     getModuleTitle,
     getModuleDesc,
-    getModulePath,
     getModuleIcon,
   };
 };

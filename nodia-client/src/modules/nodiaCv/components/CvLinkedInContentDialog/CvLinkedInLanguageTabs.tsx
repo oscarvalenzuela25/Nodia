@@ -33,15 +33,19 @@ export default function CvLinkedInLanguageTabs({ id, languages, active, disabled
     <Tabs value={active} selectionFollowsFocus aria-label={t("profile_language_tabs")}
       onChange={(_, language: CvContentLanguage) => onSelect(language)}
       sx={theme => ({
-        minHeight: 44, minWidth: 0, p: 0.375, border: 1, borderColor: "divider", borderRadius: 2,
-        bgcolor: alpha(theme.palette.text.primary, 0.024),
-        "& .MuiTabs-indicator": { display: "none" },
+        minHeight: 44, minWidth: 0,
+        ...(!theme.editorial && {
+          p: 0.375, border: 1, borderColor: "divider", borderRadius: 2,
+          bgcolor: alpha(theme.palette.text.primary, 0.024),
+          "& .MuiTabs-indicator": { display: "none" },
+        }),
         "& .MuiTab-root": {
-          minHeight: 44, minWidth: 0, py: 0.5, px: 1.5, borderRadius: 1.5,
+          minHeight: 44, minWidth: 0, py: 0.5, px: 1.5, borderRadius: theme.editorial ? 0 : 1.5,
           textTransform: "none", fontWeight: 650,
         },
         "& .MuiTab-root.Mui-selected": {
-          color: theme.palette.text.primary, bgcolor: alpha(theme.palette.primary.main, 0.14),
+          color: theme.palette.text.primary,
+          ...(!theme.editorial && { bgcolor: alpha(theme.palette.primary.main, 0.14) }),
         },
         "& .MuiTab-root.Mui-focusVisible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: -2 },
       })}>

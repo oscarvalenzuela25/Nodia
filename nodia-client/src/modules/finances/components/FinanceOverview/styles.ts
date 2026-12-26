@@ -31,22 +31,31 @@ export const MetricPanel = styled("section")(({ theme }) => ({
   flexDirection: "column",
   gap: theme.spacing(1.25),
   minWidth: 0,
-  padding: theme.spacing(2),
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: 16,
-  backgroundColor: theme.palette.background.paper,
-  "&:first-of-type": {
-    backgroundImage: `linear-gradient(${alpha(theme.palette.primary.main, 0.07)}, transparent 160px)`,
-  },
-  "@container finance-overview (min-width: 46rem)": {
-    padding: theme.spacing(2.5),
+  paddingBlock: theme.spacing(2, 0),
+  borderBlockStart: `1px solid ${theme.palette.divider}`,
+}));
+
+export const MetricLoading = styled("div")(({ theme }) => ({
+  "& :is(h2, p, dt, dd, li)": {
+    position: "relative",
+    visibility: "hidden",
+    "&::before": {
+      position: "absolute",
+      content: '""',
+      insetInlineStart: 0,
+      insetBlockStart: "15%",
+      width: "min(95%, 12rem)",
+      height: "70%",
+      backgroundColor: alpha(theme.palette.text.secondary, 0.16),
+      visibility: "visible",
+    },
   },
 }));
 
-export const PanelHeading = styled(Typography)(({ theme }) => ({
-  ...theme.typography.h6,
-  fontWeight: theme.typography.fontWeightBold,
-}));
+export const PanelHeading = styled(Typography)({
+  "&&": { fontFamily: "var(--nodia-editorial-display)", fontWeight: 600, fontSize: "clamp(1.5rem, 1.2rem + .9vw, 2.125rem)", lineHeight: 1.1 },
+  "&:focus-visible": { outline: "2px solid CanvasText", outlineOffset: 3 },
+});
 
 export const MetricList = styled("dl")(({ theme }) => ({
   display: "grid",
@@ -88,14 +97,16 @@ export const MetricHighlight = styled("div")(({ theme }) => ({
   },
 }));
 
-export const CountsRow = styled(Box)(({ theme }) => ({
+export const CountsRow = styled("ul")(({ theme }) => ({
   display: "flex",
   flexWrap: "wrap",
   gap: theme.spacing(1),
-  "& .MuiChip-root": { maxWidth: "100%", height: "auto", minHeight: 24 },
-  "& .MuiChip-label": {
-    whiteSpace: "normal",
-    overflowWrap: "anywhere",
-    paddingBlock: theme.spacing(0.5),
-  },
+  listStyle: "none",
+  margin: 0,
+  padding: 0,
+  fontSize: theme.typography.body2.fontSize,
+  fontVariantNumeric: "tabular-nums",
+  color: theme.palette.text.secondary,
+  "& > li": { paddingInlineEnd: theme.spacing(1), overflowWrap: "anywhere" },
+  "& > li:not(:last-child)": { borderInlineEnd: `1px solid ${theme.palette.divider}` },
 }));

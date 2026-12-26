@@ -1,15 +1,16 @@
 import { Box, Grid, LinearProgress, Typography } from "@mui/material";
 import CallReceivedOutlined from "@mui/icons-material/CallReceivedOutlined";
 import CallMadeOutlined from "@mui/icons-material/CallMadeOutlined";
-import { isAxiosError } from "axios";
 import { Skeleton } from "boneyard-js/react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import useAuth from "../../../../../../hooks/useAuth";
 import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
 import { KpiCardSkeleton } from "../../../../../../components/skeletons";
 import { useCashMonthlySummary } from "../../../../infrastructure/useCashServices";
 import { formatCashAmount } from "../../../../infrastructure/cashValues";
-import { KpiCard, KpiTop, KpiTitle, KpiValue } from "../../styles";
+import { Indicator, IndicatorValue, OverviewCaption, OverviewHeader, OverviewHeading, OverviewPanel } from "./styles";
+import { formatOverviewMonth, isOverviewScopeError, overviewLocale } from "./overviewValues";
 
 const cards = [
   { type: "income", title: "business:cash.monthly_income", icon: CallReceivedOutlined, color: "success" },
@@ -19,17 +20,18 @@ const cards = [
 export default function CashMonthlyCards({ businessId }: { businessId: string }) {
   const { t, i18n } = useTranslation("business");
   const { user, sessionVersion } = useAuth();
+  const headingId = useId();
   const query = useCashMonthlySummary({ businessId, actorId: user?.id ?? "", sessionVersion });
-  const status = isAxiosError(query.error) ? query.error.response?.status : undefined;
-  const report = status === 401 || status === 403 || status === 404 ? undefined : query.data;
-  const language = i18n.resolvedLanguage ?? i18n.language;
-  const locale = language.startsWith("en") ? "en-US" : "es-CL";
-  const month = report && new Intl.DateTimeFormat(locale, {
-    month: "long", year: "numeric", timeZone: "UTC",
-  }).format(new Date(`${report.period.from}T00:00:00Z`));
+  const report = isOverviewScopeError(query.error) ? undefined : query.data;
+  const locale = overviewLocale(i18n.resolvedLanguage ?? i18n.language);
+  const month = report && formatOverviewMonth(report.period.from.slice(0, 7), locale);
 
   return (
-    <Box component="section" aria-label={t("business:cash.monthly_summary")} aria-busy={query.isFetching}>
+    <OverviewPanel aria-labelledby={headingId} aria-busy={query.isFetching}>
+      <OverviewHeader>
+        <OverviewHeading id={headingId}>{t("business:cash.monthly_summary")}</OverviewHeading>
+        {month && <OverviewCaption>{month}</OverviewCaption>}
+      </OverviewHeader>
       <QueryErrorAlert isError={query.isError} isFetching={query.isFetching} onRetry={query.refetch} />
       {query.isFetching && !query.isLoading && <LinearProgress sx={{ height: 2 }} />}
       <Grid container rowSpacing={3} columnSpacing={2}>
@@ -38,33 +40,26 @@ export default function CashMonthlyCards({ businessId }: { businessId: string })
           return (
             <Grid key={type} size={{ xs: 12, md: 6 }}>
               <Skeleton loading={query.isLoading} fallback={<KpiCardSkeleton />}>
-                <KpiCard>
-                  <Box>
-                    <KpiTop>
-                      <KpiTitle as="h3" sx={{ m: 0 }}>{t(title)}</KpiTitle>
-                      <Icon aria-hidden color={color} fontSize="small" />
-                    </KpiTop>
-                    {month && <Typography variant="caption" color="text.secondary">{month}</Typography>}
-                    {total && (
-                      <>
-                        <KpiValue sx={{ display: "block", overflowWrap: "anywhere", fontVariantNumeric: "tabular-nums" }}>
-                          {formatCashAmount(total.total_amount, locale)}
-                        </KpiValue>
-                        <Typography variant="body2" color="text.secondary">
-                          {t("business:cash.movement_count", {
-                            count: total.count,
-                            formattedCount: new Intl.NumberFormat(locale).format(total.count),
-                          })}
-                        </Typography>
-                      </>
-                    )}
+                <Indicator>
+                  <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                    <Icon aria-hidden color={color} fontSize="small" />
+                    <Typography component="h3" variant="body2" sx={{ fontWeight: 600 }}>{t(title)}</Typography>
                   </Box>
-                </KpiCard>
+                  <IndicatorValue>{total ? formatCashAmount(total.total_amount, locale) : "—"}</IndicatorValue>
+                  {total && (
+                    <OverviewCaption>
+                      {t("business:cash.movement_count", {
+                        count: total.count,
+                        formattedCount: new Intl.NumberFormat(locale).format(total.count),
+                      })}
+                    </OverviewCaption>
+                  )}
+                </Indicator>
               </Skeleton>
             </Grid>
           );
         })}
       </Grid>
-    </Box>
+    </OverviewPanel>
   );
 }

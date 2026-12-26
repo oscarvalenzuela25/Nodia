@@ -1,71 +1,37 @@
-import BusinessPagination from "../../../../components/BusinessPagination";
-import { TABLE_PANEL_RADIUS } from "../../../../../../theme/tablePanel";
-import BusinessStatusFilter from "../../../../components/BusinessStatusFilter/BusinessStatusFilter";
-import { ProviderMobileCard } from "../../../../components/BusinessMobileCards/BusinessMobileCards";
-import { useMediaQuery, useTheme } from "@mui/material";
-import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
-import type { FC, MouseEvent } from "react";
-import { useState } from "react";
+import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { Link } from "react-router";
-import useProviderContactsOpening from "./hooks/useProviderContactsOpening";
-import useDemoSuppliers from "./hooks/useDemoSuppliers";
 import { useTranslation } from "react-i18next";
-import {
-  Box,
-  Alert,
-  Button,
-  Chip,
-  IconButton,
-  ListItemIcon,
-  ListItemText,
-  LinearProgress,
-  Menu,
-  MenuItem,
-  Paper,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Tooltip,
-  Typography,
-} from "@mui/material";
-import AddIcon from "@mui/icons-material/Add";
-import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
-import BlockOutlinedIcon from "@mui/icons-material/BlockOutlined";
-import CheckCircleOutlineOutlinedIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
-import MoreVertIcon from "@mui/icons-material/MoreVert";
-import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import ContactsOutlinedIcon from "@mui/icons-material/ContactsOutlined";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
-import FileDownloadOutlinedIcon from "@mui/icons-material/FileDownloadOutlined";
-import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
-import CloudDownloadOutlinedIcon from "@mui/icons-material/CloudDownloadOutlined";
+import { Alert, Box, Button, LinearProgress, ListItemIcon, ListItemText, Menu, MenuItem, Stack, Typography, useMediaQuery, useTheme } from "@mui/material";
+import AddOutlined from "@mui/icons-material/AddOutlined";
+import BlockOutlined from "@mui/icons-material/BlockOutlined";
+import CheckCircleOutlineOutlined from "@mui/icons-material/CheckCircleOutlineOutlined";
+import CloudDownloadOutlined from "@mui/icons-material/CloudDownloadOutlined";
+import CloudUploadOutlined from "@mui/icons-material/CloudUploadOutlined";
+import EditOutlined from "@mui/icons-material/EditOutlined";
+import FileDownloadOutlined from "@mui/icons-material/FileDownloadOutlined";
+import KeyboardArrowDown from "@mui/icons-material/KeyboardArrowDown";
+import TableChartOutlined from "@mui/icons-material/TableChartOutlined";
+import { isAxiosError } from "axios";
 import { Skeleton } from "boneyard-js/react";
 import { sileo } from "sileo";
-
-import { TableSkeleton } from "../../../../../../components/skeletons";
-import InputSearch from "../../../../../../components/inputs/InputSearch";
 import ConfirmDialog from "../../../../../../components/ConfirmDialog";
+import InputSearch from "../../../../../../components/inputs/InputSearch";
+import { BusinessCardSkeleton, TableSkeleton } from "../../../../../../components/skeletons";
+import EditorialThemeProvider from "../../../../../../providers/EditorialThemeProvider";
+import { clientEditorialTypography } from "../../../../../../theme/editorialTypography";
+import { CatalogResults, CatalogSurface } from "../../../../../generalSettings/catalogStyles";
 import ProviderVisitPreference from "../../../../../notifications/components/ProviderVisitPreference";
-import {
-  useProviders,
-  useCreateProvider,
-  useUpdateProvider,
-  useExportProvidersCsv,
-} from "../../../../infrastructure/useServices";
-import type { ProviderEntity } from "../../../../infrastructure/types";
+import BusinessPagination from "../../../../components/BusinessPagination";
+import BusinessStatusFilter from "../../../../components/BusinessStatusFilter/BusinessStatusFilter";
 import { demoSupplierErrorKey } from "../../../../infrastructure/demoSuppliers";
-import ProviderModal, {
-  type ProviderFormData,
-} from "./components/ProviderModal";
+import type { ProviderEntity } from "../../../../infrastructure/types";
+import { useCreateProvider, useExportProvidersCsv, useProviders, useUpdateProvider } from "../../../../infrastructure/useServices";
 import { ProviderBulkImport } from "./components/ProviderBulkImport";
-import {
-  downloadCSVFile,
-} from "./components/ProviderBulkImport/helpers";
-import { StatusDot } from "../../styles";
+import { downloadCSVFile } from "./components/ProviderBulkImport/helpers";
+import ProviderModal, { type ProviderFormData } from "./components/ProviderModal";
+import useDemoSuppliers from "./hooks/useDemoSuppliers";
+import useProviderContactsOpening from "./hooks/useProviderContactsOpening";
+import ProviderCatalogResults from "./ProviderCatalogResults";
 
 interface Props {
   businessId: string;
@@ -75,813 +41,304 @@ interface Props {
 }
 
 type ProviderSelection = ProviderEntity & { revision?: number };
+type Editor = { action: "create" } | { action: "edit" | "activity"; provider: ProviderSelection } | { action: "import" };
+const menuPaper = { sx: { ...clientEditorialTypography, minWidth: 176 } };
+const alertSx = {
+  flexWrap: { xs: "wrap", sm: "nowrap" },
+  "& .MuiAlert-message": { minWidth: 0, overflowWrap: "anywhere" },
+  "& .MuiAlert-action": { ml: { xs: 0, sm: "auto" }, alignItems: "center", width: { xs: "100%", sm: "auto" } },
+};
 
-export const ProvidersTab: FC<Props> = ({
-  businessId,
-  isCreateModalOpenDirectly = false,
-  onCloseDirectCreateModal,
-  demoLoginState,
-}) => {
+function ProviderCatalog({
+  businessId, isCreateModalOpenDirectly = false, onCloseDirectCreateModal, demoLoginState,
+}: Props) {
   const { t, i18n } = useTranslation(["business", "core", "provider_contacts"]);
   const mobile = useMediaQuery(useTheme().breakpoints.down("sm"));
   const demo = Boolean(demoLoginState);
-
+  const focusPrefix = useId();
+  const root = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const manageButton = useRef<HTMLButtonElement>(null);
+  const downloadButton = useRef<HTMLButtonElement>(null);
+  const opener = useRef<string | HTMLElement | null>(null);
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<"active" | "inactive" | null>("active");
-  const [contactsProvider, setContactsProvider] =
-    useState<ProviderEntity | null>(null);
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(50);
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [manageMenu, setManageMenu] = useState<HTMLElement | null>(null);
+  const [downloadMenu, setDownloadMenu] = useState<HTMLElement | null>(null);
+  const [rowMenu, setRowMenu] = useState<{ anchor: HTMLElement; provider: ProviderEntity; mobile: boolean } | null>(null);
+  const [contactsProvider, setContactsProvider] = useState<ProviderEntity | null>(null);
   const { Component: ProviderContacts, open: openContacts, loadingProviderId, failedProvider } =
     useProviderContactsOpening(businessId, setContactsProvider, undefined, demo);
-  const [page, setPage] = useState<number>(0);
-  const [rowsPerPage, setRowsPerPage] = useState<number>(50);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [selectedProvider, setSelectedProvider] =
-    useState<ProviderSelection | null>(null);
-  const [isBulkMode, setIsBulkMode] = useState(false);
-  const [manageMenuAnchorEl, setManageMenuAnchorEl] =
-    useState<null | HTMLElement>(null);
-  const [downloadMenuAnchorEl, setDownloadMenuAnchorEl] =
-    useState<null | HTMLElement>(null);
-
-  // 3-Dots Action Menu state
-  const [menuAnchorEl, setMenuAnchorEl] = useState<null | HTMLElement>(null);
-  const [menuProvider, setMenuProvider] = useState<ProviderEntity | null>(null);
-
-  // Confirm Dialog state
-  const [confirmToggleProvider, setConfirmToggleProvider] =
-    useState<ProviderSelection | null>(null);
 
   const active = status === null ? undefined : status === "active";
   const accountProviders = useProviders({
     page: page + 1,
     limit: rowsPerPage,
-    q: {
-      business_id_eq: businessId,
-      search: search.trim() || undefined,
-      is_active_eq: active,
-      s: "created_at desc",
-    },
+    q: { business_id_eq: businessId, search: search.trim() || undefined, is_active_eq: active, s: "created_at desc" },
   }, { enabled: !demo });
   const localProviders = useDemoSuppliers(businessId, { page: page + 1, limit: rowsPerPage, search, active }, demo);
-  const { data: providersData, isLoading, isFetching, isError, refetch } = demo ? localProviders.query : accountProviders;
-  const providers = providersData?.data ?? [];
-  const visiblePage = demo && providersData && !localProviders.query.isPlaceholderData ? providersData.meta.page - 1 : page;
-  const showInvoiceMappings = providers.some(provider => provider.use_ocr === true);
-
+  const { data, error, isLoading, isFetching, isError, refetch } = demo ? localProviders.query : accountProviders;
+  const accessDenied = isAxiosError(error) && [401, 403, 404].includes(error.response?.status ?? 0);
+  const providers = accessDenied ? [] : data?.data ?? [];
+  const visiblePage = demo && data && !localProviders.query.isPlaceholderData ? data.meta.page - 1 : page;
   const createMutation = useCreateProvider();
   const updateMutation = useUpdateProvider();
   const exportMutation = useExportProvidersCsv();
-  const isWriting = demo ? localProviders.write.isPending : createMutation.isPending || updateMutation.isPending || exportMutation.isPending;
-  const isBusy = isLoading || isFetching || isWriting;
-  const isExporting = exportMutation.isPending;
+  const isSaving = demo ? localProviders.write.isPending : createMutation.isPending || updateMutation.isPending;
+  const isBusy = isLoading || isFetching || isSaving || exportMutation.isPending;
+  const disabled = isBusy || isError || loadingProviderId !== null;
+  const selected = editor?.action === "edit" ? editor.provider : null;
+  const activity = editor?.action === "activity" ? editor.provider : null;
+  const showEditor = editor?.action === "create" || editor?.action === "edit" || isCreateModalOpenDirectly;
+  const layerBusy = isBusy || loadingProviderId !== null || Boolean(editor || showEditor || contactsProvider);
+  const triggerId = (provider: ProviderEntity, action: "contacts" | "menu") => `${focusPrefix}-${action}-${provider.id}`;
 
-  const handleDownloadCurrentView = async () => {
-    if (demo) return;
-    setDownloadMenuAnchorEl(null);
-    if (providers.length === 0) {
-      sileo.warning({
-        title: t("business:download_empty_warning"),
+  useEffect(() => {
+    if (layerBusy || !opener.current) return;
+    const frame = requestAnimationFrame(() => {
+      const surface = root.current;
+      const origin = opener.current;
+      opener.current = null;
+      if (!surface || !origin) return;
+      const { activeElement, body } = surface.ownerDocument;
+      if (activeElement && activeElement !== body && !surface.contains(activeElement) &&
+          !activeElement.closest('[role="dialog"], [role="menu"]')) return;
+      const target = typeof origin === "string" ? surface.ownerDocument.getElementById(origin) : origin;
+      if (target?.isConnected && !target.matches(":disabled, [aria-disabled='true']")) {
+        target.focus({ preventScroll: true });
+      } else {
+        heading.current?.focus();
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [layerBusy]);
+
+  // Changing the layout replaces the anchor, so dismiss and focus its replacement.
+  useEffect(() => {
+    if (rowMenu && mobile !== rowMenu.mobile) {
+      const frame = requestAnimationFrame(() => {
+        setRowMenu(null);
+        root.current?.ownerDocument.getElementById(rowMenu.anchor.id)?.focus();
       });
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [mobile, rowMenu]);
+
+  const startContacts = (provider: ProviderEntity) => {
+    if (disabled) return;
+    opener.current = triggerId(provider, "contacts");
+    void openContacts(provider);
+  };
+
+  const openManageAction = (action: "create" | "import") => {
+    opener.current = manageButton.current;
+    setManageMenu(null);
+    setEditor({ action });
+  };
+
+  const openRowAction = (action: "edit" | "activity", provider: ProviderSelection) => {
+    opener.current = triggerId(provider, "menu");
+    setRowMenu(null);
+    setEditor({ action, provider });
+  };
+
+  const closeEditor = () => {
+    setEditor(null);
+    if (isCreateModalOpenDirectly) onCloseDirectCreateModal?.();
+  };
+
+  const download = async (current: boolean) => {
+    if (disabled || demo) return;
+    setDownloadMenu(null);
+    if (current && !providers.length) {
+      sileo.warning({ title: t("business:download_empty_warning") });
       return;
     }
+    opener.current = downloadButton.current;
+    const english = i18n.language.startsWith("en");
+    const filename = current
+      ? (english ? "providers_view.csv" : "proveedores_vista.csv")
+      : (english ? "providers_all.csv" : "proveedores_todos.csv");
     try {
-      const csvContent = await exportMutation.mutateAsync({
+      const csv = await exportMutation.mutateAsync({
         business_id: businessId,
         lang: i18n.language,
-        ids: providers.map((p) => p.id),
+        ...(current ? { ids: providers.map((provider) => provider.id) } : {}),
       });
-      const filename = i18n.language?.startsWith("en")
-        ? "providers_view.csv"
-        : "proveedores_vista.csv";
-      downloadCSVFile(csvContent, filename);
+      downloadCSVFile(csv, filename);
       sileo.success({ title: t("business:download_success_title") });
-    } catch { /* Feedback belongs to the export hook. */ }
-  };
-
-  const handleDownloadAll = async () => {
-    if (demo) return;
-    setDownloadMenuAnchorEl(null);
-    try {
-      const csvData = await exportMutation.mutateAsync({
-        business_id: businessId,
-        lang: i18n.language,
-      });
-      const filename = i18n.language?.startsWith("en")
-        ? "providers_all.csv"
-        : "proveedores_todos.csv";
-      downloadCSVFile(csvData, filename);
-      sileo.success({
-        title: t("business:download_success_title"),
-      });
     } catch {
-      // Handled by onError in useExportProvidersCsv hook
+      // The export hook reports the failure.
     }
   };
 
-  const handleOpenCreate = () => {
-    setSelectedProvider(null);
-    setIsModalOpen(true);
-  };
-
-  const handleOpenEdit = (provider: ProviderEntity) => {
-    setSelectedProvider(provider);
-    setIsModalOpen(true);
-  };
-
-  const handleOpenActionMenu = (
-    event: MouseEvent<HTMLButtonElement>,
-    provider: ProviderEntity,
-  ) => {
-    setMenuAnchorEl(event.currentTarget);
-    setMenuProvider(provider);
-  };
-
-  const handleCloseActionMenu = () => {
-    setMenuAnchorEl(null);
-  };
-
-  const handleConfirmToggle = async () => {
-    if (!confirmToggleProvider) return;
+  const confirmActivity = async () => {
+    if (!activity || disabled) return;
     try {
-      const values = { is_active: !confirmToggleProvider.is_active };
-      if (demo) await localProviders.write.mutateAsync({ previous: confirmToggleProvider, values });
-      else await updateMutation.mutateAsync({ id: confirmToggleProvider.id, payload: values });
-      setConfirmToggleProvider(null);
+      const values = { is_active: !activity.is_active };
+      if (demo) await localProviders.write.mutateAsync({ previous: activity, values });
+      else await updateMutation.mutateAsync({ id: activity.id, payload: values });
+      setEditor(null);
     } catch {
-      // Do not close confirm dialog on error
+      // Preserve the confirmation and its action after a rejected write.
     }
   };
 
-  const handleFormSubmit = async (data: ProviderFormData) => {
+  const saveProvider = async (payload: ProviderFormData) => {
+    if (disabled) return;
     try {
       if (demo) {
-        const { name, tax, is_active } = data;
-        await localProviders.write.mutateAsync({ previous: selectedProvider ?? undefined, values: { name, tax, is_active } });
-      } else if (selectedProvider) {
-        await updateMutation.mutateAsync({
-          id: selectedProvider.id,
-          payload: data,
-        });
+        const { name, tax, is_active } = payload;
+        await localProviders.write.mutateAsync({ previous: selected ?? undefined, values: { name, tax, is_active } });
+      } else if (selected) {
+        await updateMutation.mutateAsync({ id: selected.id, payload });
       } else {
-        await createMutation.mutateAsync({
-          business_id: businessId,
-          ...data,
-        });
+        await createMutation.mutateAsync({ business_id: businessId, ...payload });
       }
-
-      setIsModalOpen(false);
-      setSelectedProvider(null);
-      if (onCloseDirectCreateModal) onCloseDirectCreateModal();
+      closeEditor();
     } catch {
-      // Do not close modal on error, allowing user to retry
+      // The editor keeps the draft and can retry.
     }
   };
 
-  // If bulk import view is active
-  if (!demo && isBulkMode) {
-    return (
-      <ProviderBulkImport
-        key={businessId}
-        businessId={businessId}
-        onCancel={() => setIsBulkMode(false)}
-        onSuccess={() => {
-          setIsBulkMode(false);
-          void refetch();
-        }}
-      />
-    );
-  }
+  if (editor?.action === "import") return <ProviderBulkImport
+    businessId={businessId}
+    onCancel={closeEditor}
+    onSuccess={() => { closeEditor(); void refetch(); }}
+  />;
 
-  if (contactsProvider?.business_id === businessId && ProviderContacts) {
-    return (
-        <ProviderContacts
-          key={contactsProvider.id}
-          providerId={contactsProvider.id}
-          providerName={contactsProvider.name}
-          demoBusinessId={demo ? businessId : undefined}
-          onBack={() => setContactsProvider(null)}
-        />
-    );
-  }
+  if (contactsProvider && ProviderContacts) return <ProviderContacts
+    key={contactsProvider.id}
+    providerId={contactsProvider.id}
+    providerName={contactsProvider.name}
+    demoBusinessId={demo ? businessId : undefined}
+    onBack={() => setContactsProvider(null)}
+  />;
 
-  return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-      {demoLoginState ? (
-        <Alert severity="info" action={<Button component={Link} to="/login" state={demoLoginState}>{t("auth:login_title")}</Button>}>
-          {t("business:demo_supplier_reminders_locked")}
-        </Alert>
-      ) : <ProviderVisitPreference key={businessId} businessId={businessId} />}
-      {loadingProviderId !== null && <LinearProgress aria-label={t("provider_contacts:loading")} />}
-      {failedProvider && <Alert severity="error" action={<Button variant="outlined" disabled={loadingProviderId !== null || isBusy}
-        onClick={() => { if (!isBusy) void openContacts(failedProvider); }}>{t("core:retry")}</Button>}>
-        {t("provider_contacts:load_error")}
-      </Alert>}
-      {demo ? isError && <Alert severity="error" action={<Button variant="outlined" disabled={isFetching} onClick={() => void refetch()}>{t("core:retry")}</Button>}>
-        {t(demoSupplierErrorKey(localProviders.query.error) ?? "core:demo_storage_errors.failed")}
-      </Alert> : <QueryErrorAlert
-        isError={isError}
-        isFetching={isFetching}
-        onRetry={refetch}
-      />}
-      <BusinessStatusFilter
-        layout="stacked"
-        value={status}
-        onChange={(value) => {
-          setStatus(value);
-          setPage(0);
-        }}
-        disabled={isBusy}
-      />
-      {/* Toolbar */}
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 2,
-        }}
-      >
-        <Box sx={{ width: { xs: "100%", sm: 320 } }}>
-          <InputSearch
-            value={search}
-            onChange={(val: string) => {
-              setSearch(val);
-              setPage(0);
-            }}
-            placeholder={t("business:search_providers_placeholder")}
-            fullWidth
-            disabled={isBusy}
-          />
-        </Box>
-
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            gap: 1.5,
-            flexDirection: { xs: "column", sm: "row" },
-            width: { xs: "100%", sm: "auto" },
-            "& > button": {
-              width: { xs: "100%", sm: "auto" },
-              minHeight: { xs: 44, sm: "auto" },
-            },
-          }}
-        >
-          {demo ? <Button variant="contained" startIcon={<AddIcon />} onClick={handleOpenCreate} disabled={isBusy}>
-            {t("business:add_single_provider")}
-          </Button> : <>
-          <Button
-            variant="outlined"
-            startIcon={<FileDownloadOutlinedIcon />}
-            endIcon={<KeyboardArrowDownIcon />}
-            onClick={(e) => setDownloadMenuAnchorEl(e.currentTarget)}
-            disabled={isExporting || isLoading}
-            sx={{ borderRadius: 2 }}
-            data-testid="download-providers-csv-btn"
-          >
-            {t("business:download_csv")}
-          </Button>
-
-          <Menu
-            anchorEl={downloadMenuAnchorEl}
-            open={Boolean(downloadMenuAnchorEl)}
-            onClose={() => setDownloadMenuAnchorEl(null)}
-            anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-            transformOrigin={{ vertical: "top", horizontal: "right" }}
-          >
-            <MenuItem
-              onClick={handleDownloadCurrentView}
-              data-testid="menu-download-current-view-providers"
-            >
-              <ListItemIcon>
-                <TableChartOutlinedIcon fontSize="small" />
-              </ListItemIcon>
-              <ListItemText>{t("business:download_current_view")}</ListItemText>
-            </MenuItem>
-            <MenuItem
-              onClick={handleDownloadAll}
-              data-testid="menu-download-all-providers"
-            >
-              <ListItemIcon>
-                <CloudDownloadOutlinedIcon fontSize="small" />
-              </ListItemIcon>
-              <ListItemText>{t("business:download_all_data")}</ListItemText>
-            </MenuItem>
-          </Menu>
-
-          <Button
-            variant="contained"
-            endIcon={<KeyboardArrowDownIcon />}
-            onClick={(e) => setManageMenuAnchorEl(e.currentTarget)}
-            sx={{ borderRadius: 2 }}
-            disabled={isBusy}
-            data-testid="manage-providers-btn"
-          >
-            {t("business:manage_providers")}
-          </Button>
-          <Menu
-            anchorEl={manageMenuAnchorEl}
-            open={Boolean(manageMenuAnchorEl)}
-            onClose={() => setManageMenuAnchorEl(null)}
-            anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
-            transformOrigin={{ vertical: "top", horizontal: "right" }}
-          >
-            <MenuItem
-              onClick={() => {
-                setManageMenuAnchorEl(null);
-                handleOpenCreate();
-              }}
-              data-testid="add-single-provider-menu-item"
-            >
-              <ListItemIcon>
-                <AddIcon fontSize="small" />
-              </ListItemIcon>
-              <ListItemText>{t("business:add_single_provider")}</ListItemText>
-            </MenuItem>
-            <MenuItem
-              onClick={() => {
-                setManageMenuAnchorEl(null);
-                setIsBulkMode(true);
-              }}
-              data-testid="add-bulk-providers-menu-item"
-            >
-              <ListItemIcon>
-                <CloudUploadOutlinedIcon fontSize="small" />
-              </ListItemIcon>
-              <ListItemText>{t("business:add_bulk_providers")}</ListItemText>
-            </MenuItem>
-          </Menu>
-          </>}
-        </Box>
+  return <CatalogSurface ref={root} sx={{ display: "grid", gap: 2 }}>
+    <Box component="h2" ref={heading} tabIndex={-1} sx={{
+      width: "fit-content", m: 0,
+      fontFamily: "var(--nodia-editorial-display)",
+      fontSize: "clamp(1.625rem, 1.35rem + .9vw, 2.25rem)", fontWeight: 600, lineHeight: 1.12,
+    }}>{t("business:tab_providers")}</Box>
+    {demoLoginState ? <Alert severity="info" sx={alertSx}
+      action={<Button component={Link} to="/login" state={demoLoginState}>{t("auth:login_title")}</Button>}
+    >
+      {t("business:demo_supplier_reminders_locked")}
+    </Alert> : <ProviderVisitPreference businessId={businessId} />}
+    {loadingProviderId !== null && <LinearProgress aria-label={t("provider_contacts:loading")} />}
+    {failedProvider && <Alert severity="error" sx={alertSx} action={
+      <Button disabled={disabled} onClick={() => startContacts(failedProvider)}>{t("core:retry")}</Button>
+    }>{t("provider_contacts:load_error")}</Alert>}
+    {isError && <Alert severity="error" sx={alertSx} action={
+      <Button color="inherit" disabled={isFetching} onClick={(event) => {
+        opener.current = event.currentTarget;
+        void refetch();
+      }}>{t("core:retry")}</Button>
+    }>
+      {t(demo ? (demoSupplierErrorKey(error) ?? "core:demo_storage_errors.failed") : "core:server_error_alert")}
+    </Alert>}
+    <Box sx={{
+      display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center",
+      "& .MuiOutlinedInput-root, & > button": { minHeight: 44 },
+    }}>
+      <Box sx={{ flex: { xs: "1 1 100%", md: "1 1 18rem" }, minWidth: 0 }}>
+        <InputSearch value={search} onChange={(value) => { setSearch(value); setPage(0); }}
+          placeholder={t("business:search_providers_placeholder")} fullWidth disabled={disabled} />
       </Box>
-
-      {/* Table */}
-      <Paper
-        sx={{
-          borderRadius: TABLE_PANEL_RADIUS,
-          p: { xs: 0, sm: 0 },
-          border: (theme) =>
-            mobile ? "none" : `1px solid ${theme.palette.divider}`,
-          boxShadow: "none",
-          bgcolor: mobile ? "transparent" : "background.paper",
-          overflow: "hidden",
-        }}
-      >
-        <Skeleton
-          loading={isLoading}
-          fallback={
-            <TableSkeleton
-              columns={[
-                { width: 100, header: t("business:provider_id") },
-                { header: t("business:provider_name") },
-                {
-                  width: 110,
-                  align: "center",
-                  header: t("business:provider_tax"),
-                },
-                ...(showInvoiceMappings ? [{ header: t("business:provider_fields_label") }] : []),
-                { align: "center", header: t("business:product_status") },
-                { width: 80, align: "right", header: t("core:actions") },
-              ]}
-              rows={rowsPerPage > 10 ? 10 : rowsPerPage}
-            />
-          }
-        >
-          {mobile ? (
-            <Box sx={{ display: "grid", gap: 2 }}>
-              {providers.length === 0 && !isError ? (
-                <Box sx={{ p: 2, textAlign: "center" }}>
-                  <Typography sx={{ fontWeight: 600 }}>
-                    {t("business:providers_empty_title")}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    {t("business:providers_empty_desc")}
-                  </Typography>
-                </Box>
-              ) : (
-                providers.map((prov) => (
-                  <ProviderMobileCard
-                    key={prov.id}
-                    provider={prov}
-                    disabled={isBusy || loadingProviderId !== null}
-                    onEdit={handleOpenEdit}
-                    onToggle={setConfirmToggleProvider}
-                    onContacts={provider => { if (!isBusy) void openContacts(provider); }}
-                  />
-                ))
-              )}
-            </Box>
-          ) : (
-            <TableContainer>
-              <Table>
-                <TableHead>
-                  <TableRow>
-                    <TableCell width={100}>
-                      {t("business:provider_id")}
-                    </TableCell>
-                    <TableCell>{t("business:provider_name")}</TableCell>
-                    <TableCell align="center" width={110}>
-                      {t("business:provider_tax")}
-                    </TableCell>
-                    {showInvoiceMappings && <TableCell>{t("business:provider_fields_label")}</TableCell>}
-                    <TableCell align="center">
-                      {t("business:product_status")}
-                    </TableCell>
-                    <TableCell align="right" width={80}>
-                      {t("core:actions")}
-                    </TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {!isLoading && providers.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={showInvoiceMappings ? 6 : 5} align="center" sx={{ py: 6 }}>
-                        <Typography
-                          variant="subtitle1"
-                          sx={{ fontWeight: 600, mb: 0.5 }}
-                        >
-                          {t("business:providers_empty_title")}
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary">
-                          {t("business:providers_empty_desc")}
-                        </Typography>
-                      </TableCell>
-                    </TableRow>
-                  ) : (
-                    providers.map((prov) => (
-                      <TableRow
-                        key={prov.id}
-                        hover
-                        data-testid={`provider-row-${prov.id}`}
-                      >
-                        {/* ID */}
-                        <TableCell
-                          sx={{
-                            fontFamily: "monospace",
-                            color: "text.secondary",
-                            fontSize: "0.8rem",
-                            overflowWrap: "anywhere",
-                          }}
-                        >
-                          {prov.id}
-                        </TableCell>
-
-                        {/* Name */}
-                        <TableCell sx={{ fontWeight: 600 }}>
-                          {prov.name}
-                          <Box sx={{ mt: 0.5 }}>
-                            <Button
-                              size="small"
-                              startIcon={
-                                <ContactsOutlinedIcon fontSize="small" />
-                              }
-                              loading={loadingProviderId === prov.id}
-                              disabled={isBusy || loadingProviderId !== null}
-                              onClick={() => { if (!isBusy) void openContacts(prov); }}
-                              data-testid={`provider-contacts-${prov.id}`}
-                            >
-                              {t("provider_contacts:contacts")}
-                            </Button>
-                          </Box>
-                        </TableCell>
-
-                        {/* Tax */}
-                        <TableCell align="center">
-                          <Chip
-                            size="small"
-                            variant="outlined"
-                            label={`${prov.tax ?? 19}%`}
-                            sx={{ fontWeight: 600, borderRadius: 1.5 }}
-                            data-testid={`provider-tax-chip-${prov.id}`}
-                          />
-                        </TableCell>
-
-                        {/* Fields: Structured format with support for { value, instructions } */}
-                        {showInvoiceMappings && <TableCell
-                          data-testid={`provider-fields-cell-${prov.id}`}
-                        >
-                          {prov.use_ocr === true ? (() => {
-                            const getFieldConfig = (
-                              field: unknown,
-                            ): { value: string; instructions: string } => {
-                              if (!field)
-                                return { value: "", instructions: "" };
-                              if (typeof field === "string")
-                                return { value: field, instructions: "" };
-                              if (
-                                typeof field === "object" &&
-                                field !== null &&
-                                "value" in field
-                              ) {
-                                const val = (field as Record<string, unknown>)
-                                  .value;
-                                const inst = (field as Record<string, unknown>)
-                                  .instructions;
-                                return {
-                                  value: typeof val === "string" ? val : "",
-                                  instructions:
-                                    typeof inst === "string" ? inst : "",
-                                };
-                              }
-                              return { value: "", instructions: "" };
-                            };
-
-                            const codeConfig = getFieldConfig(
-                              prov.fields?.code,
-                            );
-                            const costPriceConfig = getFieldConfig(
-                              prov.fields?.cost_price,
-                            );
-                            const costPriceTaxConfig = getFieldConfig(
-                              prov.fields?.cost_price_tax,
-                            );
-                            const packagesConfig = getFieldConfig(
-                              prov.fields?.packages,
-                            );
-                            const unitsPerPackageConfig = getFieldConfig(
-                              prov.fields?.units_per_package,
-                            );
-
-                            const renderFieldRow = (
-                              label: string,
-                              config: { value: string; instructions: string },
-                              testId: string,
-                            ) => (
-                              <Typography
-                                variant="caption"
-                                component="div"
-                                sx={{
-                                  lineHeight: 1.5,
-                                  display: "inline-flex",
-                                  alignItems: "center",
-                                  flexWrap: "wrap",
-                                }}
-                                data-testid={testId}
-                              >
-                                <Box component="span" sx={{ fontWeight: 600 }}>
-                                  {label}:
-                                </Box>{" "}
-                                <Box
-                                  component="span"
-                                  sx={{
-                                    ml: 0.5,
-                                    color: config.value
-                                      ? "text.primary"
-                                      : "text.secondary",
-                                    fontStyle: config.value
-                                      ? "normal"
-                                      : "italic",
-                                  }}
-                                >
-                                  {config.value || t("business:no_info")}
-                                </Box>
-                                {config.instructions ? (
-                                  <Tooltip
-                                    title={`${t("business:mapping_field_instructions_label")}: ${config.instructions}`}
-                                    arrow
-                                    placement="top"
-                                  >
-                                    <Box
-                                      component="span"
-                                      sx={{
-                                        display: "inline-flex",
-                                        alignItems: "center",
-                                        cursor: "help",
-                                        ml: 0.5,
-                                      }}
-                                      data-testid={`${testId}-instructions`}
-                                    >
-                                      <InfoOutlinedIcon
-                                        sx={{
-                                          fontSize: 13,
-                                          color: "info.main",
-                                        }}
-                                      />
-                                    </Box>
-                                  </Tooltip>
-                                ) : null}
-                              </Typography>
-                            );
-
-                            return (
-                              <Box
-                                sx={{
-                                  display: "flex",
-                                  flexDirection: "column",
-                                  gap: 0.25,
-                                }}
-                              >
-                                {renderFieldRow(
-                                  t("business:provider_col_code"),
-                                  codeConfig,
-                                  `provider-field-code-${prov.id}`,
-                                )}
-                                {renderFieldRow(
-                                  t("business:provider_col_cost_price"),
-                                  costPriceConfig,
-                                  `provider-field-cost-price-${prov.id}`,
-                                )}
-                                {renderFieldRow(
-                                  t("business:provider_col_cost_price_tax"),
-                                  costPriceTaxConfig,
-                                  `provider-field-cost-price-tax-${prov.id}`,
-                                )}
-                                {renderFieldRow(
-                                  t("business:provider_col_packages"),
-                                  packagesConfig,
-                                  `provider-field-packages-${prov.id}`,
-                                )}
-                                {renderFieldRow(
-                                  t("business:provider_col_units_per_package"),
-                                  unitsPerPackageConfig,
-                                  `provider-field-units-per-package-${prov.id}`,
-                                )}
-                              </Box>
-                            );
-                          })() : "—"}
-                        </TableCell>}
-
-                        {/* Status */}
-                        <TableCell align="center">
-                          <Box
-                            sx={{
-                              display: "inline-flex",
-                              alignItems: "center",
-                              gap: 1,
-                            }}
-                          >
-                            <StatusDot active={prov.is_active} />
-                            <Typography
-                              variant="caption"
-                              sx={{ fontWeight: 600 }}
-                            >
-                              {prov.is_active
-                                ? t("business:status_active")
-                                : t("business:status_inactive")}
-                            </Typography>
-                          </Box>
-                        </TableCell>
-
-                        {/* Actions Menu Trigger */}
-                        <TableCell align="right">
-                          <IconButton
-                            size="small"
-                            onClick={(e) => handleOpenActionMenu(e, prov)}
-                            disabled={isBusy}
-                            data-testid={`provider-actions-btn-${prov.id}`}
-                            aria-label={t("core:actions")}
-                          >
-                            <MoreVertIcon fontSize="small" />
-                          </IconButton>
-                        </TableCell>
-                      </TableRow>
-                    ))
-                  )}
-                </TableBody>
-              </Table>
-            </TableContainer>
-          )}
-        </Skeleton>
-        <BusinessPagination
-          component="div"
-          count={providersData?.meta?.total_items ?? providers.length}
-          page={visiblePage}
-          onPageChange={(_, newPage) => setPage(newPage)}
-          rowsPerPage={rowsPerPage}
-          onRowsPerPageChange={(e) => {
-            setRowsPerPage(parseInt(e.target.value, 10));
-            setPage(0);
-          }}
-          rowsPerPageOptions={[25, 50, 100, 150, 200]}
-          disabled={isLoading || isFetching || isBusy}
-          labelRowsPerPage={t("core:pagination.rows_per_page")}
-          labelDisplayedRows={({ from, to, count }) =>
-            `${from}–${to} ${t("core:pagination.of")} ${
-              count !== -1 ? count : `${t("core:pagination.more_than")} ${to}`
-            }`
-          }
-        />
-      </Paper>
-
-      {/* 3-Dots Actions Menu */}
-      <Menu
-        anchorEl={menuAnchorEl}
-        open={Boolean(menuAnchorEl)}
-        onClose={handleCloseActionMenu}
-        transformOrigin={{ horizontal: "right", vertical: "top" }}
-        anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
-        slotProps={{
-          paper: {
-            sx: (theme) => ({
-              borderRadius: 2,
-              minWidth: 160,
-              boxShadow: theme.shadows[3],
-              border: `1px solid ${theme.palette.divider}`,
-            }),
-          },
-          list: {
-            sx: {
-              display: "flex",
-              flexDirection: "column",
-              gap: "4px",
-              p: 1,
-            },
-          },
-        }}
-      >
-        <MenuItem
-          onClick={() => {
-            if (menuProvider) {
-              handleOpenEdit(menuProvider);
-            }
-            handleCloseActionMenu();
-          }}
-          sx={{ borderRadius: 1 }}
-          data-testid="menu-item-edit-provider"
-        >
-          <ListItemIcon>
-            <EditOutlinedIcon fontSize="small" color="primary" />
-          </ListItemIcon>
-          <ListItemText primary={t("business:action_update")} />
-        </MenuItem>
-
-        {menuProvider && (
-          <MenuItem
-            onClick={() => {
-              setConfirmToggleProvider(menuProvider);
-              handleCloseActionMenu();
-            }}
-            sx={{ borderRadius: 1 }}
-            data-testid="menu-item-toggle-provider"
-          >
-            <ListItemIcon>
-              {menuProvider.is_active ? (
-                <BlockOutlinedIcon fontSize="small" color="error" />
-              ) : (
-                <CheckCircleOutlineOutlinedIcon
-                  fontSize="small"
-                  color="success"
-                />
-              )}
-            </ListItemIcon>
-            <ListItemText
-              primary={
-                menuProvider.is_active
-                  ? t("business:action_deactivate")
-                  : t("business:action_activate")
-              }
-            />
-          </MenuItem>
-        )}
-      </Menu>
-
-      {/* Confirm Deactivate / Activate Dialog */}
-      <ConfirmDialog
-        open={Boolean(confirmToggleProvider)}
-        onClose={() => setConfirmToggleProvider(null)}
-        onCancel={() => setConfirmToggleProvider(null)}
-        onConfirm={handleConfirmToggle}
-        title={
-          confirmToggleProvider?.is_active
-            ? t("business:confirm_deactivate_provider_title")
-            : t("business:confirm_activate_provider_title")
-        }
-        message={
-          confirmToggleProvider?.is_active
-            ? t("business:confirm_deactivate_provider_message", {
-                name: confirmToggleProvider.name,
-              })
-            : t("business:confirm_activate_provider_message", {
-                name: confirmToggleProvider?.name,
-              })
-        }
-        confirmText={
-          confirmToggleProvider?.is_active
-            ? t("business:action_deactivate")
-            : t("business:action_activate")
-        }
-        cancelText={t("core:cancel")}
-        isLoading={demo ? localProviders.write.isPending : updateMutation.isPending}
-      />
-
-      {/* Create / Edit Modal */}
-      {(isModalOpen || isCreateModalOpenDirectly) && (
-        <ProviderModal
-          demo={demo}
-          open={isModalOpen || isCreateModalOpenDirectly}
-          onClose={() => {
-            setIsModalOpen(false);
-            setSelectedProvider(null);
-            if (onCloseDirectCreateModal) onCloseDirectCreateModal();
-          }}
-          onSubmit={handleFormSubmit}
-          initialData={selectedProvider}
-          isSubmitting={isBusy}
-        />
-      )}
+      <BusinessStatusFilter value={status} onChange={(value) => { setStatus(value); setPage(0); }} disabled={disabled} />
+      {!demo && <Button ref={downloadButton} id={`${focusPrefix}-download-trigger`} variant="outlined" startIcon={<FileDownloadOutlined />} endIcon={<KeyboardArrowDown />}
+        disabled={disabled} onClick={(event) => setDownloadMenu(event.currentTarget)}
+        aria-haspopup="menu" aria-expanded={Boolean(downloadMenu)}
+        aria-controls={downloadMenu ? `${focusPrefix}-downloads` : undefined}
+        sx={{ width: { xs: "100%", sm: "auto" }, ml: { sm: "auto", md: 0 } }} data-testid="download-providers-csv-btn"
+      >{t("business:download_csv")}</Button>}
+      <Button ref={manageButton} id={`${focusPrefix}-manage-trigger`} variant="contained" startIcon={demo ? <AddOutlined /> : undefined}
+        endIcon={demo ? undefined : <KeyboardArrowDown />} disabled={disabled}
+        aria-haspopup={demo ? undefined : "menu"} aria-expanded={demo ? undefined : Boolean(manageMenu)}
+        aria-controls={manageMenu ? `${focusPrefix}-manage` : undefined}
+        onClick={(event) => demo ? openManageAction("create") : setManageMenu(event.currentTarget)}
+        sx={{ width: { xs: "100%", sm: "auto" }, ml: demo ? { sm: "auto", md: 0 } : 0 }} data-testid="manage-providers-btn"
+      >{t(demo ? "business:add_single_provider" : "business:manage_providers")}</Button>
     </Box>
-  );
-};
+    <CatalogResults aria-busy={isLoading || isFetching}>
+      {isFetching && !isLoading && <LinearProgress sx={{ position: "absolute", insetInline: 0, top: 0, zIndex: 2 }} />}
+      <Skeleton loading={isLoading} fallback={mobile ? <Stack spacing={1.5} sx={{ py: 1.5 }}>
+        <BusinessCardSkeleton /><BusinessCardSkeleton />
+      </Stack> : <Box sx={{ overflow: "hidden" }}><TableSkeleton columns={[
+        { header: t("business:provider_name") }, { width: 100, header: t("business:provider_id") },
+        { width: 110, align: "right", header: t("business:provider_tax") }, { width: 80, align: "right", header: t("core:actions") },
+      ]} rows={Math.min(rowsPerPage, 10)} /></Box>}>
+        {providers.length ? <ProviderCatalogResults
+          providers={providers} mobile={mobile} disabled={disabled} loadingContactId={loadingProviderId}
+          triggerId={triggerId} menuId={`${focusPrefix}-row-menu`} openMenuProviderId={rowMenu?.provider.id}
+          onContacts={startContacts}
+          onMenu={(event: MouseEvent<HTMLButtonElement>, provider) => setRowMenu({ anchor: event.currentTarget, provider, mobile })}
+        /> : !isError && <Box sx={{ py: 4, textAlign: "center" }}>
+          <Typography sx={{ fontWeight: 600 }}>{t("business:providers_empty_title")}</Typography>
+          <Typography variant="body2" color="text.secondary">{t("business:providers_empty_desc")}</Typography>
+        </Box>}
+      </Skeleton>
+      {!accessDenied && (providers.length > 0 || Boolean(data?.meta.total_items)) && <BusinessPagination
+        component="div" count={data?.meta.total_items ?? providers.length} page={visiblePage}
+        onPageChange={(_, nextPage) => setPage(nextPage)}
+        rowsPerPage={rowsPerPage} onRowsPerPageChange={(event) => { setRowsPerPage(Number(event.target.value)); setPage(0); }}
+        rowsPerPageOptions={[25, 50, 100, 150, 200]} disabled={disabled}
+        labelRowsPerPage={t("core:pagination.rows_per_page")}
+        labelDisplayedRows={({ from, to, count }) => `${from}–${to} ${t("core:pagination.of")} ${count !== -1 ? count : `${t("core:pagination.more_than")} ${to}`}`}
+      />}
+    </CatalogResults>
+    <Menu anchorEl={downloadMenu} open={Boolean(downloadMenu)} onClose={() => setDownloadMenu(null)}
+      anchorOrigin={{ vertical: "bottom", horizontal: "right" }} transformOrigin={{ vertical: "top", horizontal: "right" }}
+      slotProps={{ paper: menuPaper, list: { id: `${focusPrefix}-downloads`, "aria-labelledby": `${focusPrefix}-download-trigger` } }}>
+      <MenuItem disabled={disabled} onClick={() => void download(true)} data-testid="menu-download-current-view-providers">
+        <ListItemIcon><TableChartOutlined fontSize="small" /></ListItemIcon>
+        <ListItemText>{t("business:download_current_view")}</ListItemText>
+      </MenuItem>
+      <MenuItem disabled={disabled} onClick={() => void download(false)} data-testid="menu-download-all-providers">
+        <ListItemIcon><CloudDownloadOutlined fontSize="small" /></ListItemIcon>
+        <ListItemText>{t("business:download_all_data")}</ListItemText>
+      </MenuItem>
+    </Menu>
+    <Menu anchorEl={manageMenu} open={Boolean(manageMenu)} onClose={() => setManageMenu(null)}
+      anchorOrigin={{ vertical: "bottom", horizontal: "right" }} transformOrigin={{ vertical: "top", horizontal: "right" }}
+      slotProps={{ paper: menuPaper, list: { id: `${focusPrefix}-manage`, "aria-labelledby": `${focusPrefix}-manage-trigger` } }}>
+      <MenuItem disabled={disabled} onClick={() => openManageAction("create")} data-testid="add-single-provider-menu-item">
+        <ListItemIcon><AddOutlined fontSize="small" /></ListItemIcon>
+        <ListItemText>{t("business:add_single_provider")}</ListItemText>
+      </MenuItem>
+      <MenuItem disabled={disabled} onClick={() => openManageAction("import")} data-testid="add-bulk-providers-menu-item">
+        <ListItemIcon><CloudUploadOutlined fontSize="small" /></ListItemIcon>
+        <ListItemText>{t("business:add_bulk_providers")}</ListItemText>
+      </MenuItem>
+    </Menu>
+    <Menu anchorEl={rowMenu?.anchor} open={rowMenu?.mobile === mobile} onClose={() => setRowMenu(null)}
+      anchorOrigin={{ vertical: "bottom", horizontal: "right" }} transformOrigin={{ vertical: "top", horizontal: "right" }}
+      slotProps={{ paper: menuPaper, list: { id: `${focusPrefix}-row-menu`, "aria-labelledby": rowMenu?.anchor.id } }}>
+      <MenuItem disabled={disabled} onClick={() => rowMenu && openRowAction("edit", rowMenu.provider)} data-testid="menu-item-edit-provider">
+        <ListItemIcon><EditOutlined fontSize="small" /></ListItemIcon>
+        <ListItemText>{t("business:action_update")}</ListItemText>
+      </MenuItem>
+      <MenuItem disabled={disabled} onClick={() => rowMenu && openRowAction("activity", rowMenu.provider)} data-testid="menu-item-toggle-provider">
+        <ListItemIcon>{rowMenu?.provider.is_active ? <BlockOutlined fontSize="small" color="error" /> : <CheckCircleOutlineOutlined fontSize="small" color="success" />}</ListItemIcon>
+        <ListItemText>{t(rowMenu?.provider.is_active ? "business:action_deactivate" : "business:action_activate")}</ListItemText>
+      </MenuItem>
+    </Menu>
+    {activity && <ConfirmDialog open autoFocusCancel closeOnEscape onClose={closeEditor} onConfirm={confirmActivity}
+      title={t(activity.is_active ? "business:confirm_deactivate_provider_title" : "business:confirm_activate_provider_title")}
+      message={t(activity.is_active ? "business:confirm_deactivate_provider_message" : "business:confirm_activate_provider_message", { name: activity.name })}
+      confirmText={t(activity.is_active ? "business:action_deactivate" : "business:action_activate")}
+      confirmDisabled={disabled} isLoading={isSaving}
+    />}
+    {showEditor && <ProviderModal demo={demo} open onClose={closeEditor} onSubmit={saveProvider} initialData={selected} isSubmitting={disabled} />}
+  </CatalogSurface>;
+}
+
+export function ProvidersTab(props: Props) {
+  return <EditorialThemeProvider><ProviderCatalog key={props.businessId} {...props} /></EditorialThemeProvider>;
+}
 
 export default ProvidersTab;

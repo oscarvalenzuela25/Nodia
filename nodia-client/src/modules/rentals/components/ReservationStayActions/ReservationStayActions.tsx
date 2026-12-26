@@ -77,6 +77,8 @@ export default function ReservationStayActions({
       }}
       isLoading={busy}
       confirmDisabled={disabled}
+      autoFocusCancel
+      closeOnEscape
       disableEscapeKeyDown={busy}
       title={actionLabel}
       confirmText={actionLabel}
@@ -88,7 +90,11 @@ export default function ReservationStayActions({
       <Information>
         <StaySchedule>
           <dt>{t(starting ? "rental:check_in_on" : "rental:check_out_on")}</dt>
-          <dd>{formatRentalInstant(scheduledAt, property.timezone, i18n.language)}</dd>
+          <dd>
+            <time dateTime={scheduledAt}>
+              {formatRentalInstant(scheduledAt, property.timezone, i18n.language)}
+            </time>
+          </dd>
           <dd>{property.timezone}</dd>
         </StaySchedule>
         <Typography variant="body2" color="text.secondary">

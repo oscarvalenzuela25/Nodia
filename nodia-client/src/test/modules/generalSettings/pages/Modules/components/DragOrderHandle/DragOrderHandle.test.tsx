@@ -11,9 +11,14 @@ describe("DragOrderHandle", () => {
     try {
       const view = render(<DragOrderHandle item={item} disabled={false} bindings={bindings} />);
       const button = screen.getByRole("button", { name: "Arrastrar Example group" });
+      expect(button.id).toBe("modules-order-group-1");
+      expect(button).toHaveAccessibleDescription(/Escape cancela el arrastre/);
+      expect(button).not.toHaveAttribute("title");
       view.rerender(<DragOrderHandle item={item} disabled={false} dragging bindings={bindings} />);
+      expect(button).toHaveAttribute("data-dragging", "true");
       view.rerender(<DragOrderHandle item={item} disabled={false} dragging={false} bindings={bindings} />);
       expect(button).toBeEnabled();
+      expect(button).not.toHaveAttribute("data-dragging");
       expect(error).not.toHaveBeenCalled();
     } finally { error.mockRestore(); }
   });

@@ -5,7 +5,6 @@ import {
   Button,
   IconButton,
   LinearProgress,
-  Paper,
   TablePagination,
   Tooltip,
   Typography,
@@ -15,7 +14,6 @@ import CloseOutlined from "@mui/icons-material/CloseOutlined";
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import CheckCircleOutlineOutlined from "@mui/icons-material/CheckCircleOutlineOutlined";
-import { visuallyHidden } from "@mui/utils";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { Skeleton } from "boneyard-js/react";
@@ -37,6 +35,8 @@ import {
   useCashMutation,
 } from "../../../../../infrastructure/useCashServices";
 import { CashCategoryFields } from "./CashEditorFields";
+import { CashMutationFeedback } from "./CashMutationFeedback";
+import { useCashCommandFocus } from "./useCashCommandFocus";
 import { StatusDot } from "../../../styles";
 import {
   categoryFields,
@@ -46,6 +46,8 @@ import {
 } from "./fields";
 import {
   CategoryDrawer,
+  CategoryList,
+  CategoryRow,
   CategoryRowActions,
   CategoryRowHeader,
   CategoryRowTitle,
@@ -61,6 +63,7 @@ type View =
   | { kind: "edit"; category: CashCategory }
   | { kind: "activity"; category: CashCategory; active: boolean };
 type Props = { scope: CashScope; open: boolean; onClose: () => void; disabled?: boolean };
+type RowFocus = { kind: "edit" | "activity"; categoryId: string };
 
 const pageSize = 10;
 const initialFields: CategoryFields = { name: "", description: "", is_active: true };
@@ -81,8 +84,9 @@ export function CashCategoryDrawer({ scope, open, onClose, disabled = false }: P
   const [latest, setLatest] = useState<CashCategory>();
   const reviewAttempt = useRef(0);
   const activityButtons = useRef(new Map<string, HTMLButtonElement>());
+  const editButtons = useRef(new Map<string, HTMLButtonElement>());
   const addButton = useRef<HTMLButtonElement>(null);
-  const activityFocus = useRef<{ categoryId?: string } | null>(null);
+  const returnFocus = useRef<RowFocus | "add" | null>(null);
   const form = useForm<CategoryFields>({
     resolver: zodResolver(categoryFields),
     defaultValues: initialFields,
@@ -101,6 +105,7 @@ export function CashCategoryDrawer({ scope, open, onClose, disabled = false }: P
   );
   const details = useCashCategory(scope, base?.id, false);
   const mutation = useCashMutation(scope);
+  const rememberFocus = useCashCommandFocus(mutation.busy);
   const locked = mutation.busy || mutation.pending;
   const conflict = isCashVersionConflict(mutation.outcome);
   const listBusy = query.isFetching || mutation.busy || disabled;
@@ -108,11 +113,12 @@ export function CashCategoryDrawer({ scope, open, onClose, disabled = false }: P
   const lastPage = Math.max(0, (query.data?.meta.total_pages ?? 1) - 1);
 
   useEffect(() => {
-    const request = activityFocus.current;
+    const request = returnFocus.current;
     if (!open || view.kind !== "list" || listBusy || !request) return;
     const frame = requestAnimationFrame(() => {
-      const trigger = request.categoryId ? activityButtons.current.get(request.categoryId) : undefined;
-      activityFocus.current = null;
+      const buttons = request !== "add" && (request.kind === "edit" ? editButtons : activityButtons);
+      const trigger = request !== "add" && buttons ? buttons.current.get(request.categoryId) : undefined;
+      returnFocus.current = null;
       const target = trigger?.isConnected && !trigger.disabled ? trigger : addButton.current;
       target?.focus({ preventScroll: true });
     });
@@ -140,13 +146,13 @@ export function CashCategoryDrawer({ scope, open, onClose, disabled = false }: P
   const back = () => {
     if (locked || view.kind === "activity") return;
     if (view.kind === "list") {
-      activityFocus.current = null;
+      returnFocus.current = null;
       onClose();
-    } else showView({ kind: "list" });
+    } else closeEditor(view.kind === "edit" ? { kind: "edit", categoryId: view.category.id } : "add");
   };
 
-  const closeActivity = (categoryId?: string) => {
-    activityFocus.current = { categoryId };
+  const closeEditor = (destination: RowFocus | "add") => {
+    returnFocus.current = destination;
     showView({ kind: "list" });
   };
 
@@ -155,15 +161,18 @@ export function CashCategoryDrawer({ scope, open, onClose, disabled = false }: P
       outcome?.status === "committed" &&
       (outcome.operation === "category_create" || outcome.operation === "category_update")
     ) {
-      if (view.kind === "activity") {
-        const remainsInFilter = status === "all" || (status === "active") === outcome.result.category.is_active;
-        closeActivity(remainsInFilter ? view.category.id : undefined);
-      } else showView({ kind: "list" });
+      const remainsInFilter = status === "all" || (status === "active") === outcome.result.category.is_active;
+      closeEditor(
+        remainsInFilter && (view.kind === "edit" || view.kind === "activity")
+          ? { kind: view.kind, categoryId: view.category.id }
+          : "add",
+      );
     }
   };
 
   const save = async (fields: CategoryFields) => {
     if (locked || conflict || disabled) return;
+    rememberFocus();
     if (view.kind === "create") {
       accept(await mutation.submit({ operation: "category_create", fields }));
     } else if (view.kind === "edit") {
@@ -180,6 +189,7 @@ export function CashCategoryDrawer({ scope, open, onClose, disabled = false }: P
 
   const updateActivity = async () => {
     if (view.kind !== "activity" || mutation.busy || conflict || disabled) return;
+    rememberFocus();
     if (mutation.pending) {
       accept(await mutation.retry());
       return;
@@ -216,6 +226,13 @@ export function CashCategoryDrawer({ scope, open, onClose, disabled = false }: P
       : view.kind === "edit"
         ? "business:cash.category_edit"
         : "business:cash.categories";
+  const activityTitle = t(view.kind === "activity" && view.active ? "business:cash.activate" : "business:cash.deactivate");
+  const receiptNotice = (
+    <CashMutationFeedback
+      outcome={mutation.outcome}
+      operationLabel={view.kind === "activity" ? activityTitle : t(titleKey)}
+    />
+  );
   const conflictNotice = conflict && (
     <Alert severity="warning">
       {t("business:cash_version_conflict")}
@@ -314,31 +331,32 @@ export function CashCategoryDrawer({ scope, open, onClose, disabled = false }: P
               }
             >
               {query.data?.data.length ? (
-                <Box component="ul" sx={{ listStyle: "none", m: 0, p: 0, display: "grid", gap: 1 }}>
+                <CategoryList>
                   {query.data.data.map((entry) => {
                     const editLabel = t("business:cash.edit");
                     const activityLabel = t(entry.is_active ? "business:cash.deactivate" : "business:cash.activate");
                     return (
-                      <Paper
-                        component="li"
-                        variant="outlined"
-                        key={entry.id}
-                        sx={{ p: 1.5, minWidth: 0 }}
-                      >
+                      <CategoryRow key={entry.id}>
                         <CategoryRowHeader>
                           <CategoryRowTitle>
                             <StatusDot active={entry.is_active} aria-hidden="true" sx={{ flexShrink: 0 }} />
-                            <Box component="span" sx={visuallyHidden}>
-                              {t(entry.is_active ? "business:status_active" : "business:status_inactive")}
+                            <Box sx={{ minWidth: 0 }}>
+                              <Typography component="h3" variant="subtitle2" sx={{ fontWeight: 700 }}>
+                                {entry.name}
+                              </Typography>
+                              <Typography component="span" variant="caption" color="text.secondary">
+                                {t(entry.is_active ? "business:status_active" : "business:status_inactive")}
+                              </Typography>
                             </Box>
-                            <Typography component="h3" variant="subtitle2" sx={{ fontWeight: 700, minWidth: 0 }}>
-                              {entry.name}
-                            </Typography>
                           </CategoryRowTitle>
                           <CategoryRowActions role="group" aria-label={entry.name}>
                             <Tooltip title={editLabel}>
                               <span>
                                 <IconButton
+                                  ref={(button) => {
+                                    if (button) editButtons.current.set(entry.id, button);
+                                    else editButtons.current.delete(entry.id);
+                                  }}
                                   color="primary"
                                   aria-label={editLabel}
                                   disabled={listBusy}
@@ -375,10 +393,10 @@ export function CashCategoryDrawer({ scope, open, onClose, disabled = false }: P
                             {entry.description}
                           </Typography>
                         )}
-                      </Paper>
+                      </CategoryRow>
                     );
                   })}
-                </Box>
+                </CategoryList>
               ) : query.data && !query.isError ? (
                 <Typography variant="body2" color="text.secondary" align="center">
                   {t("business:cash.category_empty")}
@@ -408,6 +426,7 @@ export function CashCategoryDrawer({ scope, open, onClose, disabled = false }: P
         <>
           <DrawerBody>
             {conflictNotice}
+            {receiptNotice}
             <EditorForm
               id={formId}
               onSubmit={(event) => {
@@ -431,7 +450,10 @@ export function CashCategoryDrawer({ scope, open, onClose, disabled = false }: P
               type={mutation.pending ? "button" : "submit"}
               form={formId}
               disabled={mutation.busy || conflict || disabled}
-              onClick={mutation.pending ? () => { void mutation.retry().then(accept); } : undefined}
+              onClick={mutation.pending ? () => {
+                rememberFocus();
+                void mutation.retry().then(accept);
+              } : undefined}
             >
               {t("core:save")}
             </Button>
@@ -441,20 +463,25 @@ export function CashCategoryDrawer({ scope, open, onClose, disabled = false }: P
       {open && view.kind === "activity" && (
         <ConfirmDialog
           open
-          title={t(view.active ? "business:cash.activate" : "business:cash.deactivate")}
+          title={activityTitle}
           message={t(
             view.active ? "business:cash.category_activate_message" : "business:cash.category_deactivate_message",
             { name: view.category.name },
           )}
-          confirmText={t(view.active ? "business:cash.activate" : "business:cash.deactivate")}
+          confirmText={activityTitle}
           onConfirm={updateActivity}
-          onClose={() => closeActivity(view.category.id)}
+          onClose={() => {
+            if (!locked && !details.isFetching) closeEditor({ kind: "activity", categoryId: view.category.id });
+          }}
           isLoading={mutation.busy || details.isFetching}
           cancelDisabled={mutation.pending}
           showCloseButton={!mutation.pending}
           confirmDisabled={conflict || disabled}
+          autoFocusCancel
+          closeOnEscape
         >
           {conflictNotice}
+          {receiptNotice}
         </ConfirmDialog>
       )}
     </CategoryDrawer>

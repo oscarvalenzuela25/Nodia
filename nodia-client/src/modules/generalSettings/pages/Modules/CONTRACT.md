@@ -121,6 +121,14 @@ Ampliación de arrastre, 2026-10-25: pruebas atómicas de hook/asa y rotación/C
 
 En xs se usan MobileRecordCard; desde sm, tablas. Se comparten consultas, paginado y acciones. Menú Eliminar con trash/error.main y ConfirmDialog; cancelación no hace petición. Error conserva modal y target con Alert y toast traducido; éxito cierra, notifica y revalida listas/contexto (y usuarios al borrar módulo). Revalidación conserva información y bloquea controles. Ver DESIGN.md 9.6.
 
+El bloque editorial C4 activa la tipografía y las capas compartidas en
+`/modules`. El foco del asa sigue el ID confirmado después de ubicar el
+registro, incluso al cambiar de representación. El selector de ruta de
+Client conserva el destino del módulo y excluye colisiones con el catálogo
+vigente. El contrato de escritura del servidor carece de una restricción
+global de unicidad para `link`.
+[QA C4](../../../../../../docs/evidence/nodia-client-editorial-modules-20261225.md).
+
 ## Verificación reproducible
 
 - Server: casos de uso `delete-module*.use-case.spec.ts`; `npm run test:modules:integration` usa PostgreSQL temporal en Docker y controladores/casos de uso reales, sin escribir en la BD configurada. Su guard de prueba comprueba una frontera sintética; no sustituye auditoría del sistema de login.

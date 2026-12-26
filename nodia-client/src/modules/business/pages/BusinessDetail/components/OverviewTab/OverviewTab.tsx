@@ -1,66 +1,21 @@
-import { InvoiceMobileCard } from "../../../../components/BusinessMobileCards/BusinessMobileCards";
-import { TABLE_PANEL_RADIUS } from "../../../../../../theme/tablePanel";
-import { useMediaQuery, useTheme } from "@mui/material";
-import type { FC, MouseEvent } from "react";
-import { useState, useMemo } from "react";
+import type { FC } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  Box,
-  Button,
-  Chip,
-  Grid,
-  IconButton,
-  LinearProgress,
-  ListItemIcon,
-  ListItemText,
-  Menu,
-  MenuItem,
-  Paper,
-  Select,
-  Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
-  Tooltip,
-  Typography,
-} from "@mui/material";
-import { alpha } from "@mui/material/styles";
-import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
-import StorefrontOutlinedIcon from "@mui/icons-material/StorefrontOutlined";
-import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
-import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
-import VisibilityOutlinedIcon from "@mui/icons-material/VisibilityOutlined";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import MoreVertIcon from "@mui/icons-material/MoreVert";
-import { sileo } from "sileo";
-
-import {
-  useProducts,
-  useProductAvailability,
-  useProviders,
-  useInvoices,
-} from "../../../../infrastructure/useServices";
-import type { InvoiceEntity } from "../../../../infrastructure/types";
-import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
+import { Box, Button, Chip, Grid, LinearProgress, MenuItem, Select, Typography } from "@mui/material";
+import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
+import StorefrontOutlined from "@mui/icons-material/StorefrontOutlined";
+import AddOutlined from "@mui/icons-material/AddOutlined";
 import { Skeleton } from "boneyard-js/react";
-import { KpiCardSkeleton, TableSkeleton } from "../../../../../../components/skeletons";
-import InvoicePreviewModal from "../InvoicesTab/components/InvoicePreviewModal/InvoicePreviewModal";
+import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
+import { KpiCardSkeleton } from "../../../../../../components/skeletons";
+import { cashToday } from "../../../../infrastructure/cashValues";
+import { useInvoices, useProductAvailability, useProducts, useProviders } from "../../../../infrastructure/useServices";
+import type { InvoiceEntity } from "../../../../infrastructure/types";
+import { ScrollablePanelContent } from "../../styles";
 import CashMonthlyCards from "./CashMonthlyCards";
-import {
-  KpiCard,
-  KpiTop,
-  KpiLabel,
-  KpiTitle,
-  KpiValue,
-  SectionCard,
-  SectionHeader,
-  SectionTitle,
-  ScrollablePanelContent,
-  StatusDot,
-} from "../../styles";
+import RecentInvoices from "./RecentInvoices";
+import { formatOverviewMonth, isOverviewScopeError, overviewLocale } from "./overviewValues";
+import { Indicator, IndicatorValue, OverviewCaption, OverviewHeader, OverviewHeading, OverviewPanel } from "./styles";
 
 interface Props {
   businessId: string;
@@ -70,258 +25,166 @@ interface Props {
   onOpenNewInvoice?: () => void;
 }
 
+function invoiceMonth(invoice: InvoiceEntity): string | undefined {
+  const value = invoice.data?.issue_date || invoice.created_at;
+  if (typeof value !== "string" || !value) return;
+  const isoMonth = /^(\d{4}-(?:0[1-9]|1[0-2]))-\d{2}/.exec(value)?.[1];
+  if (isoMonth) return isoMonth;
+  const parsed = new Date(value);
+  if (Number.isFinite(parsed.valueOf())) return cashToday(parsed.valueOf()).slice(0, 7);
+}
+
+const isCount = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+
 export const OverviewTab: FC<Props> = ({
   businessId,
   onOpenInvoices,
+  onOpenNewProvider,
+  onOpenNewProduct,
   onOpenNewInvoice,
 }) => {
   const { t, i18n } = useTranslation(["business", "core"]);
-  const mobile = useMediaQuery(useTheme().breakpoints.down("sm"));
+  const locale = overviewLocale(i18n.resolvedLanguage ?? i18n.language);
+  const [currentMonth] = useState(() => cashToday().slice(0, 7));
+  const [selectedMonth, setSelectedMonth] = useState(currentMonth);
   const availability = useProductAvailability(businessId);
+  const products = useProducts({ limit: 1, q: { business_id_eq: businessId, s: "created_at desc" } });
+  const providers = useProviders({ all: true, q: { business_id_eq: businessId, s: "created_at desc" } });
+  const invoices = useInvoices({ all: true, q: { business_id_eq: businessId, s: "created_at desc" } });
 
-  const { data: productsData, isLoading: isLoadingProducts, isError: productsError, isFetching: productsFetching, refetch: refetchProducts } = useProducts({
-    limit: 1,
-    q: {
-      business_id_eq: businessId,
-      s: "created_at desc",
-    },
-  });
-  const { data: providersData, isLoading: isLoadingProviders, isError: providersError, isFetching: providersFetching, refetch: refetchProviders } = useProviders({
-    all: true,
-    q: {
-      business_id_eq: businessId,
-      s: "created_at desc",
-    },
-  });
-  const { data: invoicesData, isLoading: isLoadingInvoices, isError: invoicesError, isFetching: invoicesFetching, refetch: refetchInvoices } = useInvoices({
-    all: true,
-    q: {
-      business_id_eq: businessId,
-      s: "created_at desc",
-    },
-  });
+  const productData = isOverviewScopeError(products.error) ? undefined : products.data;
+  const providerData = isOverviewScopeError(providers.error) ? undefined : providers.data;
+  const invoiceData = isOverviewScopeError(invoices.error) ? undefined : invoices.data;
+  const stock = isOverviewScopeError(availability.error) ? undefined : availability.data;
+  const productCount = productData?.meta?.total_items;
+  const hasProductCount = typeof productCount === "number" && Number.isSafeInteger(productCount) &&
+    productCount >= 0 && Array.isArray(productData?.data) &&
+    productData.data.every((product) => product?.business_id === businessId);
+  const providerRecords = Array.isArray(providerData?.data)
+    ? providerData.data.filter((provider) => provider?.business_id === businessId)
+    : [];
+  const activeProviders = providerRecords.filter((provider) => provider.is_active);
+  const inactiveCount = providerRecords.filter((provider) => !provider.is_active).length;
+  const providersComplete = Array.isArray(providerData?.data) &&
+    providerData.data.length === providerRecords.length &&
+    providerData.meta?.total_items === providerRecords.length;
+  const invoicesComplete = Array.isArray(invoiceData?.data) &&
+    invoiceData.meta?.total_items === invoiceData.data.length &&
+    invoiceData.data.every((invoice) => invoice?.business_id === businessId);
 
-  const recentQuery = useInvoices({
-    page: 1,
-    limit: 10,
-    q: { business_id_eq: businessId, is_active_eq: true, s: "created_at desc" },
-  });
-
-  const isLoadingOverview = isLoadingProducts || isLoadingProviders || isLoadingInvoices;
-
-  const providers = useMemo(() => providersData?.data ?? [], [providersData?.data]);
-  const invoices = useMemo(() => invoicesData?.data ?? [], [invoicesData?.data]);
-  const recentInvoices = useMemo(() => (recentQuery.data?.data ?? []).filter((invoice) => invoice.is_active).slice(0, 10), [recentQuery.data?.data]);
-  const productsComplete = !productsError && !!productsData;
-  const providersComplete = !providersError && !!providersData && (providersData.meta?.total_items ?? 0) <= providers.length;
-  const invoicesComplete = !invoicesError && !!invoicesData && (invoicesData.meta?.total_items ?? 0) <= invoices.length;
-  const isFetchingOverview = productsFetching || providersFetching || invoicesFetching;
-
-  // Actions and preview modal state for invoices
-  const [previewInvoice, setPreviewInvoice] = useState<InvoiceEntity | null>(null);
-  const [actionMenuAnchorEl, setActionMenuAnchorEl] = useState<null | HTMLElement>(null);
-  const [menuInvoice, setMenuInvoice] = useState<InvoiceEntity | null>(null);
-
-  const handleOpenActionMenu = (e: MouseEvent<HTMLElement>, inv: InvoiceEntity) => {
-    e.stopPropagation();
-    setActionMenuAnchorEl(e.currentTarget);
-    setMenuInvoice(inv);
-  };
-
-  const handleCloseActionMenu = () => {
-    setActionMenuAnchorEl(null);
-    setMenuInvoice(null);
-  };
-
-  const handleCopyPath = async (path?: string) => {
-    if (!path) return;
-    try {
-      await navigator.clipboard.writeText(path);
-      sileo.success({
-        title: t("business:invoice_path_copied_toast"),
-        description: path,
-      });
-    } catch {
-      sileo.error({ title: t("core:server_error_toast") });
+  // Aggregate across the exact invoice query and keep the selected civil month after a revalidation.
+  const monthlyInvoices = useMemo(() => {
+    const amounts = new Map<string, bigint | null>();
+    for (const invoice of Array.isArray(invoiceData?.data) ? invoiceData.data : []) {
+      if (invoice?.business_id !== businessId) continue;
+      const month = invoiceMonth(invoice);
+      if (!month) continue;
+      const accumulated = amounts.get(month);
+      amounts.set(month, accumulated === null || !Number.isSafeInteger(invoice.total_amount)
+        ? null
+        : (accumulated ?? 0n) + BigInt(invoice.total_amount));
+    }
+    return amounts;
+  }, [businessId, invoiceData]);
+  const availableMonths = [...new Set([currentMonth, selectedMonth, ...monthlyInvoices.keys()])].sort().reverse();
+  const selectedAmount = monthlyInvoices.get(selectedMonth);
+  const hasInvoiceTotal = invoicesComplete && selectedAmount !== null;
+  const inStock = stock?.in_stock;
+  const outOfStock = stock?.out_of_stock;
+  const untracked = stock?.untracked;
+  const hasStock = isCount(inStock) && isCount(outOfStock) && isCount(untracked);
+  const loadingSummary = products.isLoading || providers.isLoading || invoices.isLoading;
+  const refreshingSummary = products.isFetching || providers.isFetching || invoices.isFetching || availability.isFetching;
+  const summaryError = products.isError || providers.isError || invoices.isError || availability.isError;
+  const retrySummary = () => {
+    for (const query of [products, providers, invoices, availability]) {
+      if (query.isError) void query.refetch({ cancelRefetch: false });
     }
   };
-
-  const formatDate = (dateStr?: string) => {
-    if (!dateStr) return "-";
-    try {
-      const match = String(dateStr).match(/^(\d{4})-(\d{2})-(\d{2})/);
-      if (match) {
-        const [, y, m, d] = match;
-        return i18n.language.startsWith("en") ? `${m}/${d}/${y}` : `${d}/${m}/${y}`;
-      }
-      const d = new Date(dateStr);
-      if (isNaN(d.getTime())) return "-";
-      const locale = i18n.language.startsWith("en") ? "en-US" : "es-CL";
-      return d.toLocaleDateString(locale, {
-        day: "2-digit",
-        month: "2-digit",
-        year: "numeric",
-      });
-    } catch {
-      return "-";
-    }
-  };
-
-  // Metrics calculation
-  const totalProducts = productsData?.meta?.total_items ?? 0;
-  const activeProvidersList = providers.filter((p) => p.is_active);
-  const activeProviders = activeProvidersList.length;
-  const inactiveProviders = providers.filter((p) => !p.is_active).length;
-
-  const formatMonthLabel = (monthKey: string, lang: string): string => {
-    const [yearStr, monthStr] = monthKey.split("-");
-    const year = parseInt(yearStr, 10);
-    const month = parseInt(monthStr, 10) - 1;
-    const d = new Date(year, month, 1);
-    const locale = lang.startsWith("en") ? "en-US" : "es-CL";
-    const formatted = new Intl.DateTimeFormat(locale, {
-      month: "long",
-      year: "numeric",
-    }).format(d);
-    return formatted.charAt(0).toUpperCase() + formatted.slice(1);
-  };
-
-  const currentMonthKey = useMemo(() => {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, "0");
-    return `${y}-${m}`;
-  }, []);
-
-  const [selectedMonth, setSelectedMonth] = useState<string>(currentMonthKey);
-
-  const availableMonths = useMemo(() => {
-    const monthsSet = new Set<string>();
-    monthsSet.add(currentMonthKey);
-    invoices.forEach((inv) => {
-      const dateStr = inv.data?.issue_date || inv.created_at;
-      if (dateStr) {
-        const match = String(dateStr).match(/^(\d{4})-(\d{2})/);
-        if (match) {
-          monthsSet.add(`${match[1]}-${match[2]}`);
-        }
-      }
-    });
-    return Array.from(monthsSet).sort().reverse();
-  }, [invoices, currentMonthKey]);
-
-  const selectedMonthInvoiced = useMemo(() => {
-    return invoices
-      .filter((inv) => {
-        const dateStr = inv.data?.issue_date || inv.created_at;
-        if (!dateStr) return false;
-        const match = String(dateStr).match(/^(\d{4})-(\d{2})/);
-        if (match) {
-          return `${match[1]}-${match[2]}` === selectedMonth;
-        }
-        const d = new Date(dateStr);
-        if (isNaN(d.getTime())) return false;
-        const y = d.getFullYear();
-        const m = String(d.getMonth() + 1).padStart(2, "0");
-        return `${y}-${m}` === selectedMonth;
-      })
-      .reduce((acc, inv) => acc + Number(inv.total_amount || 0), 0);
-  }, [invoices, selectedMonth]);
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
-      <QueryErrorAlert isError={productsError || providersError || invoicesError} isFetching={isFetchingOverview}
-        onRetry={() => Promise.all([refetchProducts(), refetchProviders(), refetchInvoices()])} />
-      {isFetchingOverview && !isLoadingOverview && <LinearProgress sx={{ height: 2 }} />}
-      {!isLoadingOverview && (!productsComplete || !providersComplete || !invoicesComplete) && (
-        <Typography color="text.secondary" role="status">{t("business:aggregates_unavailable")}</Typography>
+    <Box sx={{ display: "grid", gap: 3, minWidth: 0 }}>
+      <QueryErrorAlert isError={summaryError} isFetching={refreshingSummary} onRetry={retrySummary} />
+      {refreshingSummary && !loadingSummary && <LinearProgress sx={{ height: 2 }} />}
+      {!loadingSummary && (!hasProductCount || !providersComplete || !hasInvoiceTotal) && (
+        <OverviewCaption role="status">{t("business:aggregates_unavailable")}</OverviewCaption>
       )}
-      {/* Desktop rows: catalog/performance, registered/key providers, recent invoices. */}
-      <Grid container rowSpacing={3} columnSpacing={2}>
+
+      {/* Desktop rows: catalog/performance, cash, registered/key providers, recent invoices. */}
+      <Grid container rowSpacing={3} columnSpacing={2} sx={{ minWidth: 0 }}>
         {/* KPI 1: Catálogo de Productos */}
         <Grid size={{ xs: 12, md: 6 }}>
-          <Skeleton loading={isLoadingOverview} fallback={<KpiCardSkeleton />}>
-            <KpiCard>
-              <Box>
-                <KpiTop>
-                  <KpiTitle sx={{ mb: 0 }}>{t("business:kpi_products_label")}</KpiTitle>
-                  <Inventory2OutlinedIcon color="primary" fontSize="small" />
-                </KpiTop>
-                <KpiValue>
-                  {productsError ? "—" : totalProducts}
-                  <Typography component="span" variant="subtitle2" color="text.secondary">
-                    {t("business:kpi_products_unit", "productos")}
-                  </Typography>
-                </KpiValue>
-                {availability.isError && <Typography color="error">{t("business:pos.availability_error")}</Typography>}
-                {availability.data && typeof availability.data.in_stock === "number" && typeof availability.data.out_of_stock === "number" && typeof availability.data.untracked === "number" && <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap", mt: 1 }}>
-                  <Typography variant="caption" sx={{ width: "100%" }}>{t("business:stock_tracking.summary")}</Typography>
-                  <Chip size="small" color="success" variant="outlined" label={`${t("business:stock_tracking.in_stock")}: ${availability.data.in_stock}`} />
-                  <Chip size="small" color="error" variant="outlined" label={`${t("business:stock_tracking.out_of_stock")}: ${availability.data.out_of_stock}`} />
-                  <Chip size="small" variant="outlined" label={`${t("business:stock_tracking.untracked")}: ${availability.data.untracked}`} />
-                </Box>}
-              </Box>
-            </KpiCard>
+          <Skeleton loading={products.isLoading} fallback={<KpiCardSkeleton />}>
+            <Indicator>
+              <OverviewHeader>
+                <OverviewHeading>{t("business:kpi_products_label")}</OverviewHeading>
+                <Inventory2Outlined aria-hidden color="primary" fontSize="small" />
+              </OverviewHeader>
+              <IndicatorValue>
+                {hasProductCount ? productCount.toLocaleString(locale) : "—"}
+                {" "}<Typography component="span" variant="subtitle2" color="text.secondary">
+                  {t("business:kpi_products_unit")}
+                </Typography>
+              </IndicatorValue>
+              {availability.isError && <OverviewCaption>{t("business:pos.availability_error")}</OverviewCaption>}
+              {hasStock && (
+                <>
+                  <OverviewCaption>{t("business:stock_tracking.summary")}</OverviewCaption>
+                  <Box sx={{ display: "flex", gap: 0.75, flexWrap: "wrap" }}>
+                    <Chip size="small" color="success" variant="outlined" sx={{ color: "text.primary" }}
+                      label={`${t("business:stock_tracking.in_stock")}: ${inStock.toLocaleString(locale)}`} />
+                    <Chip size="small" color="error" variant="outlined" sx={{ color: "text.primary" }}
+                      label={`${t("business:stock_tracking.out_of_stock")}: ${outOfStock.toLocaleString(locale)}`} />
+                    <Chip size="small" variant="outlined" label={`${t("business:stock_tracking.untracked")}: ${untracked.toLocaleString(locale)}`} />
+                  </Box>
+                </>
+              )}
+              {onOpenNewProduct && (
+                <Button variant="outlined" startIcon={<AddOutlined />} onClick={onOpenNewProduct}
+                  disabled={products.isLoading || products.isFetching || products.isError}
+                  sx={{ minHeight: 44, mt: 0.75, alignSelf: { xs: "stretch", sm: "flex-start" } }}>
+                  {t("business:quick_action_new_product")}
+                </Button>
+              )}
+            </Indicator>
           </Skeleton>
         </Grid>
 
         {/* Commercial performance beside the product catalog */}
         <Grid size={{ xs: 12, md: 6 }}>
-          <Skeleton loading={isLoadingOverview} fallback={<KpiCardSkeleton />}>
-            <KpiCard>
-              <Box>
-                <KpiTop>
-                  <KpiLabel>{t("business:kpi_invoices_title")}</KpiLabel>
-                  <ReceiptLongOutlinedIcon color="primary" fontSize="small" />
-                </KpiTop>
-                <Box
-                  sx={{
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "space-between",
-                    flexWrap: "wrap",
-                    gap: 1,
-                    mb: 0.5,
-                  }}
+          <Skeleton loading={invoices.isLoading} fallback={<KpiCardSkeleton />}>
+            <Indicator>
+              <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, letterSpacing: "0.045em" }}>
+                {t("business:kpi_invoices_title")}
+              </Typography>
+              <OverviewHeader>
+                <OverviewHeading>{t("business:kpi_invoices_label")}</OverviewHeading>
+                <Select
+                  size="small"
+                  disabled={invoices.isFetching || invoices.isError}
+                  value={selectedMonth}
+                  onChange={(event) => setSelectedMonth(event.target.value)}
+                  inputProps={{ "aria-label": t("business:kpi_invoices_month_label") }}
+                  SelectDisplayProps={{ style: { boxSizing: "border-box", minHeight: 44 } }}
+                  data-testid="kpi-invoices-month-select"
+                  sx={{ height: "auto", minHeight: 44, maxWidth: "100%", width: { xs: "100%", sm: "auto" },
+                    "& .MuiSelect-select": { display: "flex", alignItems: "center" } }}
                 >
-                  <KpiTitle sx={{ mb: 0 }}>{t("business:kpi_invoices_label")}</KpiTitle>
-                  <Select
-                    size="small"
-                    disabled={isFetchingOverview}
-                    value={selectedMonth}
-                    onChange={(e) => setSelectedMonth(e.target.value)}
-                    data-testid="kpi-invoices-month-select"
-                    sx={{
-                      height: 28,
-                      fontSize: "0.75rem",
-                      fontWeight: 600,
-                      borderRadius: 2,
-                      "& .MuiSelect-select": { py: 0.25, px: 1 },
-                    }}
-                  >
-                    {availableMonths.map((m) => (
-                      <MenuItem key={m} value={m} sx={{ fontSize: "0.8rem" }}>
-                        {formatMonthLabel(m, i18n.language)}
-                      </MenuItem>
-                    ))}
-                  </Select>
-                </Box>
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ display: "block" }}
-                  data-testid="kpi-invoices-month-caption"
-                >
-                  {t("business:kpi_invoices_month_caption", {
-                    month: formatMonthLabel(selectedMonth, i18n.language),
-                    defaultValue: `Facturas correspondientes a ${formatMonthLabel(selectedMonth, i18n.language)}`,
-                  })}
-                </Typography>
-                <KpiValue sx={{ mt: 1 }} data-testid="kpi-invoiced-current-month">
-                  {invoicesComplete ? `$${Math.round(selectedMonthInvoiced).toLocaleString()}` : "—"}
-                </KpiValue>
-              </Box>
-            </KpiCard>
+                  {availableMonths.map((month) => (
+                    <MenuItem key={month} value={month} sx={{ minHeight: 44 }}>
+                      {formatOverviewMonth(month, locale)}
+                    </MenuItem>
+                  ))}
+                </Select>
+              </OverviewHeader>
+              <OverviewCaption data-testid="kpi-invoices-month-caption">
+                {t("business:kpi_invoices_month_caption", { month: formatOverviewMonth(selectedMonth, locale) })}
+              </OverviewCaption>
+              <IndicatorValue data-testid="kpi-invoiced-current-month">
+                {hasInvoiceTotal ? `$${(selectedAmount ?? 0n).toLocaleString(locale)}` : "—"}
+              </IndicatorValue>
+            </Indicator>
           </Skeleton>
         </Grid>
 
@@ -330,420 +193,58 @@ export const OverviewTab: FC<Props> = ({
         </Grid>
 
         {/* Registered providers beside key providers */}
-        <Grid size={{ xs: 12, md: 6 }}>
-          <Skeleton loading={isLoadingOverview} fallback={<KpiCardSkeleton />}>
-            <KpiCard>
-              <Box>
-                <KpiTop>
-                  <KpiTitle sx={{ mb: 0 }}>{t("business:kpi_providers_label")}</KpiTitle>
-                  <StorefrontOutlinedIcon color="primary" fontSize="small" />
-                </KpiTop>
-                {providersComplete && <Box
-                  sx={{
-                    display: "flex",
-                    gap: 1,
-                    flexWrap: "wrap",
-                    alignItems: "center",
-                    mt: 1.5,
-                    minHeight: 40,
-                  }}
-                >
-                  <Chip
-                    label={
-                      activeProviders === 1
-                        ? t("business:kpi_providers_active_single", {
-                            count: activeProviders,
-                            defaultValue: "1 Proveedor activo",
-                          })
-                        : t("business:kpi_providers_active_plural", {
-                            count: activeProviders,
-                            defaultValue: `${activeProviders} Proveedores activos`,
-                          })
-                    }
-                    size="small"
-                    color="success"
-                    variant="outlined"
-                    sx={{ height: 26, fontSize: "0.8rem", fontWeight: 600 }}
-                    data-testid="kpi-providers-active-chip"
-                  />
-                  <Chip
-                    label={
-                      inactiveProviders === 1
-                        ? t("business:kpi_providers_inactive_single", {
-                            count: inactiveProviders,
-                            defaultValue: "1 Proveedor inactivo",
-                          })
-                        : t("business:kpi_providers_inactive_plural", {
-                            count: inactiveProviders,
-                            defaultValue: `${inactiveProviders} Proveedores inactivos`,
-                          })
-                    }
-                    size="small"
-                    color="default"
-                    variant="outlined"
-                    sx={{ height: 26, fontSize: "0.8rem", fontWeight: 600 }}
-                    data-testid="kpi-providers-inactive-chip"
-                  />
-                </Box>}
-              </Box>
-            </KpiCard>
+        <Grid size={{ xs: 12, md: 5 }}>
+          <Skeleton loading={providers.isLoading} fallback={<KpiCardSkeleton />}>
+            <Indicator>
+              <OverviewHeader>
+                <OverviewHeading>{t("business:kpi_providers_label")}</OverviewHeading>
+                <StorefrontOutlined aria-hidden color="primary" fontSize="small" />
+              </OverviewHeader>
+              {providersComplete ? (
+                <Box sx={{ display: "flex", gap: 0.75, flexWrap: "wrap" }}>
+                  <Chip size="small" color="success" variant="outlined" sx={{ color: "text.primary" }} data-testid="kpi-providers-active-chip"
+                    label={t(activeProviders.length === 1 ? "business:kpi_providers_active_single" : "business:kpi_providers_active_plural", { count: activeProviders.length })} />
+                  <Chip size="small" variant="outlined" data-testid="kpi-providers-inactive-chip"
+                    label={t(inactiveCount === 1 ? "business:kpi_providers_inactive_single" : "business:kpi_providers_inactive_plural", { count: inactiveCount })} />
+                </Box>
+              ) : <OverviewCaption>—</OverviewCaption>}
+              {onOpenNewProvider && (
+                <Button variant="outlined" startIcon={<AddOutlined />} onClick={onOpenNewProvider}
+                  disabled={providers.isLoading || providers.isFetching || providers.isError}
+                  sx={{ minHeight: 44, mt: 0.75, alignSelf: { xs: "stretch", sm: "flex-start" } }}>
+                  {t("business:quick_action_new_provider")}
+                </Button>
+              )}
+            </Indicator>
           </Skeleton>
         </Grid>
 
         {/* Key Providers Widget */}
-        <Grid size={{ xs: 12, md: 6 }}>
-          <SectionCard sx={{ height: "100%" }}>
-            <SectionHeader>
-              <SectionTitle>
-                <StorefrontOutlinedIcon color="primary" fontSize="small" />
-                {t("business:key_providers_title")}
-              </SectionTitle>
-              <Chip
-                label={providersComplete ? t("business:kpi_providers_active_plural", { count: activeProviders }) : "—"}
-                size="small"
-                color="success"
-                variant="outlined"
-              />
-            </SectionHeader>
-
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              sx={{ display: "block", mb: 2, mt: -1 }}
-              data-testid="key-providers-explanation"
-            >
-              {t("business:pos.providers_explanation")}
-            </Typography>
-
-            <ScrollablePanelContent data-testid="key-providers-scroll-panel">
-              <Stack spacing={2.5} sx={{ pr: 0.5 }}>
-                {activeProvidersList.length > 0 ? (
-                  activeProvidersList.map((prov) => {
-                    return (
-                      <Box key={prov.id} data-testid={`key-provider-progress-${prov.id}`}>
-                        <Box
-                          sx={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            mb: 0.5,
-                          }}
-                        >
-                          <Typography variant="body2" sx={{ fontWeight: 500 }}>
-                            {prov.name}
-                          </Typography>
-                          <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                            {prov.is_active ? t("business:status_active") : t("business:status_inactive")}
-                          </Typography>
-                        </Box>
-
-                      </Box>
-                    );
-                  })
-                ) : (
-                  <Box sx={{ py: 3, textAlign: "center" }}>
-                    <Typography variant="body2" color="text.secondary">
-                      {t("business:no_active_providers")}
-                    </Typography>
-                  </Box>
-                )}
-              </Stack>
-            </ScrollablePanelContent>
-          </SectionCard>
+        <Grid size={{ xs: 12, md: 7 }}>
+          <Skeleton loading={providers.isLoading} fallback={<KpiCardSkeleton />}>
+            <OverviewPanel aria-labelledby="overview-key-providers" aria-busy={providers.isFetching}>
+              <OverviewHeading id="overview-key-providers">{t("business:key_providers_title")}</OverviewHeading>
+              <OverviewCaption data-testid="key-providers-explanation">{t("business:pos.providers_explanation")}</OverviewCaption>
+              {activeProviders.length > 0 ? (
+                <ScrollablePanelContent role="region" aria-labelledby="overview-key-providers" tabIndex={0} data-testid="key-providers-scroll-panel">
+                  {activeProviders.map((provider) => (
+                    <Box key={provider.id} data-testid={`key-provider-progress-${provider.id}`}
+                      sx={{ display: "flex", justifyContent: "space-between", gap: 1, minWidth: 0, py: 1.25,
+                        borderTop: "1px solid", borderColor: "divider" }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600, minWidth: 0, overflowWrap: "anywhere" }}>{provider.name}</Typography>
+                      <OverviewCaption sx={{ flexShrink: 0 }}>{t("business:status_active")}</OverviewCaption>
+                    </Box>
+                  ))}
+                </ScrollablePanelContent>
+              ) : providersComplete && <OverviewCaption>{t("business:no_active_providers")}</OverviewCaption>}
+            </OverviewPanel>
+          </Skeleton>
         </Grid>
 
-        <Grid size={{ xs: 12 }}>
-          <SectionCard>
-            <SectionHeader>
-              <SectionTitle>
-                <ReceiptLongOutlinedIcon color="primary" fontSize="small" />
-                {t("business:recent_invoices_title")}
-              </SectionTitle>
-              <Button
-                size="small"
-                endIcon={<ArrowForwardIcon fontSize="small" />}
-                onClick={onOpenInvoices}
-                sx={{ textTransform: "none" }}
-              >
-                {t("business:view_all_invoices")}
-              </Button>
-            </SectionHeader>
-
-            <QueryErrorAlert isError={recentQuery.isError} isFetching={recentQuery.isFetching} onRetry={recentQuery.refetch} />
-            <Skeleton
-              loading={recentQuery.isLoading}
-              fallback={
-                <TableSkeleton
-                  columns={[
-                    { header: t("business:invoice_code") },
-                    { header: t("business:invoice_provider") },
-                    { align: "right", header: t("business:invoice_total") },
-                    { header: t("business:invoice_issue_date_col") },
-                    { header: t("business:invoice_path") },
-                    { align: "center", header: t("business:invoice_view_file_column") },
-                    { align: "center", header: t("business:active_label") },
-                    { align: "right", header: t("core:actions") },
-                  ]}
-                  rows={4}
-                  paperSx={{ borderRadius: TABLE_PANEL_RADIUS }}
-                />
-              }
-            >
-              {recentQuery.isError && !recentQuery.data ? <Box /> : recentInvoices.length > 0 ? (
-mobile ? <Box sx={{ display: "grid", gap: 2 }}>
-                  {recentInvoices.map((inv) => <InvoiceMobileCard key={inv.id} invoice={inv} disabled={isFetchingOverview || recentQuery.isFetching} formatDate={formatDate} onPreview={setPreviewInvoice} onCopy={handleCopyPath} />)}
-                </Box> : (                <TableContainer
-                  component={Paper}
-                  sx={{
-                    borderRadius: TABLE_PANEL_RADIUS,
-                    border: (theme) => `1px solid ${theme.palette.divider}`,
-                    boxShadow: "none",
-                    overflowX: "auto",
-                    scrollbarWidth: "thin",
-                    "&::-webkit-scrollbar": {
-                      height: 6,
-                      background: "transparent",
-                    },
-                    "&::-webkit-scrollbar-track": {
-                      background: "transparent",
-                    },
-                    "&::-webkit-scrollbar-thumb": {
-                      borderRadius: 9999,
-                      backgroundColor: (theme) =>
-                        alpha(theme.palette.text.primary, 0.2),
-                      "&:hover": {
-                        backgroundColor: (theme) =>
-                          alpha(theme.palette.text.primary, 0.35),
-                      },
-                    },
-                  }}
-                  data-testid="recent-invoices-scroll-panel"
-                >
-                  <Table size="small" stickyHeader sx={{ minWidth: 650 }}>
-                    <TableHead>
-                      <TableRow>
-                        <TableCell>{t("business:invoice_code")}</TableCell>
-                        <TableCell>{t("business:invoice_provider")}</TableCell>
-                        <TableCell align="right">{t("business:invoice_total")}</TableCell>
-                        <TableCell>{t("business:invoice_issue_date_col")}</TableCell>
-                        <TableCell>{t("business:invoice_path")}</TableCell>
-                        <TableCell align="center">{t("business:invoice_view_file_column")}</TableCell>
-                        <TableCell align="center">{t("business:active_label")}</TableCell>
-                        <TableCell align="right">{t("core:actions")}</TableCell>
-                      </TableRow>
-                    </TableHead>
-                    <TableBody>
-                      {recentInvoices.map((inv) => (
-                        <TableRow key={inv.id} hover>
-                          <TableCell>
-                            <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                              {inv.code || "-"}
-                            </Typography>
-                          </TableCell>
-                          <TableCell>{inv.provider?.name ?? "-"}</TableCell>
-                          <TableCell align="right" sx={{ fontWeight: 700 }}>
-                            ${(inv.total_amount || 0).toLocaleString()}
-                          </TableCell>
-                          <TableCell>
-                            <Typography variant="body2">
-                              {formatDate(inv.data?.issue_date || inv.created_at)}
-                            </Typography>
-                          </TableCell>
-                          <TableCell>
-                            {inv.path_storage ? (
-                              <Tooltip title={t("business:invoice_copy_path_tooltip")}>
-                                <Box
-                                  component="button"
-                                  type="button"
-                                  onClick={() => handleCopyPath(inv.path_storage)}
-                                  sx={{
-                                    cursor: "pointer",
-                                    display: "inline-flex",
-                                    alignItems: "center",
-                                    gap: 0.75,
-                                    maxWidth: 180,
-                                    background: "none",
-                                    border: (theme) => `1px dashed ${theme.palette.divider}`,
-                                    borderRadius: 1.5,
-                                    px: 1,
-                                    py: 0.5,
-                                    textAlign: "left",
-                                    transition: "all 0.15s ease",
-                                    "&:hover": {
-                                      borderColor: "primary.main",
-                                      backgroundColor: (theme) =>
-                                        alpha(theme.palette.primary.main, 0.08),
-                                    },
-                                  }}
-                                  data-testid={`invoice-path-btn-${inv.id}`}
-                                >
-                                  <ContentCopyIcon
-                                    sx={{ fontSize: 13, color: "text.secondary", flexShrink: 0 }}
-                                  />
-                                  <Typography
-                                    variant="caption"
-                                    sx={{
-                                      overflow: "hidden",
-                                      textOverflow: "ellipsis",
-                                      whiteSpace: "nowrap",
-                                      color: "text.primary",
-                                      fontWeight: 500,
-                                    }}
-                                  >
-                                    {inv.path_storage.split("/").pop() || inv.path_storage}
-                                  </Typography>
-                                </Box>
-                              </Tooltip>
-                            ) : (
-                              <Typography variant="caption" color="text.secondary">
-                                -
-                              </Typography>
-                            )}
-                          </TableCell>
-                          <TableCell align="center">
-                            {inv.path_storage ? (
-                              <Tooltip title={t("business:invoice_view_file_tooltip")}>
-                                <IconButton
-                                  size="small"
-                                  color="primary"
-                                  onClick={() => setPreviewInvoice(inv)}
-                                  data-testid={`invoice-view-file-btn-${inv.id}`}
-                                  aria-label={t("business:invoice_view_file_tooltip")}
-                                >
-                                  <VisibilityOutlinedIcon fontSize="small" />
-                                </IconButton>
-                              </Tooltip>
-                            ) : (
-                              <Typography variant="caption" color="text.secondary">
-                                -
-                              </Typography>
-                            )}
-                          </TableCell>
-                          <TableCell align="center">
-                            <Box sx={{ display: "inline-flex", alignItems: "center", gap: 1 }}>
-                              <StatusDot active={inv.is_active} />
-                              <Typography variant="caption" sx={{ fontWeight: 600 }}>
-                                {inv.is_active ? t("business:status_active") : t("business:status_inactive")}
-                              </Typography>
-                            </Box>
-                          </TableCell>
-                          <TableCell align="right">
-                            <IconButton
-                              size="small"
-                              onClick={(e) => handleOpenActionMenu(e, inv)}
-                              disabled={isFetchingOverview}
-                              data-testid={`invoice-actions-btn-${inv.id}`}
-                              aria-label={t("core:actions")}
-                            >
-                              <MoreVertIcon fontSize="small" />
-                            </IconButton>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </TableContainer>)
-              ) : invoicesError ? null : (
-                <Box sx={{ py: 4, textAlign: "center" }}>
-                  <Typography variant="body2" color="text.secondary">
-                    {t("business:invoices_empty_desc")}
-                  </Typography>
-                  <Button
-                    variant="outlined"
-                    size="small"
-                    disabled={isFetchingOverview}
-                    onClick={() => onOpenNewInvoice?.()}
-                    sx={{ mt: 1.5, borderRadius: 2 }}
-                  >
-                    {t("business:new_invoice_btn")}
-                  </Button>
-                </Box>
-              )}
-            </Skeleton>
-          </SectionCard>
+        <Grid size={12}>
+          <RecentInvoices businessId={businessId} onOpenInvoices={onOpenInvoices} onOpenNewInvoice={onOpenNewInvoice} />
         </Grid>
       </Grid>
-
-      {/* 3-Dots Action Menu for Invoices */}
-      <Menu
-        anchorEl={actionMenuAnchorEl}
-        open={Boolean(actionMenuAnchorEl)}
-        onClose={handleCloseActionMenu}
-        transformOrigin={{ horizontal: "right", vertical: "top" }}
-        anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
-        slotProps={{
-          paper: {
-            sx: (theme) => ({
-              borderRadius: 2,
-              minWidth: 160,
-              boxShadow: theme.shadows[3],
-              border: `1px solid ${theme.palette.divider}`,
-            }),
-          },
-          list: {
-            sx: {
-              display: "flex",
-              flexDirection: "column",
-              gap: "4px",
-              p: 1,
-            },
-          },
-        }}
-      >
-        {menuInvoice?.path_storage && (
-          <MenuItem
-            onClick={() => {
-              if (menuInvoice) setPreviewInvoice(menuInvoice);
-              handleCloseActionMenu();
-            }}
-            sx={{ borderRadius: 1 }}
-            data-testid="menu-item-preview-invoice"
-          >
-            <ListItemIcon>
-              <VisibilityOutlinedIcon fontSize="small" color="primary" />
-            </ListItemIcon>
-            <ListItemText primary={t("business:invoice_view_file_tooltip")} />
-          </MenuItem>
-        )}
-
-        {menuInvoice?.path_storage && (
-          <MenuItem
-            onClick={() => {
-              if (menuInvoice?.path_storage) handleCopyPath(menuInvoice.path_storage);
-              handleCloseActionMenu();
-            }}
-            sx={{ borderRadius: 1 }}
-            data-testid="menu-item-copy-path"
-          >
-            <ListItemIcon>
-              <ContentCopyIcon fontSize="small" />
-            </ListItemIcon>
-            <ListItemText primary={t("business:invoice_copy_path_tooltip")} />
-          </MenuItem>
-        )}
-
-        <MenuItem
-          onClick={() => {
-            onOpenInvoices?.();
-            handleCloseActionMenu();
-          }}
-          sx={{ borderRadius: 1 }}
-          data-testid="menu-item-view-all-invoices"
-        >
-          <ListItemIcon>
-            <ArrowForwardIcon fontSize="small" />
-          </ListItemIcon>
-          <ListItemText primary={t("business:view_all_invoices")} />
-        </MenuItem>
-      </Menu>
-
-      {/* Preview Invoice File Modal */}
-      {previewInvoice && (
-        <InvoicePreviewModal
-          open={Boolean(previewInvoice)}
-          onClose={() => setPreviewInvoice(null)}
-          invoice={previewInvoice}
-        />
-      )}
     </Box>
   );
 };

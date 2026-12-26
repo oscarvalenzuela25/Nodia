@@ -1,7 +1,6 @@
 import { useContext, useEffect, useState } from "react";
 import { useBlocker, useSearchParams } from "react-router";
 import { Alert, Button, LinearProgress } from "@mui/material";
-import HolidayVillageOutlined from "@mui/icons-material/HolidayVillageOutlined";
 import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
 import useAuthStore from "../../../../store/authStore";
@@ -17,16 +16,22 @@ import { idSchema } from "../../infrastructure/schemas";
 import { DemoRentalError } from "../../infrastructure/demoRentalError";
 import { RentalDemoContext } from "../../infrastructure/scope";
 import { demoStorageErrorKey } from "../../../../demo/demoQuerySync";
+import EditorialThemeProvider from "../../../../providers/EditorialThemeProvider";
 import PropertyModal from "../../components/PropertyModal";
 import RentalPropertySelect from "../../components/RentalPropertySelect";
 import RentalWorkspace from "../../components/RentalWorkspace";
+import type { RentalCalendarView } from "../../components/RentalCalendar";
 import { PageHeader, PagePropertyTools, PageStack, PageTitle } from "./styles";
 
 export default function RentalReservations() {
   const actor = useAuthStore(
     (state) => `${state.user?.id}:${state.sessionVersion}`,
   );
-  return <RentalPage key={actor} />;
+  return (
+    <EditorialThemeProvider>
+      <RentalPage key={actor} />
+    </EditorialThemeProvider>
+  );
 }
 function RentalPage() {
   const { t } = useTranslation();
@@ -43,6 +48,7 @@ function RentalPage() {
     (demo ? property.error instanceof DemoRentalError && property.error.key === "rental:not_found" :
       isAxiosError(property.error) && [401, 403, 404].includes(property.error.response?.status ?? 0));
   const [creating, setCreating] = useState(false);
+  const [calendarView, setCalendarView] = useState<RentalCalendarView>();
   const client = useQueryClient();
   const actorId = useAuthStore((state) => state.user?.id);
   const blocker = useBlocker(pending > 0);
@@ -75,10 +81,7 @@ function RentalPage() {
   return (
     <PageStack>
       <PageHeader>
-        <PageTitle variant="h1">
-          <HolidayVillageOutlined color="primary" />
-          {t("rental:title")}
-        </PageTitle>
+        <PageTitle variant="h1">{t("rental:title")}</PageTitle>
         <PagePropertyTools>
           <RentalPropertySelect
             value={demo && accessRejected ? null : propertyId ?? null}
@@ -131,6 +134,8 @@ function RentalPage() {
             key={property.data.id}
             property={property.data}
             accessible={!accessRejected && !creating}
+            initialCalendarView={calendarView}
+            onCalendarViewChange={setCalendarView}
           />
         ) : null}
       </Skeleton>

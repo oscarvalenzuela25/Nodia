@@ -1,11 +1,32 @@
 import { alpha, styled } from "@mui/material/styles";
 import { Box, Typography } from "@mui/material";
 import { circularProgressClasses } from "@mui/material/CircularProgress";
+import { editorialBorderRadius } from "@nodia/ui-preferences/theme";
+import { clientEditorialTypography } from "../../theme/editorialTypography";
 import type { RouteLoaderVariant } from "./types";
 
 export const LoaderContainer = styled(Box, {
   shouldForwardProp: (prop) => prop !== "variant",
 })<{ variant: RouteLoaderVariant }>(({ theme, variant }) => {
+  if (theme.editorial) {
+    const fullscreen = variant === "fullscreen";
+    return {
+      ...clientEditorialTypography,
+      display: "flex",
+      flex: fullscreen ? 1 : undefined,
+      minWidth: 0,
+      width: "100%",
+      minHeight: fullscreen ? "min(55dvh, 28rem)" : "clamp(10rem, 35dvh, 21rem)",
+      alignItems: fullscreen ? "center" : "flex-start",
+      justifyContent: fullscreen ? "center" : "flex-start",
+      padding: fullscreen ? theme.spacing(2) : theme.spacing(2, 0),
+      borderBlockStart: fullscreen ? undefined : `1px solid ${theme.palette.divider}`,
+      [`& .${circularProgressClasses.root}, & .${circularProgressClasses.circle}`]: {
+        "@media (prefers-reduced-motion: reduce)": { animation: "none" },
+      },
+    };
+  }
+
   if (variant === "fullscreen") {
     return {
       minHeight: "100vh",
@@ -39,6 +60,7 @@ export const FullscreenBox = styled(Box)(({ theme }) => ({
   alignItems: "center",
   gap: theme.spacing(2.5),
   textAlign: "center",
+  ...(theme.editorial && { flexDirection: "row", gap: theme.spacing(1.5), textAlign: "start", minWidth: 0 }),
 }));
 
 export const LoaderMessage = styled(Typography)(({ theme }) => ({
@@ -64,6 +86,11 @@ export const AccessPanel = styled(Box)(({ theme }) => ({
   backgroundColor: theme.palette.background.paper,
   backgroundImage: `linear-gradient(110deg, ${alpha(theme.palette.primary.main, 0.1)}, transparent 80%)`,
   overflowWrap: "anywhere",
+  ...(theme.editorial && {
+    ...clientEditorialTypography,
+    borderRadius: editorialBorderRadius,
+    backgroundImage: "none",
+  }),
 }));
 
 export const AccessIndicator = styled(Box)(({ theme }) => ({

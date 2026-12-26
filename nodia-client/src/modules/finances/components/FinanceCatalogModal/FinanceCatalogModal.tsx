@@ -15,7 +15,7 @@ import { catalogSchema, type CatalogForm } from "./schema";
 import { useFinanceSubmit } from "./hooks/useFinanceSubmit";
 import FinanceWriteReview from "../FinanceWriteReview";
 import { useFinanceEditRevision } from "../../infrastructure/FinanceOwnerContext";
-import { FormContainer, ModalActions } from "./styles";
+import { FinanceFormRow, FormContainer, ModalActions } from "./styles";
 
 export type FinanceCatalogModalProps = {
   open: boolean;
@@ -65,6 +65,7 @@ function CatalogFormModal({
     <BaseModal
       open={open}
       onClose={close}
+      closeDisabled={busy}
       title={t(
         initialData ? "finance:edit_category" : "finance:create_category",
       )}
@@ -73,13 +74,14 @@ function CatalogFormModal({
           <Button
             disabled={busy}
             onClick={close}
-            color="error"
-            variant="contained"
+            color="inherit"
+            variant="outlined"
           >
             {t("core:cancel")}
           </Button>
           <Button
             disabled={busy || mutation.isUncertain || !isValid}
+            loading={mutation.isPending || isSubmitting}
             type="submit"
             form={formId}
             variant="contained"
@@ -90,6 +92,7 @@ function CatalogFormModal({
       }
     >
       <FinanceWriteReview
+        formId={formId}
         error={mutation.error}
         uncertain={mutation.isUncertain}
         busy={busy}
@@ -101,6 +104,27 @@ function CatalogFormModal({
           if (!busy && !mutation.isUncertain) return submit(data);
         })}
       >
+        <FinanceFormRow>
+          {(["name", "key"] as const).map((name) => (
+            <Controller
+              key={name}
+              name={name}
+              control={control}
+              render={({ field }) => (
+                <TextInput
+                  {...field}
+                  label={t(`finance:${name}`)}
+                  required
+                  disabled={busy}
+                  error={Boolean(errors[name])}
+                  helperText={
+                    errors[name]?.message ? t(errors[name].message) : undefined
+                  }
+                />
+              )}
+            />
+          ))}
+        </FinanceFormRow>
         <Controller
           name="is_active"
           control={control}
@@ -112,25 +136,6 @@ function CatalogFormModal({
             />
           )}
         />
-        {(["name", "key"] as const).map((name) => (
-          <Controller
-            key={name}
-            name={name}
-            control={control}
-            render={({ field }) => (
-              <TextInput
-                {...field}
-                label={t(`finance:${name}`)}
-                required
-                disabled={busy}
-                error={Boolean(errors[name])}
-                helperText={
-                  errors[name]?.message ? t(errors[name].message) : undefined
-                }
-              />
-            )}
-          />
-        ))}
       </FormContainer>
     </BaseModal>
   );

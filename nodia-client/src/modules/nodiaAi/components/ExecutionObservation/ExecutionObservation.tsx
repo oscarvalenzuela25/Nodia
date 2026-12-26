@@ -13,6 +13,7 @@ import { Observation, ResultCard, ProposalCard, ProposalCardHeader, ProposalCard
 import { nodiaAiObservationDestination } from "./navigation";
 import ProposalPreview from "../ProposalPreview";
 import ReportObservation from "../ReportObservation";
+import type { ReportDisclosure } from "../ReportObservation/types";
 import ArtifactObservation from "../ArtifactObservation";
 import { isNodiaAiArtifactTool } from "../../infrastructure/artifactSchemas";
 import RunActivity from "../RunActivity";
@@ -51,11 +52,20 @@ function SavedObservation({ event }: { event: Extract<NodiaAiEvent, { kind: "too
 function ToolObservation({ event, observed }: { event: Extract<NodiaAiEvent, { kind: "tool_completed" }>; observed: boolean }) {
   const { t } = useTranslation("nodiaAi");
   const [opened, setOpened] = useState(false);
+  const [reportDisclosure, setReportDisclosure] = useState<ReportDisclosure>({ sources: {}, compare: false });
   const resultId = useId();
   return <ResultCard>
     <Typography component="h4" variant="subtitle2">{t(`observation.tool_states.${event.payload.state}`)}</Typography>
-    {event.payload.state === "completed" && <Button variant="contained" aria-expanded={opened} aria-controls={resultId} onClick={() => setOpened(value => !value)}>{t(opened ? "observation.hide_result" : "observation.show_result")}</Button>}
-    <div id={resultId} hidden={!opened}>{opened && observed && (event.payload.result_ref.tool_name === "nodia_reports_run" ? <ReportObservation resultRef={event.payload.result_ref} /> : isNodiaAiArtifactTool(event.payload.result_ref.tool_name) ? <ArtifactObservation conversationId={event.conversation_id} resultRef={event.payload.result_ref} /> : <SavedObservation event={event} />)}</div>
+    {event.payload.state === "completed" && <Button variant="outlined" aria-expanded={opened} aria-controls={resultId}
+      endIcon={opened ? <ExpandLessRounded /> : <ExpandMoreRounded />} onClick={() => setOpened(value => !value)}>
+      {t(opened ? "observation.hide_result" : "observation.show_result")}
+    </Button>}
+    <div id={resultId} hidden={!opened}>{opened && observed && (
+      event.payload.result_ref.tool_name === "nodia_reports_run" ? <ReportObservation resultRef={event.payload.result_ref}
+        disclosure={reportDisclosure} onDisclosureChange={setReportDisclosure} />
+        : isNodiaAiArtifactTool(event.payload.result_ref.tool_name) ? <ArtifactObservation conversationId={event.conversation_id} resultRef={event.payload.result_ref} />
+          : <SavedObservation event={event} />
+    )}</div>
   </ResultCard>;
 }
 

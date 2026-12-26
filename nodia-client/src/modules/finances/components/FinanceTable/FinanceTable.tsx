@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -53,6 +53,8 @@ export interface FinanceRowActions {
   onPayment?: () => void;
   paymentDisabled: boolean;
   disabled: boolean;
+  trigger?: ReactNode;
+  paymentAction?: ReactNode;
 }
 
 export interface FinanceTableProps<
@@ -83,6 +85,8 @@ export interface FinanceTableProps<
   disabled?: boolean;
   titleKey?: string;
   headingAction?: ReactNode;
+  layerOpen?: boolean;
+  filters?: ReactNode;
 }
 
 const FinanceTable = <
@@ -113,39 +117,106 @@ const FinanceTable = <
   disabled = false,
   titleKey,
   headingAction,
+  layerOpen,
+  filters,
 }: FinanceTableProps<T>) => {
   const { t } = useTranslation();
   const theme = useTheme();
   const mobile = useMediaQuery(theme.breakpoints.down("sm"));
   const headingId = useId();
   const menuId = useId();
+  const results = useRef<HTMLDivElement>(null);
+  const restore = useRef<{ target?: string; waitForLayer?: boolean } | null>(null);
   const [action, setAction] = useState<{
     anchor: HTMLButtonElement;
     record: T;
+    mobile: boolean;
   } | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    if (mobile && renderMobileRow)
-      queueMicrotask(() => {
-        if (!cancelled) setAction(null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [mobile, renderMobileRow]);
+  const [menuReturn, setMenuReturn] = useState<string | null>(null);
   const busy = disabled || isLoading || isFetching;
+  const cardLayout = mobile && Boolean(renderMobileRow);
+  const idForAction = (record: T, key: string) => `${headingId}-${key}-${record.id}`;
+  if (action && action.mobile !== cardLayout) {
+    setMenuReturn(idForAction(action.record, "actions"));
+    setAction(null);
+  }
+  useEffect(() => {
+    if (busy || !restore.current || (restore.current.waitForLayer && layerOpen)) return;
+    const frame = requestAnimationFrame(() => {
+      const fallback = results.current;
+      const returnTo = restore.current;
+      if (!fallback || !returnTo) return;
+      const target = returnTo.target && fallback.ownerDocument.getElementById(returnTo.target);
+      const focused = fallback.ownerDocument.activeElement;
+      if (focused === fallback.ownerDocument.body || focused?.closest("[role='dialog']"))
+        (target instanceof HTMLButtonElement && !target.disabled ? target : fallback).focus();
+      restore.current = null;
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [busy, isError, page, limit, layerOpen]);
   const closeMenu = () => setAction(null);
+  const restoreMenu = () => {
+    const fallback = results.current;
+    if (!menuReturn || !fallback) return;
+    const { ownerDocument } = fallback;
+    const focused = ownerDocument.activeElement;
+    if (focused === ownerDocument.body || focused?.closest("[role='menu']")) {
+      const replacement = ownerDocument.getElementById(menuReturn);
+      (replacement instanceof HTMLButtonElement && !replacement.disabled ? replacement : fallback).focus();
+    }
+    setMenuReturn(null);
+  };
   const perform = (callback: (record: T) => void) => {
     if (!action || busy) return;
+    if (layerOpen !== undefined) restore.current = { target: action.anchor.id, waitForLayer: true };
     callback(action.record);
     closeMenu();
   };
+  const paymentInline = columns.some((column) => column.key === "remaining");
+  const registerPayment = (record: T) => {
+    if (layerOpen !== undefined) restore.current = { target: idForAction(record, "payment"), waitForLayer: true };
+    onPayment?.(record);
+  };
+  const paymentButton = (record: T) => (
+    <Button
+      id={idForAction(record, "payment")}
+      type="button"
+      variant="outlined"
+      disabled={busy || Boolean(canPay && !canPay(record))}
+      onClick={() => registerPayment(record)}
+      sx={{
+        display: "flex",
+        minHeight: 44,
+        mt: 0.5,
+        ml: "auto",
+        whiteSpace: "nowrap",
+        width: cardLayout ? "100%" : undefined,
+      }}
+    >
+      {t("finance:register_payment")}
+    </Button>
+  );
+  const trigger = (record: T) => (
+    <IconButton
+      id={idForAction(record, "actions")}
+      color="primary"
+      disabled={busy}
+      aria-label={t("finance:row_actions", { name: record.name })}
+      aria-haspopup="menu"
+      aria-controls={action?.record.id === record.id ? menuId : undefined}
+      aria-expanded={action?.record.id === record.id ? true : undefined}
+      onClick={(event) => setAction({ anchor: event.currentTarget, record, mobile: cardLayout })}
+      sx={{ width: 44, height: 44 }}
+    >
+      <MoreVertOutlinedIcon fontSize="small" />
+    </IconButton>
+  );
 
   return (
     <Box sx={{ minWidth: 0 }}>
       {titleKey && (
         <TableHeading>
-          <Typography id={headingId} component="h2" variant="h6">
+          <Typography id={headingId} component="h2" variant="h6" sx={{ fontFamily: "var(--nodia-editorial-display)", fontWeight: 600 }}>
             {t(titleKey)}
           </Typography>
           {headingAction}
@@ -165,18 +236,26 @@ const FinanceTable = <
           variant="contained"
           color="primary"
           startIcon={<AddCircleOutlinedIcon />}
-          onClick={onCreate}
+          id={`${headingId}-create`}
+          onClick={() => {
+            if (layerOpen !== undefined) restore.current = { target: `${headingId}-create`, waitForLayer: true };
+            onCreate();
+          }}
           disabled={busy}
         >
           {t(createLabelKey)}
         </CreateButton>
       </TableTopBar>
+      {filters}
       {isError && (
         <Alert
           severity="error"
           sx={{ mb: 2 }}
           action={
-            <Button color="inherit" disabled={busy} onClick={onRetry}>
+            <Button color="inherit" variant="outlined" disabled={busy} onClick={() => {
+              restore.current = {};
+              onRetry();
+            }}>
               {t("finance:retry")}
             </Button>
           }
@@ -185,11 +264,10 @@ const FinanceTable = <
         </Alert>
       )}
       <TablePanel
-        sx={
-          mobile && renderMobileRow
-            ? { border: 0, boxShadow: "none", bgcolor: "transparent" }
-            : undefined
-        }
+        ref={results}
+        tabIndex={-1}
+        role="group"
+        aria-label={t(titleKey ?? "finance:records")}
       >
         {isFetching && !isLoading && (
           <LinearProgress
@@ -198,16 +276,18 @@ const FinanceTable = <
         )}
         <Skeleton loading={isLoading}>
           {mobile && renderMobileRow ? (
-            <Box sx={{ display: "grid", gap: 2 }}>
+            <Box sx={{ display: "grid" }}>
               {rows.map((record) => (
                 <Box key={record.id} sx={{ minWidth: 0 }}>
                   {renderMobileRow(record, {
                     onEdit: () => onEdit(record),
                     onToggle: () => onToggle(record),
                     onDelete: onDelete ? () => onDelete(record) : undefined,
-                    onPayment: onPayment ? () => onPayment(record) : undefined,
+                    onPayment: onPayment && !paymentInline ? () => onPayment(record) : undefined,
                     paymentDisabled: Boolean(canPay && !canPay(record)),
                     disabled: busy,
+                    trigger: trigger(record),
+                    paymentAction: paymentInline && onPayment ? paymentButton(record) : undefined,
                   })}
                 </Box>
               ))}
@@ -243,38 +323,22 @@ const FinanceTable = <
                         {t(column.labelKey)}
                       </TableCell>
                     ))}
-                    <TableCell align="center">{t("finance:actions")}</TableCell>
+                    <TableCell align="right" data-finance-actions>{t("finance:actions")}</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
                   {rows.map((record) => (
                     <TableRow key={record.id} hover>
                       {columns.map((column) => (
-                        <TableCell key={column.key} align={column.align}>
+                        <TableCell key={column.key} align={column.align}
+                          component={column.key === "name" ? "th" : "td"}
+                          scope={column.key === "name" ? "row" : undefined}>
                           {column.render(record)}
+                          {column.key === "remaining" && onPayment && paymentButton(record)}
                         </TableCell>
                       ))}
-                      <TableCell align="center">
-                        <IconButton
-                          size="small"
-                          color="primary"
-                          disabled={busy}
-                          aria-label={t("finance:row_actions", {
-                            name: record.name,
-                          })}
-                          aria-haspopup="menu"
-                          aria-controls={
-                            action?.record.id === record.id ? menuId : undefined
-                          }
-                          aria-expanded={
-                            action?.record.id === record.id ? true : undefined
-                          }
-                          onClick={(event) =>
-                            setAction({ anchor: event.currentTarget, record })
-                          }
-                        >
-                          <MoreVertOutlinedIcon fontSize="small" />
-                        </IconButton>
+                      <TableCell align="right" data-finance-actions>
+                        {trigger(record)}
                       </TableCell>
                     </TableRow>
                   ))}
@@ -317,10 +381,14 @@ const FinanceTable = <
           )}
           rowsPerPage={limit}
           rowsPerPageOptions={[5, 10, 25, 50, 100]}
-          onPageChange={(_, next) => onPageChange(next + 1)}
-          onRowsPerPageChange={(event) =>
-            onLimitChange(Number(event.target.value))
-          }
+          onPageChange={(_, next) => {
+            restore.current = {};
+            onPageChange(next + 1);
+          }}
+          onRowsPerPageChange={(event) => {
+            restore.current = {};
+            onLimitChange(Number(event.target.value));
+          }}
           disabled={busy}
           labelRowsPerPage={t("finance:rows_per_page")}
           getItemAriaLabel={(type) => t(`finance:pagination_${type}`)}
@@ -331,9 +399,10 @@ const FinanceTable = <
       </TablePanel>
       <Menu
         id={menuId}
-        anchorEl={mobile && renderMobileRow ? null : (action?.anchor ?? null)}
-        open={Boolean(action) && !(mobile && renderMobileRow)}
+        anchorEl={action?.anchor ?? null}
+        open={Boolean(action)}
         onClose={closeMenu}
+        slotProps={{ transition: { onExited: restoreMenu } }}
       >
         <MenuItem disabled={busy} onClick={() => perform(onEdit)}>
           <ListItemIcon>
@@ -360,7 +429,7 @@ const FinanceTable = <
             )}
           />
         </MenuItem>
-        {onPayment && (
+        {onPayment && !paymentInline && (
           <MenuItem
             disabled={
               busy || !action || Boolean(canPay && !canPay(action.record))

@@ -25,8 +25,14 @@ export const Preview = styled(Box)(({ theme }) => ({
   display: "grid",
   gap: theme.spacing(1),
   minWidth: 0,
-  padding: theme.spacing(1.5),
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.shape.borderRadius,
+  ...(theme.editorial ? {
+    paddingBlock: theme.spacing(1.5),
+    borderBlock: `1px solid ${theme.palette.divider}`,
+    fontVariantNumeric: "tabular-nums",
+  } : {
+    padding: theme.spacing(1.5),
+    border: `1px solid ${theme.palette.divider}`,
+    borderRadius: theme.shape.borderRadius,
+  }),
   overflowWrap: "anywhere",
 }));

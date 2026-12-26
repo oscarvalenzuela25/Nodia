@@ -27,10 +27,13 @@ export const DashboardPanel = styled("section")(({ theme }) => ({
   display: "flex",
   flexDirection: "column",
   gap: theme.spacing(2),
-  padding: theme.spacing(2),
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: 12,
-  backgroundColor: theme.palette.background.paper,
+  paddingBlockStart: theme.spacing(2),
+  borderBlockStart: `1px solid ${theme.palette.divider}`,
+  "& h2": {
+    fontFamily: "var(--nodia-editorial-display)",
+    fontSize: "clamp(1.5rem, 1.25rem + .75vw, 2rem)",
+    lineHeight: 1.15,
+  },
 }));
 
 export const MetricGrid = styled("dl")(({ theme }) => ({
@@ -53,12 +56,27 @@ export const MetricItem = styled("div")(({ theme }) => ({
   "&[data-emphasized]": {
     gridColumn: "1 / -1",
     border: 0,
-    padding: theme.spacing(1.5),
-    borderRadius: theme.shape.borderRadius,
-    backgroundColor: alpha(theme.palette.primary.main, 0.08),
+    paddingBlock: theme.spacing(0.5, 1),
     "& > dd": {
       ...theme.typography.h4,
       fontWeight: theme.typography.fontWeightBold,
+    },
+  },
+}));
+
+export const MetricsPlaceholder = styled("div")(({ theme }) => ({
+  "& :is(dt, dd)": {
+    position: "relative",
+    visibility: "hidden",
+    "&::before": {
+      content: '""',
+      position: "absolute",
+      insetInlineStart: 0,
+      insetBlockStart: "15%",
+      width: "min(95%, 8rem)",
+      height: "70%",
+      visibility: "visible",
+      backgroundColor: alpha(theme.palette.text.secondary, 0.16),
     },
   },
 }));
@@ -73,12 +91,11 @@ export const MetricActions = styled("div")(({ theme }) => ({
 }));
 
 export const MetricCard = styled(Paper)(({ theme }) => ({
-  padding: theme.spacing(2),
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: 12,
+  paddingBlock: theme.spacing(1.5),
+  borderBlockStart: `1px solid ${theme.palette.divider}`,
+  borderRadius: 0,
   boxShadow: "none",
-  backgroundColor: theme.palette.background.paper,
-  backgroundImage: `linear-gradient(${alpha(theme.palette.primary.main, 0.05)}, transparent 80px)`,
+  backgroundColor: "transparent",
   overflowWrap: "anywhere",
   "& .MuiTypography-h5": {
     marginBlockStart: theme.spacing(0.5),

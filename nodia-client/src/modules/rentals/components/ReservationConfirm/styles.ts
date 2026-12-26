@@ -11,9 +11,9 @@ export const ReviewPanel = styled("section")(({ theme }) => ({
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr)",
   gap: theme.spacing(1.5),
-  padding: theme.spacing(2),
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.shape.borderRadius,
+  paddingBlockStart: theme.spacing(1.5),
+  borderBlockStart: `1px solid ${theme.palette.divider}`,
+  "&:first-of-type": { borderBlockStart: 0, paddingBlockStart: 0 },
 }));
 
 export const ReviewHeader = styled("div")(({ theme }) => ({
@@ -29,7 +29,7 @@ export const ReviewHeader = styled("div")(({ theme }) => ({
 
 export const ReviewFacts = styled("dl")(({ theme }) => ({
   display: "grid",
-  gridTemplateColumns: "repeat(auto-fit, minmax(min(12rem, 100%), 1fr))",
+  gridTemplateColumns: "repeat(auto-fit, minmax(min(9rem, 100%), 1fr))",
   gap: theme.spacing(1, 2),
   margin: 0,
   "& dt": {
@@ -45,7 +45,6 @@ export const ReviewFacts = styled("dl")(({ theme }) => ({
 
 export const ReviewSkeleton = styled("div")(({ theme }) => ({
   minHeight: 40,
-  borderRadius: theme.shape.borderRadius,
   backgroundColor: alpha(theme.palette.text.primary, 0.08),
 }));
 

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import RunActivity from "../../../../../modules/nodiaAi/components/RunActivity";
 import type { NodiaAiEvent, NodiaAiRun } from "../../../../../modules/nodiaAi/infrastructure/types";
@@ -17,6 +17,10 @@ const running: NodiaAiEvent = {
 describe("NodiaAI temporary activity", () => {
   it("shows public steps inside the assistant bubble, preserves the list during updates and ignores another run", () => {
     const { rerender } = render(<RunActivity run={run} events={[accepted]} />);
+    const toggle = screen.getByRole("button", { name: "Pasos del turno" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("list")).not.toBeInTheDocument();
+    fireEvent.click(toggle);
     const list = screen.getByRole("list", { name: "Pasos del turno" });
     expect(within(list).getByText("Mensaje admitido")).toBeInTheDocument();
     expect(screen.getByText("1 paso")).toBeInTheDocument();
@@ -29,6 +33,7 @@ describe("NodiaAI temporary activity", () => {
 
   it.each<NodiaAiRun["state"]>(["completed", "failed", "cancelled", "unknown"])("removes intermediate messages when the run becomes %s", state => {
     const { rerender } = render(<RunActivity run={run} events={[accepted]} />);
+    fireEvent.click(screen.getByRole("button", { name: "Pasos del turno" }));
     expect(screen.getByRole("list")).toBeInTheDocument();
     rerender(<RunActivity run={{ ...run, state }} events={[accepted, running]} />);
     expect(screen.queryByLabelText("Actividad de NodiaAI")).not.toBeInTheDocument();

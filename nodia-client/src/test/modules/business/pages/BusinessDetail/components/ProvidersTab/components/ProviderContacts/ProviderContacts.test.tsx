@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
   QueryCache,
@@ -43,11 +43,13 @@ const response = {
   data: [contact],
   meta: { page: 1, limit: 25, total_items: 1, total_pages: 1 },
 };
+let activeClient: QueryClient | undefined;
 function mount() {
   const client = new QueryClient({
     queryCache: new QueryCache({ onError: notifyHttpError }),
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
+  activeClient = client;
   render(
     <QueryClientProvider client={client}>
       <ProviderContacts providerId="2" providerName="Acme" onBack={vi.fn()} />
@@ -59,6 +61,12 @@ describe("ProviderContacts", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(services.getContacts).mockResolvedValue(response);
+  });
+  afterEach(async () => {
+    cleanup();
+    await activeClient?.cancelQueries();
+    activeClient?.clear();
+    activeClient = undefined;
   });
   it("loads only the selected provider and renders phone/email links and its schedule", async () => {
     mount();
@@ -75,9 +83,11 @@ describe("ProviderContacts", () => {
     expect(
       screen.getByRole("link", { name: "Redactar correo" }),
     ).toHaveAttribute("href", "mailto:maria%40example.test");
-    expect(screen.getByText("Lunes: 09:00–12:00")).toBeInTheDocument();
-    expect(screen.getByText("Miércoles: hora por confirmar")).toBeInTheDocument();
-    expect(screen.getByText("Despacho")).toBeInTheDocument();
+    const monday = screen.getByText("Lunes").parentElement!;
+    const wednesday = screen.getByText("Miércoles").parentElement!;
+    expect(within(monday).getByText("09:00–12:00")).toBeInTheDocument();
+    expect(within(wednesday).getByText("Despacho")).toBeInTheDocument();
+    expect(within(wednesday).getByText("Hora por confirmar")).toBeInTheDocument();
   });
   it("shows an empty state with creation action", async () => {
     vi.mocked(services.getContacts).mockResolvedValue({
@@ -120,5 +130,30 @@ describe("ProviderContacts", () => {
       expect(services.toggleContact).toHaveBeenCalledWith("2", "1", 1, false),
     );
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("focuses the contacts heading when a successful retry removes its alert", async () => {
+    vi.mocked(services.getContacts).mockRejectedValueOnce(new Error("Offline"));
+    mount();
+    const retry = await screen.findByRole("button", { name: "Reintentar" });
+    retry.focus();
+    await userEvent.keyboard("{Enter}");
+    const title = screen.getByRole("heading", { name: "Contactos de Acme" });
+    await waitFor(() => expect(title).toHaveFocus());
+    expect(screen.getByText("María")).toBeInTheDocument();
+  });
+
+  it("cancels contact activity with Escape and restores the row actions", async () => {
+    const user = userEvent.setup();
+    mount();
+    const actions = await screen.findByTestId("contact-actions-btn-1");
+    actions.focus();
+    await user.keyboard("{Enter}");
+    await user.click(await screen.findByRole("menuitem", { name: "Desactivar contacto" }));
+    await screen.findByRole("dialog");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(actions).toHaveFocus();
+    expect(services.toggleContact).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,7 @@
 import QueryErrorAlert from "../../../../components/QueryErrorAlert";
 import { notifyHttpError } from "../../../../config/httpFeedback";
 import type { FC } from "react";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import { Button, Box, LinearProgress, Typography } from "@mui/material";
@@ -11,10 +11,10 @@ import AddCircleOutlineOutlinedIcon from "@mui/icons-material/AddCircleOutlineOu
 import { useQueries, useQueryClient } from "@tanstack/react-query";
 import { sileo } from "sileo";
 import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
+import EditorialThemeProvider from "../../../../providers/EditorialThemeProvider";
 import {
   useAiProviders,
   useAiProvidersHealth,
-  useGeminiEngines,
 } from "./infrastructure/useServices";
 import type { AiProviderAlert, AiProviderHealthItem } from "./infrastructure/types";
 import useAuthStore, { hasValidatedSession } from "../../../../store/authStore";
@@ -43,7 +43,7 @@ const isActiveCodex = (provider: AiProviderHealthItem) =>
   provider.key.toLowerCase() === "openai" && provider.isActive &&
   (provider.use_agentic ?? provider.mode === "agentic");
 
-const AiProviders: FC = () => {
+const AiProvidersPage: FC = () => {
   const { t } = useTranslation(["ai_providers", "core"]);
   const queryClient = useQueryClient();
   const validated = useAuthStore(hasValidatedSession);
@@ -51,6 +51,8 @@ const AiProviders: FC = () => {
 
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedView = searchParams.get("provider") || "overview";
+  const previousView = useRef(selectedView);
+  const layerTrigger = useRef<HTMLElement | null>(null);
   const requestedMode = searchParams.get("mode");
   const initialMode =
     requestedMode === "api_key" ||
@@ -71,6 +73,41 @@ const AiProviders: FC = () => {
     useState<AiProviderHealthItem | null>(null);
   const [isAgenticLoginModalOpen, setIsAgenticLoginModalOpen] = useState(false);
 
+  useEffect(() => {
+    const previous = previousView.current;
+    previousView.current = selectedView;
+    if (previous === selectedView) return;
+    const frame = window.requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      if (selectedView === "overview") {
+        const trigger = document.getElementById(`ai-provider-open-${previous}`);
+        (trigger?.isConnected && !trigger.matches(":disabled") ? trigger : document.getElementById("ai-providers-title"))?.focus();
+      } else {
+        document.getElementById("ai-provider-detail-title")?.focus();
+      }
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [selectedView]);
+
+  const rememberLayerTrigger = () => {
+    const active = document.activeElement;
+    layerTrigger.current = active instanceof HTMLElement ? active : null;
+  };
+  const restoreLayerTrigger = () => {
+    const trigger = layerTrigger.current;
+    layerTrigger.current = null;
+    window.requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      if (trigger?.isConnected && !trigger.matches(":disabled")) trigger.focus();
+      else (document.getElementById("ai-provider-detail-title") ?? document.getElementById("ai-providers-title"))?.focus();
+    });
+  };
+
+  const openConfigure = (provider: AiProviderHealthItem) => {
+    rememberLayerTrigger();
+    setConfigureProvider(provider);
+  };
+
   // Queries
   const {
     data: providersResponse,
@@ -88,11 +125,6 @@ const AiProviders: FC = () => {
     refetch: refetchHealth,
   } = useAiProvidersHealth();
 
-  const {
-    isError: enginesError,
-    isFetching: isFetchingEngines,
-  } = useGeminiEngines();
-
   const isInitialLoading =
     (!providersResponse && (isLoadingProviders || isFetchingProviders)) ||
     (!healthResponse && (isLoadingHealth || isFetchingHealth));
@@ -101,8 +133,8 @@ const AiProviders: FC = () => {
   const isBusy =
     isInitialLoading ||
     isFetchingHealth ||
-    isFetchingProviders ||
-    isFetchingEngines;
+    isFetchingProviders;
+  const totalProviders = providersResponse?.data?.length ?? healthResponse?.providers?.length;
 
   // View options for SelectSingleInput
   const viewOptions = useMemo(() => {
@@ -194,6 +226,11 @@ const AiProviders: FC = () => {
       actionType: state === "disconnected" ? "authenticate_agentic" : "check_status",
     } satisfies AiProviderAlert];
   });
+  const connectionForAlert = (alert: AiProviderAlert) => {
+    if (alert.providerId) return displayProviders.find((provider) => provider.id === alert.providerId);
+    const matches = displayProviders.filter((provider) => provider.key.toLowerCase() === alert.provider.toLowerCase());
+    return matches.length === 1 ? matches[0] : undefined;
+  };
 
   const handleVerifyAll = async (alert?: AiProviderAlert) => {
     if (isBusy || checkingCodex) return;
@@ -220,28 +257,23 @@ const AiProviders: FC = () => {
   return (
     <PageContainer>
       <QueryErrorAlert
-        isError={providersError || healthError || enginesError}
+        isError={providersError || healthError}
         isFetching={isBusy}
         onRetry={() => Promise.all([refetchProviders(), refetchHealth()])}
       />
-      {/* HEADER PANEL */}
       <HeaderPanel
         sx={{
-          display: {
-            xs:
-              selectedView !== "overview" && !isInitialLoading
-                ? "none"
-                : "flex",
-            sm: "flex",
-          },
+          ...(selectedView !== "overview" && !isInitialLoading && {
+            display: { xs: "none", sm: "grid" },
+          }),
         }}
       >
         <HeaderTitleBox>
           <PageTitleContainer>
-            <SmartToyOutlinedIcon color="primary" />
-            <PageTitle>
+            <PageTitle id="ai-providers-title" tabIndex={-1}>
               {t("ai_providers:title", "Proveedores de IA")}
             </PageTitle>
+            <SmartToyOutlinedIcon color="primary" />
           </PageTitleContainer>
           <PageSubtitle>
             {t(
@@ -255,8 +287,10 @@ const AiProviders: FC = () => {
           <Box sx={{ width: "100%" }}>
             <SelectSingleInput
               options={viewOptions}
-              value={selectedView}
+              value={viewOptions.some((option) => option.value === selectedView) ? selectedView : null}
               onChange={(val) => setSelectedView(val || "overview")}
+              label={t("ai_providers:connection.title_selector")}
+              hideLabel
               placeholder={t(
                 "ai_providers:view_selector_placeholder",
                 "Filtrar por proveedor...",
@@ -274,32 +308,17 @@ const AiProviders: FC = () => {
               startIcon={<SyncOutlinedIcon />}
               onClick={() => void handleVerifyAll()}
               disabled={isBusy || checkingCodex}
-              sx={{
-                borderRadius: 2,
-                px: 2,
-                fontWeight: 600,
-                textTransform: "none",
-                whiteSpace: "nowrap",
-              }}
+              aria-busy={isFetchingHealth || checkingCodex}
             >
-              {isFetchingHealth
-                ? t("ai_providers:verifying", "Verificando...")
-                : t("ai_providers:verify_all", "Verificar todos")}
+              {t("ai_providers:verify_all", "Verificar todos")}
             </Button>
 
             <Button
               variant="contained"
               color="primary"
               startIcon={<AddCircleOutlineOutlinedIcon />}
-              onClick={() => setIsAddModalOpen(true)}
+              onClick={() => { rememberLayerTrigger(); setIsAddModalOpen(true); }}
               disabled={isBusy}
-              sx={{
-                borderRadius: 2,
-                px: 2.5,
-                fontWeight: 600,
-                textTransform: "none",
-                whiteSpace: "nowrap",
-              }}
             >
               {t("ai_providers:add_provider", "Añadir Proveedor")}
             </Button>
@@ -315,7 +334,7 @@ const AiProviders: FC = () => {
           providerId={selectedView}
           initialMode={initialMode}
           onBack={() => setSelectedView("overview")}
-          onConfigure={(p) => setConfigureProvider(p)}
+          onConfigure={openConfigure}
         />
       ) : (
         <>
@@ -326,17 +345,16 @@ const AiProviders: FC = () => {
             onAuthenticateAgentic={(alert) => {
               if (alert.provider === "openai" && alert.providerId)
                 setSelectedView(alert.providerId);
-              else if (alert.provider === "gemini")
+              else if (alert.provider === "gemini") {
+                rememberLayerTrigger();
                 setIsAgenticLoginModalOpen(true);
+              }
             }}
             onCheckStatus={handleVerifyAll}
-            onConfigure={(providerKey) => {
-              const prov = displayProviders.find(
-                (p) => p.key.toLowerCase() === providerKey.toLowerCase(),
-              );
-              if (prov) {
-                setConfigureProvider(prov);
-              }
+            canConfigure={(alert) => Boolean(connectionForAlert(alert))}
+            onConfigure={(alert) => {
+              const provider = connectionForAlert(alert);
+              if (provider) openConfigure(provider);
             }}
             onManageQuotas={() => {
               sileo.info({
@@ -376,13 +394,9 @@ const AiProviders: FC = () => {
                     : prov}
                   codexObservationFailed={codexById.get(prov.id)?.failed}
                   disabled={isBusy}
-                  totalProviders={
-                    providersResponse?.data?.length ||
-                    healthResponse?.providers?.length ||
-                    0
-                  }
+                  totalProviders={totalProviders}
                   onGoToDetail={(p) => setSelectedView(p.id)}
-                  onConfigure={(p) => setConfigureProvider(p)}
+                  onConfigure={openConfigure}
                   onViewModels={(p) => setSelectedView(p.id)}
                 />
               ))}
@@ -393,29 +407,25 @@ const AiProviders: FC = () => {
 
       {/* MODALS */}
       <AddProviderModal
-        totalProviders={
-          providersResponse?.data?.length ?? healthResponse?.providers?.length
-        }
+        totalProviders={totalProviders}
         open={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
+        onClose={() => { setIsAddModalOpen(false); restoreLayerTrigger(); }}
       />
 
       <ConfigureProviderModal
         open={Boolean(configureProvider)}
         provider={configureProvider}
-        totalProviders={
-          providersResponse?.data?.length ||
-          healthResponse?.providers?.length ||
-          0
-        }
-        onClose={() => setConfigureProvider(null)}
+        totalProviders={totalProviders}
+        onClose={() => { setConfigureProvider(null); restoreLayerTrigger(); }}
       />
 
       {isAgenticLoginModalOpen && (
-      <AgenticLoginModal onClose={() => setIsAgenticLoginModalOpen(false)} />
+      <AgenticLoginModal onClose={() => { setIsAgenticLoginModalOpen(false); restoreLayerTrigger(); }} />
       )}
     </PageContainer>
   );
 };
+
+const AiProviders: FC = () => <EditorialThemeProvider><AiProvidersPage /></EditorialThemeProvider>;
 
 export default AiProviders;

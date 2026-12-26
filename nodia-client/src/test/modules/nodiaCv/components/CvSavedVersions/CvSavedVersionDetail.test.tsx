@@ -1,8 +1,9 @@
 import { createHash, webcrypto } from "node:crypto";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AxiosError, AxiosHeaders, type AxiosAdapter } from "axios";
+import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mainInstance } from "../../../../../config/api";
 import CvSavedVersionDetail from "../../../../../modules/nodiaCv/components/CvSavedVersions/CvSavedVersionDetail";
@@ -52,16 +53,18 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
+afterEach(async () => {
+  cleanup();
+  await client.cancelQueries();
   client.clear();
   vi.unstubAllGlobals();
   mainInstance.defaults.adapter = original;
   useAuthStore.setState({ user: null, token: null, sessionStatus: "anonymous" });
 });
 
-function openVersion(data: unknown, onEdit = vi.fn(), post?: AxiosAdapter, onDuplicate = vi.fn()) {
+function openVersion(data: unknown, onEdit = vi.fn(), mutate?: AxiosAdapter, onDuplicate = vi.fn()) {
   const adapter = vi.fn<AxiosAdapter>(async config => {
-    if (config.method === "post" && post) return post(config);
+    if (mutate && (config.method === "post" || config.method === "patch")) return mutate(config);
     if (config.url?.endsWith("/pdf")) {
       return {
         config, data: originalPdf.buffer, status: 200, statusText: "OK",
@@ -82,10 +85,10 @@ function openVersion(data: unknown, onEdit = vi.fn(), post?: AxiosAdapter, onDup
   });
   mainInstance.defaults.adapter = adapter;
   render(
-    <QueryClientProvider client={client}>
+    <MemoryRouter><QueryClientProvider client={client}>
       <CvSavedVersionDetail target={version} onClose={vi.fn()} onMissing={vi.fn()} onDelete={vi.fn()} onDenial={vi.fn()}
         onEdit={onEdit} onDuplicate={onDuplicate} />
-    </QueryClientProvider>,
+    </QueryClientProvider></MemoryRouter>,
   );
   return adapter;
 }
@@ -96,6 +99,25 @@ async function showExtractedText(dialog: ReturnType<typeof within>) {
 }
 
 describe("saved CV analysis and preview", () => {
+  it("keeps focus on the applicable publication control after a successful mutation", async () => {
+    const publicSlug = "b9138413-c1c3-4344-be49-0f6efdca1bbf";
+    openVersion(version, vi.fn(), async config => ({
+      config, status: 200, statusText: "OK", headers: {},
+      data: { ...version, public_slug: publicSlug, published_at: JSON.parse(config.data).published ? version.created_at : null },
+    }));
+    const user = userEvent.setup();
+    const detail = within(await screen.findByRole("dialog"));
+    const publish = t("version_actions.publish");
+    await user.click(await detail.findByRole("button", { name: publish }));
+    await user.click(within(await screen.findByRole("dialog", { name: publish })).getByRole("button", { name: publish }));
+    const link = await detail.findByRole("link", { name: t("version_actions.open_public") });
+    await waitFor(() => expect(link).toHaveFocus());
+    const unpublish = t("version_actions.unpublish");
+    await user.click(detail.getByRole("button", { name: unpublish }));
+    await user.click(within(await screen.findByRole("dialog", { name: unpublish })).getByRole("button", { name: unpublish }));
+    const publishAgain = await detail.findByRole("button", { name: publish });
+    await waitFor(() => expect(publishAgain).toHaveFocus());
+  });
   it("opens the exact saved document and renders its linked and declared evidence read-only", async () => {
     const adapter = openVersion({ ...version, analysis });
     const dialog = within(await screen.findByRole("dialog"));

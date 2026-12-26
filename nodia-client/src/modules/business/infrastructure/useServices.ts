@@ -72,13 +72,14 @@ export const useBusinesses = (
 
 export const useBusiness = (
   id?: string,
-  options?: { enabled?: boolean }
+  options?: { enabled?: boolean; refetchOnMount?: "always" }
 ) => {
   const { isSessionActive } = useAuth();
   return useQuery({
     queryKey: businessKeys.detail(id ?? ""),
     queryFn: () => getBusinessById(id!),
     enabled: isSessionActive && Boolean(id) && (options?.enabled ?? true),
+    ...(options?.refetchOnMount && { refetchOnMount: options.refetchOnMount }),
   });
 };
 

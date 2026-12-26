@@ -20,7 +20,7 @@ import { useFinanceSubmit } from "../FinanceCatalogModal/hooks/useFinanceSubmit"
 import FinanceWriteReview from "../FinanceWriteReview";
 import { useFinanceEditRevision } from "../../infrastructure/FinanceOwnerContext";
 import { groupSchema, type GroupForm } from "./schema";
-import { FormContainer, ModalActions } from "./styles";
+import { FinanceFormRow, FormContainer, ModalActions } from "./styles";
 
 export type FinanceGroupModalProps = {
   open: boolean;
@@ -76,14 +76,15 @@ function GroupFormModal({
     <BaseModal
       open={open}
       onClose={close}
+      closeDisabled={busy}
       title={t(initialData ? "finance:edit_group" : "finance:create_group")}
       actions={
         <ModalActions>
           <Button
             disabled={busy}
             onClick={close}
-            color="error"
-            variant="contained"
+            color="inherit"
+            variant="outlined"
           >
             {t("core:cancel")}
           </Button>
@@ -95,6 +96,7 @@ function GroupFormModal({
               selection.invalid ||
               !isValid
             }
+            loading={mutation.isPending || isSubmitting}
             type="submit"
             form={formId}
             variant="contained"
@@ -105,6 +107,7 @@ function GroupFormModal({
       }
     >
       <FinanceWriteReview
+        formId={formId}
         error={mutation.error}
         uncertain={mutation.isUncertain}
         busy={busy}
@@ -122,36 +125,27 @@ function GroupFormModal({
             return submit(data);
         })}
       >
-        <Controller
-          name="is_active"
-          control={control}
-          render={({ field }) => (
-            <FinanceActiveSwitch
-              value={field.value}
-              onChange={field.onChange}
-              disabled={busy}
+        <FinanceFormRow>
+          {(["name", "key"] as const).map((name) => (
+            <Controller
+              key={name}
+              name={name}
+              control={control}
+              render={({ field }) => (
+                <TextInput
+                  {...field}
+                  label={t(`finance:${name}`)}
+                  required
+                  disabled={busy}
+                  error={Boolean(errors[name])}
+                  helperText={
+                    errors[name]?.message ? t(errors[name].message) : undefined
+                  }
+                />
+              )}
             />
-          )}
-        />
-        {(["name", "key"] as const).map((name) => (
-          <Controller
-            key={name}
-            name={name}
-            control={control}
-            render={({ field }) => (
-              <TextInput
-                {...field}
-                label={t(`finance:${name}`)}
-                required
-                disabled={busy}
-                error={Boolean(errors[name])}
-                helperText={
-                  errors[name]?.message ? t(errors[name].message) : undefined
-                }
-              />
-            )}
-          />
-        ))}
+          ))}
+        </FinanceFormRow>
         <Controller
           name="category_ids"
           control={control}
@@ -170,6 +164,17 @@ function GroupFormModal({
                   ? t(errors.category_ids.message)
                   : undefined
               }
+            />
+          )}
+        />
+        <Controller
+          name="is_active"
+          control={control}
+          render={({ field }) => (
+            <FinanceActiveSwitch
+              value={field.value}
+              onChange={field.onChange}
+              disabled={busy}
             />
           )}
         />

@@ -9,7 +9,7 @@ export const AttachmentPanel = styled("section")(({ theme }) => ({
 }));
 export const AttachmentCard = styled("article")(({ theme }) => ({
   minWidth: 0, padding: theme.spacing(1.5), border: `1px solid ${theme.palette.divider}`,
-  borderRadius: 14, display: "flex", flexDirection: "column", gap: theme.spacing(1),
+  borderRadius: theme.editorial ? 0 : 14, display: "flex", flexDirection: "column", gap: theme.spacing(1),
   overflowWrap: "anywhere",
   "& button": { minHeight: 44 },
   "& button:not(.MuiIconButton-root)": { [theme.breakpoints.down("sm")]: { width: "100%" } },
@@ -22,7 +22,7 @@ export const AttachmentHeader = styled("div")(({ theme }) => ({
 }));
 
 export const PreviewFrame = styled("div")(({ theme }) => ({
-  width: 64, height: 64, flexShrink: 0, overflow: "hidden", borderRadius: 10,
+  width: 64, height: 64, flexShrink: 0, overflow: "hidden", borderRadius: theme.editorial ? 0 : 10,
   display: "grid", placeItems: "center", background: alpha(theme.palette.text.primary, 0.035),
   border: `1px solid ${theme.palette.divider}`,
   [theme.breakpoints.down("sm")]: { width: 52, height: 52 },

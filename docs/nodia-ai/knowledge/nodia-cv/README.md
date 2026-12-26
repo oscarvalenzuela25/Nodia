@@ -151,6 +151,11 @@ para intentar reproducir el flujo en el chat.
 
 ## Evolución y trazabilidad
 
+El [corte editorial del Plan 125](../../../evidence/nodia-client-editorial-cv-20261225.md)
+actualiza composición, navegación por teclado y recuperación de foco.
+La selección de modelos, los datos de cada versión y la vigencia de su
+publicación conservan los contratos descritos en estas fichas.
+
 | Revisión | Cambio funcional | Fuentes/evidencia | Impacto en fichas y catálogo |
 | --- | --- | --- | --- |
 | 13 | Formato compacto de las cinco plantillas, dos cargos en cabecera y períodos por mes. | [Plan113 §30](../../../mvp/113-nodia-cv-implementation-plan.md#30-formato-compacto-para-las-cinco-plantillas--2026-12-07) | Presentación y lectura del resultado en la [ficha de generación](features/tailoring-and-verified-versions.md). |

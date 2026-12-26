@@ -7,8 +7,12 @@ export const ThumbnailButton = styled(IconButton)(({ theme }) => ({
   padding: 0,
   flexShrink: 0,
   overflow: "hidden",
-  borderRadius: theme.shape.borderRadius,
+  borderRadius: theme.editorial ? 0 : theme.shape.borderRadius,
   color: theme.palette.primary.main,
+  ...(theme.editorial && {
+    border: `1px solid ${theme.palette.divider}`,
+    "&.Mui-focusVisible": { outline: "2px solid currentColor", outlineOffset: 2 },
+  }),
 }));
 
 export const Image = styled("img")({

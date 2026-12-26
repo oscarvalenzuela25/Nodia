@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Alert, Button, LinearProgress, Typography } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import OpenInNewOutlinedIcon from "@mui/icons-material/OpenInNewOutlined";
 import { useTranslation } from "react-i18next";
 import { useQueryClient } from "@tanstack/react-query";
@@ -14,12 +15,13 @@ import {
   useStartGeminiAgenticLogin, useSubmitGeminiAgenticCode,
 } from "../../infrastructure/useServices";
 import { agenticLoginIsActive, geminiAgenticCodeSchema, type GeminiAgenticCode } from "../../infrastructure/agenticLogin";
-import { LoginActions, LoginContent } from "./styles";
+import { LoginActions, LoginContent, LoginStatus } from "./styles";
 
 type Props = { onClose: () => void };
 
 const AgenticLoginModal = ({ onClose }: Props) => {
   const { t } = useTranslation(["ai_providers", "core"]);
+  const { editorial } = useTheme();
   const queryClient = useQueryClient();
   const formId = useId();
   const [jobId, setJobId] = useState<string | null>(null);
@@ -38,6 +40,20 @@ const AgenticLoginModal = ({ onClose }: Props) => {
   const isBusy = isSubmitting || start.isPending || submit.isPending || cancel.isPending || status.isFetching || current.isFetching;
   const canSubmit = job?.state === "waiting_code" && geminiAgenticCodeSchema.safeParse({ code }).success;
   const notified = useRef<string | null>(null);
+  const codeInFocus = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+
+  useEffect(() => {
+    const field = codeInFocus.current;
+    if (!field || isBusy) return;
+    if (job?.state !== "waiting_code" || !field.isConnected) {
+      codeInFocus.current = null;
+      return;
+    }
+    const { activeElement } = field.ownerDocument;
+    if (activeElement !== field && activeElement?.contains(field)) {
+      field.focus({ preventScroll: true });
+    }
+  }, [isBusy, job?.state]);
 
   useEffect(() => {
     if (!job || agenticLoginIsActive(job) || notified.current === `${job.id}:${job.state}`) return;
@@ -93,8 +109,9 @@ const AgenticLoginModal = ({ onClose }: Props) => {
     onClose();
   };
 
-  return <BaseModal open onClose={handleClose} showCloseButton={!isBusy} size="sm"
-    title={t("ai_providers:agentic_login.title")}
+  const title = t("ai_providers:agentic_login.title");
+  return <BaseModal open onClose={handleClose} showCloseButton={editorial || !isBusy}
+    closeDisabled={isBusy} size="sm" title={title}
     actions={<LoginActions>
       <Button variant="outlined" disabled={isBusy} onClick={handleClose}>
         {t(isActive ? "ai_providers:agentic_login.cancel" : "ai_providers:agentic_login.close")}
@@ -103,19 +120,27 @@ const AgenticLoginModal = ({ onClose }: Props) => {
         ? <Button type="submit" form={formId} variant="contained" disabled={isBusy || !canSubmit}>{t("ai_providers:agentic_login.submit_code")}</Button>
         : <Button variant="contained" disabled={isBusy || isActive || current.isError || status.isError} onClick={handleStart}>{t("ai_providers:agentic_login.connect")}</Button>}
     </LoginActions>}>
-    <LoginContent id={formId} onSubmit={handleSubmitCode}>
+    <LoginContent id={formId} onSubmit={handleSubmitCode} autoComplete="off">
       <Alert severity="info">{t("ai_providers:agentic_login.shared_session")}</Alert>
       <Typography variant="body2">{t("ai_providers:agentic_login.instructions")}</Typography>
-      {isBusy && <LinearProgress />}
-      {job && <Typography role="status">{t(`ai_providers:agentic_login.states.${job.state}`)}</Typography>}
+      {(job || isBusy) && <LoginStatus>
+        {isBusy && <LinearProgress aria-label={title} />}
+        {job && <Typography role="status">{t(`ai_providers:agentic_login.states.${job.state}`)}</Typography>}
+      </LoginStatus>}
       {job?.state === "waiting_code" && job.authorization_url && <>
         <Button component="a" href={job.authorization_url} target="_blank" rel="noopener noreferrer"
-          variant="contained" startIcon={<OpenInNewOutlinedIcon />} disabled={isBusy}>
+          variant={editorial ? "outlined" : "contained"} startIcon={<OpenInNewOutlinedIcon />} disabled={isBusy}
+          sx={editorial ? { minHeight: 44 } : undefined}>
           {t("ai_providers:agentic_login.open_google")}
         </Button>
         <Controller name="code" control={control} render={({ field, fieldState }) => <TextInput
           label={t("ai_providers:agentic_login.code_label")} value={field.value} name={field.name}
-          type="password" onChange={field.onChange} onBlur={field.onBlur} disabled={isBusy} required
+          type="password" inputElementRef={field.ref} onChange={field.onChange} disabled={isBusy} required
+          onFocus={(event) => { codeInFocus.current = event.currentTarget; }}
+          onBlur={(event) => {
+            if (!event.currentTarget.disabled) codeInFocus.current = null;
+            field.onBlur();
+          }}
           error={fieldState.invalid} helperText={fieldState.error?.message ? t(fieldState.error.message) : undefined} />} />
       </>}
       {job?.state === "failed" && <Alert severity="error">{t(job.reason === "agentic_login_timeout"

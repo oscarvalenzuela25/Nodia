@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
@@ -208,4 +208,35 @@ it("renders only mobile records below the breakpoint and keeps controlled search
     "data-loading",
     "false",
   );
+});
+
+it("closes an open row menu at the breakpoint and focuses the same row in its new representation", async () => {
+  const user = userEvent.setup();
+  const callbacks = props({
+    renderMobileRow: (record, actions) => <article aria-label={record.name}>{actions.trigger}</article>,
+  });
+  const view = render(<FinanceTable {...callbacks} />);
+  const trigger = () => screen.getByRole("button", { name: "finance:row_actions:Movimiento personal" });
+  const identity = trigger().id;
+  await user.click(trigger());
+  expect(screen.getByRole("menu")).toBeVisible();
+
+  media.mobile = true;
+  view.rerender(<FinanceTable {...callbacks} />);
+  await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+  expect(trigger().id).toBe(identity);
+  await waitFor(() => expect(trigger()).toHaveFocus());
+  expect(callbacks.onEdit).not.toHaveBeenCalled();
+});
+
+it("restores keyboard focus to the results after retry removes the error action", async () => {
+  const user = userEvent.setup();
+  const callbacks = props();
+  const view = render(<FinanceTable {...callbacks} isError />);
+  await user.click(screen.getByRole("button", { name: "finance:retry" }));
+  view.rerender(<FinanceTable {...callbacks} isError isFetching />);
+  view.rerender(<FinanceTable {...callbacks} />);
+
+  await waitFor(() => expect(screen.getByRole("group", { name: "finance:records" })).toHaveFocus());
+  expect(callbacks.onRetry).toHaveBeenCalledOnce();
 });

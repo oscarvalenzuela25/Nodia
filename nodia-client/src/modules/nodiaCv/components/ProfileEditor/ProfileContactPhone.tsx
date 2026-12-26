@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Checkbox, FormControlLabel } from "@mui/material";
+import { Checkbox, FormControlLabel, Stack } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { Controller, useController, type Control } from "react-hook-form";
 import PhoneInput from "../../../../components/inputs/PhoneInput";
@@ -35,37 +35,40 @@ export default function ProfileContactPhone({ id, label, labelAdornment, control
   );
 
   return (
-    <Controller control={control} name={`${prefix}contact.phone`} render={({ field: phone, fieldState }) => {
-      const draft = phone.value ?? "";
-      const current = countryField.value ? { country: countryField.value, number: draft } : phoneContactParts(draft);
+    <Stack sx={{ gridColumn: "1 / -1", minWidth: 0, alignItems: "flex-start" }}>
+      <Controller control={control} name={`${prefix}contact.phone`} render={({ field: phone, fieldState }) => {
+        const draft = phone.value ?? "";
+        const current = countryField.value ? { country: countryField.value, number: draft } : phoneContactParts(draft);
 
-      return <PhoneInput
-        id={id}
-        ref={phone.ref}
-        name={phone.name}
-        language={language}
-        layout="integrated"
-        preferredCountry={DEFAULT_PHONE_COUNTRY}
-        label={label}
-        labelAdornment={<>{labelAdornment}{whatsappLabel}</>}
-        country={current.country}
-        value={current.number}
-        onCountryChange={country => {
-          countryField.onChange(country);
-          phone.onChange(current.number);
-        }}
-        onChange={event => {
-          const value = event.target.value;
-          const parts = phoneContactParts(value);
-          const country = parts.number === value ? current.country : parts.country;
-          if (countryField.value !== country) countryField.onChange(country);
-          phone.onChange(parts.number);
-        }}
-        onBlur={phone.onBlur}
-        disabled={disabled}
-        error={Boolean(fieldState.error)}
-        helperText={fieldState.error?.message ? t(fieldState.error.message) : undefined}
-      />;
-    }} />
+        return <PhoneInput
+          id={id}
+          ref={phone.ref}
+          name={phone.name}
+          language={language}
+          layout="integrated"
+          preferredCountry={DEFAULT_PHONE_COUNTRY}
+          label={label}
+          labelAdornment={labelAdornment}
+          country={current.country}
+          value={current.number}
+          onCountryChange={country => {
+            countryField.onChange(country);
+            phone.onChange(current.number);
+          }}
+          onChange={event => {
+            const value = event.target.value;
+            const parts = phoneContactParts(value);
+            const country = parts.number === value ? current.country : parts.country;
+            if (countryField.value !== country) countryField.onChange(country);
+            phone.onChange(parts.number);
+          }}
+          onBlur={phone.onBlur}
+          disabled={disabled}
+          error={Boolean(fieldState.error)}
+          helperText={fieldState.error?.message ? t(fieldState.error.message) : undefined}
+        />;
+      }} />
+      {whatsappLabel}
+    </Stack>
   );
 }

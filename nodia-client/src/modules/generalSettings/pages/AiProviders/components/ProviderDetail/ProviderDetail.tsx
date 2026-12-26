@@ -7,7 +7,7 @@ import {
 import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
 import { ConfirmDialog } from "../../../../../../components/ConfirmDialog/ConfirmDialog";
 import type { FC } from "react";
-import { useState, useMemo, useRef, useEffect } from "react";
+import { useState, useMemo, useRef, useEffect, useId } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Alert,
@@ -60,11 +60,12 @@ import { codexConnectionState, codexDetailStatus, codexModelObservationEnabled, 
 import type { ProviderDetailProps } from "./types";
 import {
   DetailContainer,
+  DetailTitle,
+  ModePanel,
   TopHeaderPanel,
   TopNavigationRow,
   BreadcrumbBox,
   BackLinkButton,
-  BreadcrumbDivider,
   StatusPill,
   StatusDot,
   StyledTabs,
@@ -73,7 +74,7 @@ import {
   AgenticStatusCard,
   DetailPanel,
   PanelHeader,
-  PanelTitle,
+  ProviderPanelTitle as PanelTitle,
   PanelSubtitle,
   ModelsGrid,
   ModelCardPaper,
@@ -96,6 +97,18 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
 }) => {
   const { t, i18n } = useTranslation(["ai_providers", "core"]);
   const isMobile = useMediaQuery(useTheme().breakpoints.down("sm"));
+  const detailId = useId();
+  const syncReasonId = detailId + "-sync-reason";
+  const syncButton = useRef<HTMLButtonElement>(null);
+  const syncAction = useRef<HTMLDivElement>(null);
+
+  const restoreSyncFocus = () => {
+    requestAnimationFrame(() => {
+      if (document.activeElement !== document.body) return;
+      const button = syncButton.current;
+      (button && !button.disabled ? button : syncAction.current)?.focus();
+    });
+  };
   const codexLoginRef = useRef<{ manage: () => void } | null>(null);
   const codexLoginIntent = useRef<string | null>(null);
   const geminiConnectRef = useRef<HTMLButtonElement>(null);
@@ -158,12 +171,22 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
         : currentDbProvider?.default_mode === "agentic",
   );
 
-  const currentProviderAlerts = useMemo(
-    () => (healthResponse?.alerts ?? []).filter(
-      alert => alert.provider.toLowerCase() === providerKey.toLowerCase(),
-    ),
-    [healthResponse?.alerts, providerKey],
-  );
+  const currentProviderAlerts = useMemo(() => {
+    const catalogKey = providerKey.toLowerCase();
+    const configured = (providersResponse?.data ?? []).filter(
+      provider => (provider.catalog?.key ?? provider.key)?.toLowerCase() === catalogKey,
+    );
+    const observed = (healthResponse?.providers ?? []).filter(
+      provider => provider.key.toLowerCase() === catalogKey,
+    );
+    const sameCatalog = new Set([...configured, ...observed].map(provider => provider.id));
+    return (healthResponse?.alerts ?? []).filter(alert =>
+      alert.providerId != null
+        ? alert.providerId === providerId
+        : sameCatalog.size === 1 && sameCatalog.has(providerId) &&
+          alert.provider.toLowerCase() === catalogKey,
+    );
+  }, [healthResponse?.alerts, healthResponse?.providers, providerId, providerKey, providersResponse?.data]);
 
   const useApiKey = currentDbProvider?.use_api_key === true;
   type ModeTabKey = "api_key" | "agentic";
@@ -234,7 +257,7 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
     currentDbProvider?.name ||
     currentHealthProvider?.name ||
     supportedDef?.name ||
-    providerKey.charAt(0).toUpperCase() + providerKey.slice(1);
+    (providerKey ? providerKey.charAt(0).toUpperCase() + providerKey.slice(1) : t("ai_providers:detail.provider"));
 
   // Mode-scoped fields (each mode has its own models and configuration)
   const providerFields = currentDbProvider?.fields;
@@ -655,7 +678,14 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
   const canSyncModels =
     providerActive && Boolean(currentDbProvider?.id) && isModeOperational && !isBusy;
 
+  useEffect(() => {
+    if (canSyncModels && document.activeElement === syncAction.current) {
+      syncButton.current?.focus();
+    }
+  }, [canSyncModels]);
+
   const syncDisabledReason = useMemo(() => {
+    if (isBusy) return t("ai_providers:detail.sync_wait");
     if (!providerActive) return t("ai_providers:activity.sync_disabled");
     if (isModeOperational) return "";
     if (activeTab === "api_key") return t("ai_providers:api_keys.required");
@@ -672,12 +702,15 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
     );
   }, [
     providerActive,
+    isBusy,
     isModeOperational,
     activeTab,
     isAgenticStatusKnown,
     t,
   ]);
 
+  const isModeLocked = updateProviderMutation.isPending || syncModelsMutation.isPending || geminiDisconnect.isWorking;
+  const activeTabId = detailId + "-tab-" + activeTab;
   return (
     <DetailContainer>
       <QueryErrorAlert
@@ -688,35 +721,14 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
         }
       />
       {/* UNIFIED TOP HEADER PANEL */}
-      <TopHeaderPanel elevation={0}>
+      <TopHeaderPanel>
         <TopNavigationRow>
           <BreadcrumbBox>
-            <BackLinkButton
-              startIcon={<ArrowBackOutlinedIcon />}
-              onClick={onBack}
-            >
-              {t(
-                "ai_providers:detail.back_to_providers",
-                "Volver a Proveedores",
-              )}
+            <BackLinkButton startIcon={<ArrowBackOutlinedIcon />} onClick={onBack} sx={{ alignSelf: "start" }}>
+              {t("ai_providers:detail.back_to_providers")}
             </BackLinkButton>
-            <BreadcrumbDivider>|</BreadcrumbDivider>
-            <Typography variant="body2" sx={{ color: "text.secondary" }}>
-              {t("ai_providers:detail.provider")}:
-            </Typography>
-            <Box sx={{ display: "flex", alignItems: "center", gap: 1, overflowWrap: "anywhere" }}>
-              {providerActive && activeTab !== "api_key" && <StatusDot
-                color={
-                  statusType === "healthy"
-                    ? "#10b981"
-                    : statusType === "expired"
-                      ? "#f59e0b"
-                      : "#64748b"
-                }
-              />}
-              <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
-                {providerName}
-              </Typography>
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, flexWrap: "wrap", minWidth: 0 }}>
+              <DetailTitle id="ai-provider-detail-title" tabIndex={-1}>{providerName}</DetailTitle>
               {providerActivity !== undefined && (
                 <ProviderActivitySwitch
                   providerName={providerName}
@@ -742,10 +754,10 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
                   }}
                 />
               )}
+              {providerActive && activeTab === "agentic" && (
+                <StatusPill statusType={statusType}>{statusLabel}</StatusPill>
+              )}
             </Box>
-            {providerActive && activeTab === "agentic" && (
-              <StatusPill statusType={statusType}>{statusLabel}</StatusPill>
-            )}
           </BreadcrumbBox>
 
           <Box
@@ -803,7 +815,7 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
             )}
 
             <Button
-              variant="contained"
+              variant="outlined"
               size="small"
               startIcon={
                 isFetchingHealth ? (
@@ -814,7 +826,7 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
               }
               onClick={handleVerify}
               disabled={isBusy}
-              sx={{ textTransform: "none", fontWeight: 600, borderRadius: 2 }}
+              sx={{ minHeight: 44 }}
             >
               {t("ai_providers:detail.verify_state", "Verificar estado")}
             </Button>
@@ -826,7 +838,7 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
                 startIcon={<SettingsOutlinedIcon fontSize="small" />}
                 onClick={() => onConfigure(currentHealthProvider)}
                 disabled={isBusy}
-                sx={{ textTransform: "none", fontWeight: 600, borderRadius: 2 }}
+                sx={{ minHeight: 44 }}
               >
                 {t("ai_providers:detail.configure_provider", "Configurar")}
               </Button>
@@ -841,6 +853,7 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
             orientation={isMobile ? "vertical" : "horizontal"}
             variant="scrollable"
             scrollButtons="auto"
+            aria-label={t("ai_providers:detail.mode_tabs")}
           >
             {availableTabs.map((tab) => {
               const isModeDefault =
@@ -849,8 +862,9 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
               return (
                 <StyledTab
                   key={tab.key}
+                  id={detailId + "-tab-" + tab.key}
                   value={tab.key}
-                  disabled={isBusy}
+                  disabled={isModeLocked}
                   label={
                     <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                       <span>{tab.label}</span>
@@ -918,7 +932,13 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
 
       {isSoftLoading && <LinearProgress sx={{ height: 2, borderRadius: 1 }} />}
 
-      {availableTabs.length === 0 ? (
+      {isInitialLoading ? (
+        <Skeleton loading name="ai-provider-detail">
+          <DetailPanel>
+            <PanelTitle>{t("ai_providers:detail.models_title")}</PanelTitle>
+          </DetailPanel>
+        </Skeleton>
+      ) : availableTabs.length === 0 ? (
         <DetailPanel>
           <EmptyModesBox>
             <InfoOutlinedIcon
@@ -962,7 +982,7 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
           </EmptyModesBox>
         </DetailPanel>
       ) : (
-        <>
+        <ModePanel role="tabpanel" aria-labelledby={activeTabId} aria-busy={isSoftLoading || modelsFetching || undefined}>
           {/* PANEL 1: PRODUCTION MODELS & AI PIPELINES */}
           <DetailPanel>
             <PanelHeader
@@ -979,8 +999,7 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
                 }}
               >
                 <PanelTitle>
-                  {t("ai_providers:detail.models_title", "Modelos")} (
-                  {providerName})
+                  {t("ai_providers:detail.models_title")}
                 </PanelTitle>
                 {availableTabs.length > 1 && activeTab && (
                   <FormControlLabel
@@ -1035,78 +1054,35 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
               </Box>
 
               <Box
-                sx={{
-                  display: "flex",
-                  alignItems: "flex-start",
-                  justifyContent: "space-between",
-                  width: "100%",
-                  gap: 2,
-                  flexWrap: "wrap",
-                }}
+                ref={syncAction}
+                role={!canSyncModels ? "group" : undefined}
+                tabIndex={!canSyncModels ? 0 : -1}
+                aria-label={!canSyncModels ? t("ai_providers:detail.sync_models_button") : undefined}
+                aria-describedby={syncDisabledReason ? syncReasonId : undefined}
+                sx={{ display: "grid", gap: 0.75, width: { xs: "100%", sm: "fit-content" }, minWidth: 0 }}
               >
-                <PanelSubtitle sx={{ maxWidth: 760 }}>
-                  {t(
-                    "ai_providers:detail.models_subtitle",
-                    "Configuración y asignación de arquitecturas de modelos generativos según carga de trabajo, costo operativo y contexto multimodal.",
-                  )}
-                </PanelSubtitle>
-                <Box
-                  sx={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 1,
-                    flexShrink: 0,
-                    width: { xs: "100%", sm: "auto" },
-                    "& > span:last-child": {
-                      width: { xs: "100%", sm: "auto" },
-                    },
-                  }}
+                <Button
+                  ref={syncButton}
+                  variant="contained"
+                  startIcon={<SyncOutlinedIcon fontSize="small" />}
+                  onClick={handleOpenSyncModal}
+                  disabled={!canSyncModels}
+                  aria-describedby={syncDisabledReason ? syncReasonId : undefined}
+                  sx={{ minHeight: 44, justifySelf: { sm: "start" } }}
                 >
-                  {!isModeOperational && (
-                    <Tooltip title={syncDisabledReason} arrow placement="top">
-                      <Box
-                        component="span"
-                        data-testid="sync-models-disabled-info-icon"
-                        sx={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          color: "warning.main",
-                          cursor: "help",
-                        }}
-                      >
-                        <InfoOutlinedIcon sx={{ fontSize: 20 }} />
-                      </Box>
-                    </Tooltip>
-                  )}
-                  <Tooltip title={!isModeOperational ? syncDisabledReason : ""}>
-                    <span>
-                      <Button
-                        variant="contained"
-                        color="primary"
-                        size="small"
-                        startIcon={<SyncOutlinedIcon fontSize="small" />}
-                        onClick={handleOpenSyncModal}
-                        disabled={!canSyncModels}
-                        sx={{
-                          borderRadius: 2,
-                          textTransform: "none",
-                          fontWeight: 600,
-                        }}
-                      >
-                        {t(
-                          "ai_providers:detail.sync_models_button",
-                          "Actualizar modelos",
-                        )}
-                      </Button>
-                    </span>
-                  </Tooltip>
-                </Box>
+                  {t("ai_providers:detail.sync_models_button")}
+                </Button>
+                {syncDisabledReason && (
+                  <Typography id={syncReasonId} variant="body2" color="text.secondary">
+                    {syncDisabledReason}
+                  </Typography>
+                )}
               </Box>
             </PanelHeader>
 
             {/* MODELS GRID */}
             <Skeleton loading={isInitialLoading}>
-              {availableModels.length === 0 ? (
+              {availableModels.length === 0 ? (!modelsError &&
                 <Box
                   sx={(theme) => ({
                     p: { xs: 2, sm: 4 },
@@ -1144,69 +1120,6 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
                       "Este proveedor aún no tiene modelos cargados. Haz clic en 'Actualizar modelos' para consultar y sincronizar los modelos disponibles directamente desde la API del proveedor.",
                     )}
                   </Typography>
-                  {!isModeOperational && (
-                    <Alert
-                      severity="warning"
-                      icon={<InfoOutlinedIcon />}
-                      data-testid="sync-models-unoperational-alert"
-                      sx={{
-                        maxWidth: 520,
-                        borderRadius: 2,
-                        textAlign: "left",
-                        mt: 1,
-                      }}
-                    >
-                      {syncDisabledReason}
-                    </Alert>
-                  )}
-                  <Box
-                    sx={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 1,
-                      mt: 1,
-                    }}
-                  >
-                    {!isModeOperational && (
-                      <Tooltip title={syncDisabledReason} arrow placement="top">
-                        <Box
-                          component="span"
-                          data-testid="sync-models-empty-disabled-info-icon"
-                          sx={{
-                            display: "inline-flex",
-                            alignItems: "center",
-                            color: "warning.main",
-                            cursor: "help",
-                          }}
-                        >
-                          <InfoOutlinedIcon sx={{ fontSize: 20 }} />
-                        </Box>
-                      </Tooltip>
-                    )}
-                    <Tooltip
-                      title={!isModeOperational ? syncDisabledReason : ""}
-                    >
-                      <span>
-                        <Button
-                          variant="contained"
-                          size="small"
-                          startIcon={<SyncOutlinedIcon fontSize="small" />}
-                          onClick={handleOpenSyncModal}
-                          disabled={!canSyncModels}
-                          sx={{
-                            borderRadius: 2,
-                            textTransform: "none",
-                            fontWeight: 600,
-                          }}
-                        >
-                          {t(
-                            "ai_providers:detail.sync_models_button",
-                            "Actualizar modelos",
-                          )}
-                        </Button>
-                      </span>
-                    </Tooltip>
-                  </Box>
                 </Box>
               ) : (
                 <ModelsGrid>
@@ -1788,9 +1701,6 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
               </AgenticStatusCard>
             </DetailPanel>
           )}
-        </>
-      )}
-
       {providerActive && providerKey === "openai" && activeTab === "agentic" && currentDbProvider && (
         <CodexSessionPanel
           ref={codexLoginRef}
@@ -1799,6 +1709,8 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
           session={codexSession}
           disabled={isBusy}
         />
+      )}
+        </ModePanel>
       )}
       {/* MODAL: SYNC MODELS */}
       {agenticLoginOpen && providerKey === "gemini" && (
@@ -1837,6 +1749,7 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
           mode={activeTab}
           isOperational={isModeOperational}
           onClose={() => setIsSyncModalOpen(false)}
+          onExited={restoreSyncFocus}
           onSuccess={() => {
             refetchProviders();
             refetchHealth();

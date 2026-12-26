@@ -1,9 +1,23 @@
-import { Box, Button, Card, Drawer, FormControlLabel, Link, Stack } from "@mui/material";
-import { alpha, styled } from "@mui/material/styles";
+import { Box, Button, Card, Drawer, FormControlLabel, Link, Stack, Typography } from "@mui/material";
+import { alpha, styled, type Theme } from "@mui/material/styles";
+import { clientEditorialTypography } from "../../../../theme/editorialTypography";
 
 export const calendarChipColors = {
   violet: "primary", green: "success", blue: "info", amber: "warning",
 } as const;
+
+export const CalendarSection = styled(Stack)(({ theme }) => ({
+  ...(theme.editorial && clientEditorialTypography),
+  containerName: "teacher-calendar",
+  containerType: "inline-size",
+  minWidth: 0,
+}));
+
+export const CalendarHeading = styled(Typography)(({ theme }) => ({
+  fontWeight: 700,
+  overflowWrap: "anywhere",
+  ...(theme.editorial && { fontFamily: "var(--nodia-editorial-display)", lineHeight: 1.15 }),
+})) as typeof Typography;
 
 export const CalendarWorkspace = styled("div")(({ theme }) => ({
   display: "grid",
@@ -11,11 +25,13 @@ export const CalendarWorkspace = styled("div")(({ theme }) => ({
   minWidth: 0,
   alignItems: "start",
   gridTemplateColumns: "minmax(0, 1fr)",
-  [theme.breakpoints.up("md")]: { gridTemplateColumns: "minmax(208px, 282px) minmax(0, 1fr)" },
+  "@container teacher-calendar (min-width: 48rem)": {
+    gridTemplateColumns: "minmax(208px, 282px) minmax(0, 1fr)",
+  },
 }));
 
 export const CalendarPanel = styled(Card)(({ theme }) => ({
-  borderRadius: theme.spacing(2),
+  borderRadius: theme.editorial ? 0 : theme.spacing(2),
   padding: theme.spacing(2),
   minWidth: 0,
   overflowWrap: "anywhere",
@@ -31,9 +47,42 @@ export const CalendarActions = styled(Stack)(({ theme }) => ({
   [theme.breakpoints.down("sm")]: { width: "100%", "& > .MuiButton-root": { width: "100%" } },
 }));
 
+export const CalendarBoardHeader = styled(Stack)(({ theme }) => ({
+  flexDirection: "column",
+  gap: theme.spacing(1),
+  alignItems: "flex-start",
+  justifyContent: "space-between",
+  minWidth: 0,
+  "@container teacher-calendar (min-width: 56rem)": { flexDirection: "row", flexWrap: "wrap", alignItems: "center" },
+}));
+
+function calendarScrollbar(theme: Theme) {
+  const thumb = alpha(theme.palette.mode === "dark" ? "#ffffff" : "#000000", 0.2);
+  const thumbHover = alpha(theme.palette.mode === "dark" ? "#ffffff" : "#000000", 0.35);
+  return {
+    scrollbarWidth: "thin" as const,
+    scrollbarColor: thumb + " transparent",
+    "&::-webkit-scrollbar": { width: 6, height: 6 },
+    "&::-webkit-scrollbar-track": { background: "transparent !important" },
+    "&::-webkit-scrollbar-thumb": { background: thumb, borderRadius: 9999, border: 0 },
+    "&::-webkit-scrollbar-thumb:hover": { background: thumbHover },
+    "&::-webkit-scrollbar-button": { display: "none !important", width: 0, height: 0 },
+  };
+}
+
+export const CalendarGridFrame = styled(Stack)(({ theme }) => ({
+  ...calendarScrollbar(theme),
+  minWidth: 0,
+  "&[data-view='grid']": {
+    overflowX: "auto",
+    overscrollBehaviorInline: "contain",
+    "&:focus-visible": { outline: `2px solid ${theme.palette.text.primary}`, outlineOffset: 2 },
+  },
+}));
+
 export const CalendarDayGrid = styled("div")(({ theme }) => ({
   display: "grid",
-  gridTemplateColumns: "repeat(7, minmax(0, 1fr))",
+  gridTemplateColumns: "repeat(7, minmax(44px, 1fr))",
   gap: theme.spacing(0.5),
   minWidth: 0,
 }));
@@ -64,10 +113,21 @@ export const CalendarDayListButton = styled(CalendarDayButton)(({ theme }) => ({
   textAlign: "start",
   textTransform: "none",
   "& .MuiTypography-root": { overflowWrap: "anywhere" },
+  ...(theme.editorial && {
+    border: 0,
+    borderBlockEnd: `1px solid ${theme.palette.divider}`,
+    borderInlineStart: "2px solid transparent",
+  }),
+  "@container teacher-calendar (max-width: 28rem)": {
+    flexDirection: "column",
+    alignItems: "flex-start",
+    gap: theme.spacing(0.25),
+  },
 }));
 
 export const StudyCalendarDrawer = styled(Drawer)(({ theme }) => ({
   "& .MuiDrawer-paper": {
+    ...(theme.editorial && clientEditorialTypography),
     width: "min(100%, 520px)",
     maxWidth: "100%",
     minWidth: 0,
@@ -79,26 +139,26 @@ export const StudyCalendarDrawer = styled(Drawer)(({ theme }) => ({
   },
 }));
 
-export const CalendarDrawerBody = styled(Box)(({ theme }) => {
-  const thumb = alpha(theme.palette.mode === "dark" ? "#ffffff" : "#000000", 0.2);
-  const thumbHover = alpha(theme.palette.mode === "dark" ? "#ffffff" : "#000000", 0.35);
-  return {
-    minHeight: 0,
-    flex: 1,
-    overflowY: "auto",
-    padding: theme.spacing(2),
-    overflowWrap: "anywhere",
-    scrollbarWidth: "thin",
-    scrollbarColor: thumb + " transparent",
-    "&::-webkit-scrollbar": { width: 6, height: 6 },
-    "&::-webkit-scrollbar-track": { background: "transparent !important" },
-    "&::-webkit-scrollbar-thumb": { background: thumb, borderRadius: 9999, border: 0 },
-    "&::-webkit-scrollbar-thumb:hover": { background: thumbHover },
-    "&::-webkit-scrollbar-button": { display: "none !important", width: 0, height: 0 },
-  };
-});
+export const CalendarDrawerBody = styled(Box)(({ theme }) => ({
+  ...calendarScrollbar(theme),
+  minHeight: 0,
+  flex: 1,
+  overflowY: "auto",
+  overscrollBehaviorY: "contain",
+  padding: theme.spacing(2),
+  paddingBottom: `max(${theme.spacing(2)}, env(safe-area-inset-bottom))`,
+  overflowWrap: "anywhere",
+}));
+
+export const CalendarDrawerFooter = styled("footer")(({ theme }) => ({
+  flexShrink: 0,
+  borderBlockStart: `1px solid ${theme.palette.divider}`,
+  padding: theme.spacing(1.5, 2, 2),
+  paddingBottom: `max(${theme.spacing(2)}, env(safe-area-inset-bottom))`,
+}));
 
 export const CalendarDrawerHeader = styled(Box)(({ theme }) => ({
+  flexShrink: 0,
   padding: theme.spacing(1.5, 2),
   borderBottom: "1px solid " + theme.palette.divider,
   display: "flex",
@@ -113,7 +173,7 @@ const activityControlSize = 44;
 export const CalendarActivityCard = styled("li")(({ theme }) => ({
   minWidth: 0,
   border: "1px solid " + theme.palette.divider,
-  borderRadius: theme.spacing(1.25),
+  borderRadius: theme.editorial ? 0 : theme.spacing(1.25),
   padding: theme.spacing(1),
   "&[data-done='true']": {
     backgroundColor: alpha(theme.palette.success.main, theme.palette.mode === "dark" ? 0.11 : 0.055),

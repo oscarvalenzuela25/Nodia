@@ -1,45 +1,71 @@
-import { Box, Chip, Paper } from "@mui/material";
+import { Box, Typography } from "@mui/material";
 import { styled } from "@mui/material/styles";
+import { CatalogSurface } from "../../../generalSettings/catalogStyles";
 
-export const SettingsLayout = styled(Box)(({ theme }) => ({
+export const SettingsLayout = styled(CatalogSurface)(({ theme }) => ({
   display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
   gap: theme.spacing(3),
   alignContent: "start",
-  width: "100%",
-  maxWidth: 800,
+  maxWidth: "50rem",
 }));
 
-export const SectionCard = styled(Paper)(({ theme }) => ({
-  display: "flex",
-  flexDirection: "column",
-  alignItems: "stretch",
-  gap: theme.spacing(1.5),
-  padding: theme.spacing(2),
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.shape.borderRadius,
-  boxShadow: "none",
-  [theme.breakpoints.up("sm")]: { padding: theme.spacing(2.5) },
+export const SettingsSection = styled("section")(({ theme }) => ({
+  display: "grid",
+  gap: theme.spacing(1),
+  borderBlockStart: "1px solid var(--catalog-rule)",
+  paddingBlockStart: theme.spacing(2),
 }));
 
-export const SectionHeading = styled(Box)(({ theme }) => ({
+export const SectionHeading = styled("h2")(({ theme }) => ({
   display: "flex",
   alignItems: "center",
-  flexWrap: "wrap",
   gap: theme.spacing(1),
-  "& > svg": { color: theme.palette.primary.main },
-  "& > h2": { fontWeight: 650 },
-}));
-
-export const StatusChip = styled(Chip)(({ theme }) => ({
-  color: theme.palette.text.primary,
+  margin: 0,
+  fontFamily: "var(--nodia-editorial-display)",
+  fontSize: "clamp(1.5rem, 1.34rem + 0.65vw, 1.875rem)",
+  lineHeight: 1.15,
   fontWeight: 600,
+  overflowWrap: "anywhere",
+  "& > svg": { color: theme.palette.primary.main, fontSize: 20, flexShrink: 0 },
 }));
 
-export const DeviceActions = styled(Box)(({ theme }) => ({
+export const SectionContent = styled(Box)(({ theme }) => ({
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
+  alignItems: "start",
+  gap: theme.spacing(1.5),
+  "& .MuiTypography-root": { maxWidth: "60ch", overflowWrap: "anywhere" },
+  [theme.breakpoints.up("md")]: {
+    gridTemplateColumns: "minmax(0, 3fr) minmax(0, 2fr)",
+    gap: theme.spacing(2),
+  },
+}));
+
+export const StatusLabel = styled(Typography)(({ theme }) => ({
+  display: "flex",
+  alignItems: "baseline",
+  gap: theme.spacing(1),
+  color: theme.palette.text.primary,
+  fontWeight: 650,
+  marginBlockEnd: theme.spacing(0.5),
+  "&::before": {
+    content: '""',
+    flex: "0 0 0.5em",
+    height: "0.5em",
+    borderRadius: "50%",
+    backgroundColor: theme.palette.text.secondary,
+  },
+  '&[data-tone="success"]::before': { backgroundColor: theme.palette.success.main },
+  '&[data-tone="warning"]::before': { backgroundColor: theme.palette.warning.main },
+}));
+
+export const SectionActions = styled(Box)(({ theme }) => ({
   display: "flex",
   flexWrap: "wrap",
   gap: theme.spacing(1),
   "&:empty": { display: "none" },
-  "& .MuiButton-root": { minHeight: 44 },
+  "& .MuiButton-root": { minHeight: 44, whiteSpace: "normal" },
   [theme.breakpoints.down("sm")]: { "& .MuiButton-root": { width: "100%" } },
+  [theme.breakpoints.up("md")]: { justifyContent: "flex-end" },
 }));

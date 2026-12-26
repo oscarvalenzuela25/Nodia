@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Alert, Box, Button, LinearProgress, Paper, Stack, Tab, Tabs, Typography } from "@mui/material";
+import { Alert, Box, Button, LinearProgress, Paper, Stack, Tab, Typography } from "@mui/material";
 import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
 import AutoAwesomeOutlined from "@mui/icons-material/AutoAwesomeOutlined";
 import PersonOutline from "@mui/icons-material/PersonOutlineOutlined";
@@ -23,6 +23,8 @@ import CvSavedVersions from "../../components/CvSavedVersions";
 import { emptyProfile, profileEditorValues, profilesPageSize, type ProfileInput, type ProfileRecord, type ProfileSummary } from "../../infrastructure/profileSchema";
 import { profileAccessDenied, useProfileDetail, useProfiles, useWriteProfile } from "../../infrastructure/profiles";
 import type { CvVersionLanguage, CvVersionSummary } from "../../infrastructure/pdfVersions";
+import { CvProfilesHeadingRow, CvWorkspace, CvWorkspaceHeader, CvWorkspacePanel, CvWorkspaceTabs } from "./styles";
+import { useProfileFocusRestore } from "./useProfileFocusRestore";
 
 const tabs = [
   { value: "profiles", icon: PersonOutline },
@@ -40,18 +42,13 @@ export default function NodiaCv() {
   const [denied, setDenied] = useState(false);
   const onDenial = useCallback(() => setDenied(true), []);
   return (
-    <Stack
-      component="section"
-      aria-labelledby="nodia-cv-title"
-      spacing={3}
-      sx={{ minWidth: 0, width: "100%", maxWidth: "80rem", mx: "auto" }}
-    >
-      <Stack spacing={0.75}>
+    <CvWorkspace aria-labelledby="nodia-cv-title">
+      <CvWorkspaceHeader>
         <ProductHeading id="nodia-cv-title">{t("title")}</ProductHeading>
         <Typography color="text.secondary">{t("intro")}</Typography>
-      </Stack>
+      </CvWorkspaceHeader>
       {denied ? <Alert severity="error">{t("access_lost")}</Alert> : <NodiaCvWorkspace onDenial={onDenial} />}
-    </Stack>
+    </CvWorkspace>
   );
 }
 
@@ -63,20 +60,23 @@ function NodiaCvWorkspace({ onDenial }: { onDenial: () => void }) {
   const [tab, setTab] = useState<Panel>("profiles");
   const [generationOpened, setGenerationOpened] = useState(false);
   const [editTarget, setEditTarget] = useState<{ version: CvVersionSummary; language: CvVersionLanguage }>();
+  const [returnTarget, setReturnTarget] = useState<{ id: string; page: number }>();
   const [page, setPage] = useState(1);
   const [editor, setEditor] = useState<EditorTarget>();
   const [removing, setRemoving] = useState<ProfileSummary>();
+  const [removeOpen, setRemoveOpen] = useState(false);
   const [deleteError, setDeleteError] = useState<unknown>(null);
   const deleting = useRef(false);
+  const removed = useRef(false);
   const generation = useRef<CvGenerationHandle>(null);
-  const titleRef = useRef<HTMLHeadingElement>(null);
-  const createButton = useRef<HTMLButtonElement>(null);
   const profiles = useProfiles(page, tab === "profiles");
   const detail = useProfileDetail(editor && editor.kind !== "create" ? editor.profile.id : null);
   const write = useWriteProfile();
   const denial = profileAccessDenied(profiles.error) || profileAccessDenied(detail.error);
   const profileData = denial ? undefined : profiles.data;
   const pageCount = Math.max(1, Math.ceil((profileData?.total ?? 0) / profilesPageSize));
+  const busy = profiles.isLoading || profiles.isFetching || write.isPending;
+  const { listRef, titleRef, createRef, returnTo } = useProfileFocusRestore(busy || Boolean(editor || removing));
 
   if (profileData && page > pageCount) setPage(pageCount);
 
@@ -102,8 +102,7 @@ function NodiaCvWorkspace({ onDenial }: { onDenial: () => void }) {
       } else {
         await write.mutateAsync({ kind: "update", ...intent, input });
       }
-      setEditor(undefined);
-      write.reset();
+      closeEditor();
     } catch (error) {
       if (profileAccessDenied(error)) onDenial();
       throw error;
@@ -115,6 +114,7 @@ function NodiaCvWorkspace({ onDenial }: { onDenial: () => void }) {
     return result.data;
   };
   const closeEditor = () => {
+    if (editor) returnTo(editor.kind === "create" ? "create" : { id: editor.profile.id, action: editor.kind });
     setEditor(undefined);
     write.reset();
   };
@@ -125,10 +125,9 @@ function NodiaCvWorkspace({ onDenial }: { onDenial: () => void }) {
     setDeleteError(null);
     try {
       await write.mutateAsync({ kind: "delete", id: removing.id, revision: removing.revision });
-      setRemoving(undefined);
-      write.reset();
+      removed.current = true;
+      setRemoveOpen(false);
       if (profileData?.items.length === 1 && page > 1) setPage(page - 1);
-      requestAnimationFrame(() => titleRef.current?.focus());
     } catch (error) {
       if (profileAccessDenied(error)) onDenial();
       else setDeleteError(error);
@@ -136,28 +135,36 @@ function NodiaCvWorkspace({ onDenial }: { onDenial: () => void }) {
       deleting.current = false;
     }
   };
+  const finishRemoval = () => {
+    if (removing) returnTo(removed.current ? "title" : { id: removing.id, action: "delete" });
+    removed.current = false;
+    setRemoving(undefined);
+    write.reset();
+  };
 
   const loading = profiles.isLoading && !profileData;
-  const busy = profiles.isLoading || profiles.isFetching || write.isPending;
   const nameForCopy = detail.data
     ? t("copy_name", { name: Array.from(detail.data.profile_name).slice(0, 95).join("") })
     : "";
   const editorTitle = editor?.kind === "edit" ? t("edit_profile") : editor?.kind === "copy" ? t("duplicate_profile") : t("new_profile");
   const deleteConflict = isAxiosError(deleteError) && [404, 409].includes(deleteError.response?.status ?? 0);
   const focus = (panel: Panel) => requestAnimationFrame(() => document.getElementById(`${terminalId}-panel-${panel}`)?.focus());
+  const selectPanel = (next: Panel, focusPanel: boolean) => {
+    if (tab === "saved" || next === "profiles") setReturnTarget(undefined);
+    if (next === "generate") setGenerationOpened(true);
+    else setEditTarget(undefined);
+    setTab(next);
+    if (focusPanel && !(next === "saved" && returnTarget)) focus(next);
+  };
   const switchTab = (next: string | null, focusPanel = false) => {
     if (next !== "profiles" && next !== "generate" && next !== "saved") return;
     if (next === tab) return;
-    leaveGeneration(() => {
-      if (next === "generate") setGenerationOpened(true);
-      else setEditTarget(undefined);
-      setTab(next);
-      if (focusPanel) focus(next);
-    });
+    leaveGeneration(() => selectPanel(next, focusPanel));
   };
-  const editSaved = (version: CvVersionSummary, language: CvVersionLanguage) => {
+  const editSaved = (version: CvVersionSummary, language: CvVersionLanguage, page: number) => {
     setEditTarget({ version, language });
     switchTab("generate", true);
+    setReturnTarget({ id: version.id, page });
   };
 
   if (denial) return <Alert severity="error">{t("access_lost")}</Alert>;
@@ -167,30 +174,29 @@ function NodiaCvWorkspace({ onDenial }: { onDenial: () => void }) {
           <SelectSingleInput label={t("navigation")} value={tab} onChange={switchTab} clearable={false}
             options={tabs.map(option => ({ value: option.value, label: t(`tabs.${option.value}`) }))} />
         ) : (
-          <Tabs value={tab} onChange={(_event, value: string) => switchTab(value)} aria-label={t("navigation")}
-            sx={{ borderBottom: 1, borderColor: "divider", "& .MuiTab-root": { minHeight: 48, textTransform: "none", fontWeight: 650 } }}>
+          <CvWorkspaceTabs value={tab} onChange={(_event, value: string) => switchTab(value)} aria-label={t("navigation")}>
             {tabs.map(({ value, icon: Icon }) => (
               <Tab key={value} value={value} label={t(`tabs.${value}`)} icon={<Icon fontSize="small" />}
                 iconPosition="start" id={`${terminalId}-${value}`} aria-controls={`${terminalId}-panel-${value}`} />
             ))}
-          </Tabs>
+          </CvWorkspaceTabs>
         )}
         {!narrow && tabs.filter(option => option.value !== tab && (option.value !== "generate" || !generationOpened)).map(option => (
           <div key={option.value} hidden role="tabpanel" id={`${terminalId}-panel-${option.value}`}
             aria-labelledby={`${terminalId}-${option.value}`} />
         ))}
-        {tab !== "generate" && <Stack id={`${terminalId}-panel-${tab}`} spacing={2.5} role={narrow ? "region" : "tabpanel"}
+        {tab !== "generate" && <CvWorkspacePanel id={`${terminalId}-panel-${tab}`} role={narrow ? "region" : "tabpanel"}
           aria-label={narrow ? t(`tabs.${tab}`) : undefined}
           aria-labelledby={!narrow ? `${terminalId}-${tab}` : undefined} tabIndex={0}>
-          {tab === "profiles" && <>
-            <Stack direction={{ xs: "column", sm: "row" }} sx={{ justifyContent: "space-between", gap: 1.5, alignItems: { xs: "stretch", sm: "center" } }}>
+          {tab === "profiles" && <Stack spacing={2.5}>
+            <CvProfilesHeadingRow>
               <Box>
                 <Typography ref={titleRef} tabIndex={-1} component="h2" variant="h6" sx={{ fontWeight: 700 }}>{t("profiles_title")}</Typography>
                 <Typography variant="body2" color="text.secondary">{t("profiles_subtitle")}</Typography>
               </Box>
-              <Button ref={createButton} variant="contained" startIcon={<AddOutlined />} onClick={create}
+              <Button ref={createRef} variant="contained" startIcon={<AddOutlined />} onClick={create}
                 disabled={busy} sx={actionSx}>{t("new_profile")}</Button>
-            </Stack>
+            </CvProfilesHeadingRow>
             <QueryErrorAlert isError={profiles.isError} isFetching={profiles.isFetching} onRetry={profiles.refetch} retryVariant="outlined" />
             {loading && <Skeleton loading name="nodia-cv-profiles"><Paper variant="outlined" sx={{ height: 168 }} /></Skeleton>}
             {profileData && profiles.isFetching && <LinearProgress aria-label={t("updating_profiles")} />}
@@ -202,31 +208,33 @@ function NodiaCvWorkspace({ onDenial }: { onDenial: () => void }) {
               </Stack>
             )}
             {profileData && profileData.total > 0 && (
-              <ProfilesList data={profileData.items} page={page} pages={pageCount} disabled={busy}
+              <ProfilesList ref={listRef} data={profileData.items} page={page} pages={pageCount} disabled={busy}
                 onChangePage={setPage} onEdit={profile => setEditor({ kind: "edit", profile })}
                 onCopy={profile => setEditor({ kind: "copy", profile })} onDelete={profile => {
                   setDeleteError(null);
                   setRemoving(profile);
+                  setRemoveOpen(true);
                 }} />
             )}
-          </>}
+          </Stack>}
           {tab === "saved" && (
-            <CvSavedVersions onDenial={onDenial} onGoToGeneration={() => switchTab("generate", true)} onEdit={editSaved} />
+            <CvSavedVersions onDenial={onDenial} onGoToGeneration={() => switchTab("generate", true)}
+              onEdit={editSaved} returnTarget={returnTarget} />
           )}
-        </Stack>}
+        </CvWorkspacePanel>}
         {generationOpened && (
-          <Box id={`${terminalId}-panel-generate`} hidden={tab !== "generate"} role={narrow ? "region" : "tabpanel"}
+          <CvWorkspacePanel id={`${terminalId}-panel-generate`} hidden={tab !== "generate"} role={narrow ? "region" : "tabpanel"}
             aria-label={narrow ? t("tabs.generate") : undefined}
             aria-labelledby={!narrow ? `${terminalId}-generate` : undefined} tabIndex={0}>
             {editTarget ? (
               <CvSavedEditor key={editTarget.version.id} ref={generation} target={editTarget}
-                onDenial={onDenial} onBack={() => switchTab("saved", true)} />
+                onDenial={onDenial} onBack={() => selectPanel("saved", true)} />
             ) : (
               <CvGeneration ref={generation}
                 active={tab === "generate"} onCreateProfile={startProfile} onDenial={onDenial}
                 onOpenVersions={() => switchTab("saved", true)} />
             )}
-          </Box>
+          </CvWorkspacePanel>
         )}
         {editor && editor.kind !== "create" && !detail.data && (
           <BaseModal open size="sm" title={editorTitle} onClose={closeEditor}>
@@ -241,8 +249,9 @@ function NodiaCvWorkspace({ onDenial }: { onDenial: () => void }) {
             onClose={closeEditor} onSave={save} onReload={editor.kind === "edit" ? reload : undefined} />
         )}
         {removing && (
-          <ConfirmDialog open title={t("delete_profile")} message={t("delete_profile_message", { name: removing.profile_name, interpolation: { escapeValue: false } })}
-            confirmText={t("delete_profile")} onClose={() => { setRemoving(undefined); write.reset(); }} onConfirm={remove}
+          <ConfirmDialog open={removeOpen} title={t("delete_profile")} message={t("delete_profile_message", { name: removing.profile_name, interpolation: { escapeValue: false } })}
+            confirmText={t("delete_profile")} onClose={() => setRemoveOpen(false)} onConfirm={remove}
+            onExited={finishRemoval} autoFocusCancel closeOnEscape
             isLoading={write.isPending} confirmDisabled={deleteConflict}>
             {deleteError !== null && <Alert severity="error" sx={{ mt: 1.5 }}>
               {getHttpErrorMessage(deleteError)}

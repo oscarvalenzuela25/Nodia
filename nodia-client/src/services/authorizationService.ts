@@ -3,21 +3,43 @@ import { useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { AxiosError } from "axios";
 import { sileo } from "sileo";
+import { z } from "zod";
 import { mainInstance } from "../config/api";
 import { claimHttpErrorNotification } from "../config/httpFeedback";
 import i18n from "../translate";
 import useGeneralSettingsStore from "../store/generalSettings/generalSettingsStore";
 import type { AuthorizationContextResponse } from "../store/generalSettings/types";
 
+const translations = z.array(z.object({ key: z.string(), es: z.string().nullish(), en: z.string().nullish() }));
+const authorizationContextShape = z.object({
+  roles: z.array(z.string()),
+  actions: z.array(z.object({ key: z.string(), translates: translations })),
+  modules: z.array(z.object({
+    module_group_key: z.string(),
+    icon: z.string().nullish(),
+    translates: translations,
+    modules: z.array(z.object({
+      key: z.string(), link: z.string().nullish(), icon: z.string().nullish(), translates: translations,
+    })),
+  })),
+});
+
 const getEndpoint = (path: string) => {
   const hasV1 = mainInstance.defaults.baseURL?.includes("/api/v1");
   return hasV1 ? path : `/api/v1${path}`;
 };
 
+export class InvalidAuthorizationContextError extends Error {
+  constructor() {
+    super("Invalid authorization context");
+  }
+}
+
 export const getAuthorizationContext = async (): Promise<AuthorizationContextResponse> => {
   const { data } = await mainInstance.get<AuthorizationContextResponse>(
     getEndpoint("/authorization/context")
   );
+  if (!authorizationContextShape.safeParse(data).success) throw new InvalidAuthorizationContextError();
   return data;
 };
 

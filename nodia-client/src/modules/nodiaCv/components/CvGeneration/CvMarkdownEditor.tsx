@@ -11,6 +11,7 @@ import type { CvVersionLanguage } from "../../infrastructure/pdfVersions";
 import { useCvDraftExit } from "../../infrastructure/useCvDraftExit";
 import CvVersionLanguageSelect from "../CvSavedVersions/CvVersionLanguageSelect";
 import type { CvGenerationHandle } from "./CvGeneration";
+import { cvWorkspaceGrid, cvWorkspaceHeading, cvWorkspaceSection } from "./styles";
 
 const action = { minHeight: 44, width: { xs: "100%", sm: "auto" } };
 
@@ -73,10 +74,10 @@ export default function CvMarkdownEditor({
   if (content === undefined) return pendingContent ?? null;
 
   return (
-    <Stack spacing={3} sx={{ minWidth: 0 }}>
-      <Paper component="header" variant="outlined" sx={{
+    <Stack spacing={3} sx={{ minWidth: 0, containerType: "inline-size" }}>
+      <Box component="header" sx={{
+        ...cvWorkspaceSection,
         display: "flex", flexWrap: "wrap", alignItems: "center", gap: 2,
-        p: { xs: 2, sm: 2.5 }, borderRadius: 2,
       }}>
         <Stack direction="row" spacing={1.5} sx={{ alignItems: "center", flex: "1 1 16rem", minWidth: 0 }}>
           <Box sx={{
@@ -86,7 +87,7 @@ export default function CvMarkdownEditor({
             <EditNoteOutlined />
           </Box>
           <Box sx={{ minWidth: 0 }}>
-            <Typography component="h2" variant="h5" sx={{ fontWeight: 650 }}>{t("version_actions.edit")}</Typography>
+            <Typography component="h2" variant="h5" sx={cvWorkspaceHeading}>{t("version_actions.edit")}</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ overflowWrap: "anywhere" }}>{title}</Typography>
           </Box>
         </Stack>
@@ -109,13 +110,9 @@ export default function CvMarkdownEditor({
             sx={{ ...action, flexShrink: 0, whiteSpace: "nowrap" }}
             disabled={disabled} onClick={() => leave(onBack)}>{t("versions_open_history")}</Button>
         </Box>
-      </Paper>
-      <Box sx={{
-        display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", lg: "repeat(2, minmax(0, 1fr))" },
-        columnGap: 2, rowGap: 3, alignItems: "start",
-      }}>
-        <Stack component={Paper} variant="outlined" spacing={2}
-          sx={{ p: { xs: 2, sm: 2.5 }, minWidth: 0 }}>
+      </Box>
+      <Box sx={cvWorkspaceGrid}>
+        <Stack spacing={2} sx={cvWorkspaceSection}>
           <TextInput label={t("version_actions.markdown")} multiline minRows={12}
             value={value} onChange={event => {
               const text = event.target.value;
@@ -140,12 +137,12 @@ export default function CvMarkdownEditor({
             {t("version_actions.save")}
           </Button>
         </Stack>
-        <Stack component={Paper} variant="outlined" spacing={1.5}
-          sx={{ p: { xs: 2, sm: 2.5 }, minWidth: 0, overflowWrap: "anywhere" }}>
-          <Typography variant="h6" component="h3">{t("generation_preview")}</Typography>
-          <Box component="article" lang={editing?.language ?? language} sx={{ "& :first-of-type": { mt: 0 }, "& > h1": { typography: "h5" } }}>
+        <Stack spacing={1.5} sx={{ ...cvWorkspaceSection, overflowWrap: "anywhere" }}>
+          <Typography variant="h6" component="h3" sx={cvWorkspaceHeading}>{t("generation_preview")}</Typography>
+          <Paper component="article" variant="outlined" lang={editing?.language ?? language}
+            sx={{ "& > :first-child": { mt: 0 }, "& > h1": { typography: "h5" }, p: 2 }}>
             <ReactMarkdown skipHtml disallowedElements={["img"]}>{value}</ReactMarkdown>
-          </Box>
+          </Paper>
         </Stack>
       </Box>
       {exit.open && (

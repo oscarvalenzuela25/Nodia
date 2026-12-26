@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { GlobalStyles, Typography } from "@mui/material";
+import { useEffect, useRef, useState, useSyncExternalStore, type Ref } from "react";
+import { GlobalStyles } from "@mui/material";
 import HomeOutlined from "@mui/icons-material/HomeOutlined";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
@@ -8,11 +8,11 @@ import LockOpenOutlined from "@mui/icons-material/LockOpenOutlined";
 import LinkOffOutlined from "@mui/icons-material/LinkOffOutlined";
 import { useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
-import useAuth from "../../../hooks/useAuth";
 import useAuthStore, { hasActiveSession } from "../../../store/authStore";
 import { useAuthorizationContext } from "../../../services/authorizationService";
 import useGeneralSettingsStore from "../../../store/generalSettings/generalSettingsStore";
-import { useVisibleModules, getModuleIcon } from "../../../store/generalSettings";
+import { getModuleIcon } from "../../../store/generalSettings";
+import { useVisibleModulesFromContext } from "../../../store/generalSettings/useGeneralSettings";
 import { shortcutIdentity } from "../../../store/mobileNavigationStore";
 import type { ShortcutReference } from "../../../store/mobileNavigationStore";
 import { buildShortcutCatalog } from "./catalog";
@@ -21,7 +21,7 @@ import { DEMO_DESTINATIONS } from "../../../routes/demoPolicy";
 import { getDemoDestinationIcon } from "../../demoNavigation";
 import useMobileNavigation from "./hooks/useMobileNavigation";
 import useShortcutDialog from "./hooks/useShortcutDialog";
-import { Dock, EditBadge, HomeLink, LockButton, MOBILE_NAV_RESERVED_HEIGHT, NavRoot, RoundButton, RoundLink, Slot, SlotLabel } from "./styles";
+import { Dock, DockStatus, EditBadge, HomeLink, LockButton, MOBILE_NAV_RESERVED_HEIGHT, NavRoot, RoundButton, RoundLink, Slot, SlotLabel } from "./styles";
 
 const keyboardInsetSnapshot = () => {
   const viewport = window.visualViewport;
@@ -47,11 +47,11 @@ const subscribeKeyboard = (notify: () => void) => {
 const demoShortcutKeys = new Set(["nodia_teacher", "business", "personal_finance", "rental_reservations"]);
 const demoShortcuts = DEMO_DESTINATIONS.filter(destination => demoShortcutKeys.has(destination.key));
 
-function MobileHomeShortcut({ active }: { active: boolean }) {
+function MobileHomeShortcut({ active, linkRef }: { active: boolean; linkRef?: Ref<HTMLAnchorElement> }) {
   const { t } = useTranslation("layout");
   return (
     <Slot>
-      <HomeLink to="/" aria-label={t("mobile_nav.home")} aria-current={active ? "page" : undefined}>
+      <HomeLink ref={linkRef} to="/" aria-label={t("mobile_nav.home")} aria-current={active ? "page" : undefined}>
         <HomeOutlined />
       </HomeLink>
       <SlotLabel sx={{ color: "primary.main", fontWeight: 600 }}>{t("menu_home")}</SlotLabel>
@@ -109,33 +109,42 @@ export default function MobileBottomNav({ demo = false }: { demo?: boolean }) {
 
 function SessionShortcuts({ keyboardOpen }: { keyboardOpen: boolean }) {
   const { t, i18n } = useTranslation();
-  const auth = useAuth();
-  const context = useAuthorizationContext({ enabled: auth.isSessionActive });
+  const context = useAuthorizationContext();
   const isLoaded = useGeneralSettingsStore(state => state.isLoaded);
-  const groups = useVisibleModules();
+  const groups = useVisibleModulesFromContext(context.data);
   const catalog = buildShortcutCatalog(groups, i18n.language);
   const { ownerId, sessionVersion, preferences, ready, hydrated, readError, persist } = useMobileNavigation();
   const location = useLocation();
   const activeOption = activeNavigationItem(location.pathname, catalog);
-  const { Dialog: MobileShortcutDialog, open: loadEditor, loadingSlot, failed: editorFailed } = useShortcutDialog(`${ownerId}:${sessionVersion}:${location.key}`);
+  const scope = `${ownerId}:${sessionVersion}:${location.key}`;
+  const { Dialog: MobileShortcutDialog, open: loadEditor, loadingSlot, failed: editorFailed } = useShortcutDialog(scope);
   const editorLoading = loadingSlot !== null;
-  const [editing, setEditing] = useState<{ slotIndex: number; ownerId: string; sessionVersion: number } | null>(null);
-  const returnFocus = useRef<{ element: HTMLButtonElement; ownerId: string; sessionVersion: number; navigationKey: string } | null>(null);
+  const [editing, setEditing] = useState<{ slotIndex: number; scope: string } | null>(null);
+  const returnFocus = useRef<{ element: HTMLButtonElement; scope: string } | null>(null);
+  const homeLink = useRef<HTMLAnchorElement>(null);
   const busy = !ready || !isLoaded || context.isFetching || context.isError;
-  const currentEditing = editing && editing.ownerId === ownerId && editing.sessionVersion === sessionVersion ? editing.slotIndex : null;
+  const currentEditing = editing?.scope === scope ? editing.slotIndex : null;
+  if (editing && editing.scope !== scope) setEditing(null);
+
   useEffect(() => {
-    if (currentEditing !== null || editorLoading || keyboardOpen || !returnFocus.current) return;
+    if (!returnFocus.current) return;
     const trigger = returnFocus.current;
+    if (trigger.scope !== scope) {
+      returnFocus.current = null;
+      return;
+    }
+    if (currentEditing !== null || editorLoading || keyboardOpen || !ready || context.isFetching) return;
     returnFocus.current = null;
-    if (trigger.ownerId === ownerId && trigger.sessionVersion === sessionVersion && trigger.navigationKey === location.key && trigger.element.isConnected) trigger.element.focus();
-  }, [currentEditing, editorLoading, keyboardOpen, ownerId, sessionVersion, location.key]);
+    const target = trigger.element.isConnected && !trigger.element.disabled ? trigger.element : homeLink.current;
+    target?.focus({ preventScroll: true });
+  }, [currentEditing, editorLoading, keyboardOpen, ready, context.isFetching, scope]);
   const openEditor = (slotIndex: number, element: HTMLButtonElement) => {
     if (!ready || context.isFetching || !ownerId) return;
-    returnFocus.current = { element, ownerId, sessionVersion, navigationKey: location.key };
+    returnFocus.current = { element, scope };
     void loadEditor(slotIndex, () => {
       const current = useAuthStore.getState();
       if (hasActiveSession(current) && current.user?.id === ownerId && current.sessionVersion === sessionVersion) {
-        setEditing({ slotIndex, ownerId, sessionVersion });
+        setEditing({ slotIndex, scope });
       }
     });
   };
@@ -158,7 +167,7 @@ function SessionShortcuts({ keyboardOpen }: { keyboardOpen: boolean }) {
     const active = Boolean(option && option === activeOption);
     return <Slot key={slotIndex}>
       {locked && option && !busy ? <RoundLink to={option.path} data-configured="true" aria-label={t("layout:mobile_nav.go", { section: option.label })} aria-current={active ? "page" : undefined}>{icon}</RoundLink> :
-        <RoundButton disabled={!ready || context.isFetching || locked || editorLoading} loading={loadingSlot === slotIndex} aria-busy={loadingSlot === slotIndex} data-configured={Boolean(option)} data-empty={!reference} aria-label={locked ? t("layout:mobile_nav.unavailable") : t(reference ? "layout:mobile_nav.edit_slot" : "layout:mobile_nav.add_slot", { position: t(`layout:mobile_nav.slot_${slotIndex}`), section: option?.label ?? label })}
+        <RoundButton disabled={!ready || context.isFetching || locked || editorLoading} loading={loadingSlot === slotIndex} aria-busy={loadingSlot === slotIndex} data-configured={Boolean(option)} data-empty={!reference} data-current={active} aria-label={locked ? t("layout:mobile_nav.unavailable") : t(reference ? "layout:mobile_nav.edit_slot" : "layout:mobile_nav.add_slot", { position: t(`layout:mobile_nav.slot_${slotIndex}`), section: option?.label ?? label })}
           onClick={event => openEditor(slotIndex, event.currentTarget)}>{icon}{reference && !locked && <EditBadge aria-hidden="true"><EditOutlined /></EditBadge>}</RoundButton>}
       <SlotLabel>{label}</SlotLabel>
     </Slot>;
@@ -166,9 +175,10 @@ function SessionShortcuts({ keyboardOpen }: { keyboardOpen: boolean }) {
   return <>
     <NavRoot sx={keyboardOpen ? { display: "none" } : undefined} data-testid="mobile-bottom-nav">
       {(editorLoading || editorFailed || readError || context.isError || busy || !preferences.locked) && (
-        <Typography role={editorFailed ? "alert" : editorLoading ? "status" : undefined} variant="caption" sx={{ position: "absolute", top: 18, left: 16, maxWidth: "calc(100% - 80px)", color: readError || editorFailed ? "error.main" : "text.secondary", bgcolor: "background.default", borderRadius: 1, px: .5 }}>
+        <DockStatus role={editorFailed ? "alert" : editorLoading ? "status" : undefined} variant="caption"
+          sx={{ color: readError || editorFailed ? "error.main" : "text.secondary" }}>
           {t(editorLoading ? "layout:mobile_nav.editor_loading" : editorFailed ? "layout:mobile_nav.editor_load_error" : readError ? "layout:mobile_nav.storage_error_short" : context.isError ? "layout:mobile_nav.permission_error" : busy ? "layout:mobile_nav.loading" : "layout:mobile_nav.editing")}
-        </Typography>
+        </DockStatus>
       )}
       <LockButton disabled={!ready || context.isFetching || editorLoading} aria-label={t(preferences.locked ? "layout:mobile_nav.unlock" : "layout:mobile_nav.lock")}
         aria-pressed={ready && preferences.locked} onClick={() => persist({ ...preferences, locked: !preferences.locked }, preferences.locked ? "layout:mobile_nav.unlocked_success" : "layout:mobile_nav.locked_success")}>
@@ -176,7 +186,7 @@ function SessionShortcuts({ keyboardOpen }: { keyboardOpen: boolean }) {
       </LockButton>
       <Dock aria-label={t("layout:mobile_nav.navigation")}>
         {renderSlot(0)}{renderSlot(1)}
-        <MobileHomeShortcut active={location.pathname === "/"} />
+        <MobileHomeShortcut active={location.pathname === "/"} linkRef={homeLink} />
         {renderSlot(2)}{renderSlot(3)}
       </Dock>
     </NavRoot>

@@ -1,5 +1,5 @@
 import { useId, useImperativeHandle, useRef, useState, type Ref } from "react";
-import { Alert, Box, Button, Divider, LinearProgress, Paper, Stack, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
+import { Alert, Box, Button, Divider, LinearProgress, Stack, ToggleButton, ToggleButtonGroup, Typography } from "@mui/material";
 import { visuallyHidden } from "@mui/utils";
 import AutoAwesomeOutlined from "@mui/icons-material/AutoAwesomeOutlined";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
@@ -48,11 +48,9 @@ import CvDraftDocument from "./CvDraftDocument";
 import ReviewEvidenceDialog from "./ReviewEvidenceDialog";
 import { cvPreviewCoverage, cvPreviewPresentation } from "./previewPresentation";
 import { useCvEvidenceHighlight } from "./useCvEvidenceHighlight";
-import { cvPrimaryHover } from "./styles";
+import { cvFieldsGrid, cvModeChoice, cvPrimaryHover, cvWorkspaceGrid, cvWorkspaceHeading, cvWorkspaceSection } from "./styles";
 
 const primaryAction = { minHeight: 44, width: { xs: "100%", sm: "auto" }, flexShrink: 0 };
-const modeButton = { minHeight: 44, flex: { xs: 1, sm: "0 0 auto" }, minWidth: 0, textTransform: "none" };
-const panel = { borderRadius: 2, minWidth: 0, p: { xs: 2, sm: 2.5 } };
 const wrap = { overflowWrap: "anywhere" } as const;
 
 export type CvGenerationHandle = { leave: (action: () => void) => void };
@@ -91,6 +89,7 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
   const [writingVersion, setWritingVersion] = useState(false);
   const pdfRef = useRef<CvDraftPdfHandle>(null);
   const previewRef = useRef<HTMLDivElement>(null);
+  const previewTitle = useRef<HTMLHeadingElement>(null);
   const modelTrigger = useRef<HTMLButtonElement>(null);
   const prepareTitle = useRef<HTMLHeadingElement>(null);
   if (!active && reviewTarget) setReviewTarget(null);
@@ -362,32 +361,21 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
 
   return (
     <Box sx={{ containerType: "inline-size", minWidth: 0 }}>
-      <Box
-        sx={{
-          display: "grid",
-          gridTemplateColumns: "minmax(0,1fr)",
-          columnGap: 2,
-          rowGap: 3,
-          alignItems: "start",
-          "@container (min-width: 870px)": { gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)" },
-        }}
-      >
-        <Stack sx={{ minWidth: 0, gridColumn: forPreviewAvailable && !general ? "1 / -1" : undefined }}>
+      <Box sx={cvWorkspaceGrid}>
+        <Stack spacing={3} sx={{ minWidth: 0, containerType: "inline-size" }}>
           <Stack
-            component={Paper}
-            variant="outlined"
+            component="section"
             spacing={2.25}
-            sx={panel}
-            role="region"
+            sx={cvWorkspaceSection}
             aria-labelledby={id + "-prepare"}
           >
-            <Stack direction={{ xs: "column", sm: "row" }}
-              sx={{ gap: 1, alignItems: { xs: "stretch", sm: "center" }, justifyContent: "space-between" }}>
+            <Stack direction="row" useFlexGap
+              sx={{ gap: 1, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
               <Typography id={id + "-prepare"} ref={prepareTitle} tabIndex={-1}
-                component="h2" variant="h6" sx={{ fontWeight: 750 }}>
+                component="h2" variant="h6" sx={cvWorkspaceHeading}>
                 {t("generation_prepare")}
               </Typography>
-              <Button type="button" variant="outlined" sx={primaryAction} onClick={clearForm}
+              <Button type="button" variant="text" sx={primaryAction} onClick={clearForm}
                 disabled={!hasFields || modeLocked || (!general && workflow.working)}>
                 {t("generation_clear_fields")}
               </Button>
@@ -395,10 +383,10 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
             <ToggleButtonGroup exclusive value={mode} disabled={modeLocked}
                 aria-label={t("generation_mode_label")} onChange={(_event, next: DraftMode | null) => selectMode(next)}
                 color="primary" sx={{ width: { xs: "100%", sm: "fit-content" } }}>
-                <ToggleButton value="profile" sx={modeButton}>
+                <ToggleButton value="profile" sx={cvModeChoice}>
                   {t("generation_mode_general")}
                 </ToggleButton>
-                <ToggleButton value="offer" sx={modeButton}>
+                <ToggleButton value="offer" sx={cvModeChoice}>
                   {t("generation_mode_offer")}
                 </ToggleButton>
             </ToggleButtonGroup>
@@ -475,13 +463,7 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
                 <Typography variant="body2" color="text.secondary">{t("generation_profile_hint")}</Typography>
               )}
               {!general && <>
-              <Box
-                sx={{
-                  display: "grid",
-                  gridTemplateColumns: { xs: "minmax(0,1fr)", sm: "repeat(2,minmax(0,1fr))" },
-                  gap: 1.5,
-                }}
-              >
+              <Box sx={cvFieldsGrid}>
                 {(["vacancy_title", "vacancy_company"] as const).map((name) => (
                   <Controller
                     key={name}
@@ -527,14 +509,12 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
               </>}
               {!general && <>
               <Divider />
-              <Stack
-                direction={{ xs: "column", sm: "row" }}
-                sx={{
-                  gap: 1.5,
-                  alignItems: { xs: "stretch", sm: "center" },
-                  justifyContent: "space-between",
-                }}
-              >
+              <Stack sx={{
+                gap: 1.5,
+                "@container (min-width: 31rem)": {
+                  flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+                },
+              }}>
                 <CvModelSelector
                   triggerRef={modelTrigger}
                   connections={connections}
@@ -713,7 +693,6 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
               </Alert>
             )}
           </Stack>
-        </Stack>
         {!general && draftView && draft && preview && (
           <CvOfferAnalysis key={draftView.receipt.id}
             analysis={{
@@ -736,11 +715,12 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
             }
           />
         )}
-        <Stack component={Paper} variant="outlined" spacing={2} sx={panel} ref={previewRef} role="region"
+        </Stack>
+        <Stack component="section" spacing={2} sx={cvWorkspaceSection} ref={previewRef}
           id={id + "-preview-panel"} aria-labelledby={id + "-preview"} data-cv-preview-draft={draftId ?? undefined}
           data-cv-scroll-requirement={highlight.scrollRequirementId}>
           <Stack spacing={0.75}>
-            <Typography id={id + "-preview"} component="h2" variant="h6" sx={{ fontWeight: 750 }}>
+            <Typography id={id + "-preview"} ref={previewTitle} tabIndex={-1} component="h2" variant="h6" sx={cvWorkspaceHeading}>
               {t("generation_preview")}
             </Typography>
             {expectAlternate && (
@@ -749,7 +729,7 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
                 disabled={writingVersion || Boolean(reviewTarget) || Boolean(editTarget)}
                 sx={{ width: { xs: "100%", sm: "fit-content" } }}>
                 {(["es", "en"] as const).map(language => (
-                  <ToggleButton key={language} value={language} sx={modeButton}>{t(`document_language.${language}`)}</ToggleButton>
+                  <ToggleButton key={language} value={language} sx={cvModeChoice}>{t(`document_language.${language}`)}</ToggleButton>
                 ))}
               </ToggleButtonGroup>
             )}
@@ -812,8 +792,8 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
                 textAlign: "center",
                 py: 3,
                 px: 1,
-                bgcolor: "action.hover",
-                borderRadius: 2,
+                border: 1,
+                borderColor: "divider",
               }}
             >
               <DescriptionOutlined color="action" />
@@ -830,7 +810,10 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
       {offerActive && editTarget && (
         <CvAiEditDialog base={editTarget.view} selection={editTarget.selection}
           connectionLabel={connections.find(item => item.connection_id === editTarget.selection.connection_id)?.label}
-          onDenial={onDenial} onClose={() => setEditTarget(null)}
+          onDenial={onDenial} onClose={(outcome) => {
+            setEditTarget(null);
+            if (outcome === "applied") requestAnimationFrame(() => previewTitle.current?.focus());
+          }}
           onApply={async (next) => {
             const applied = await workflow.applyEdit(editTarget.view, next);
             if (applied === "applied") setTemplateChoice({ draftId: next.receipt.id, template });

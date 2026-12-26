@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AxiosError, AxiosHeaders } from "axios";
@@ -20,10 +20,24 @@ beforeEach(async () => {
   mocks.getNodiaAiSecureFlow.mockResolvedValue(secureFlowFixture);
   mocks.actNodiaAiSecureFlow.mockResolvedValue({ flow: { ...secureFlowFixture.flow, status: "completed", revision: 4 } });
 });
-afterEach(() => { client.clear(); useAuthStore.setState({ token: null, user: null, sessionStatus: "anonymous" }); });
+afterEach(async () => { cleanup(); await client.cancelQueries(); client.clear(); useAuthStore.setState({ token: null, user: null, sessionStatus: "anonymous" }); });
 const open = (disabled = false) => render(<QueryClientProvider client={client}><SecureInteraction conversationId={chatId} executionId={execution.execution_id} disabled={disabled} /></QueryClientProvider>);
 const enter = async () => { await userEvent.click(screen.getByRole("button", { name: "Abrir canal seguro" })); return screen.findByLabelText("API key", { exact: false }); };
 describe("NodiaAI human secure channel", () => {
+  it("announces a pending secure status read while keeping dispatch and dismissal unavailable", async () => {
+    let resolve: (value: typeof secureFlowFixture) => void = () => {};
+    mocks.getNodiaAiSecureFlow.mockReturnValue(new Promise<typeof secureFlowFixture>(done => { resolve = done; }));
+    open();
+    await userEvent.click(screen.getByRole("button", { name: "Abrir canal seguro" }));
+    expect(screen.getByRole("status", { name: "Consultando el estado del flujo seguro…" })).toBeInTheDocument();
+    expect(screen.queryByText(/No hay un flujo seguro cargado/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Cerrar formulario" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: "Guardar credencial" })).not.toBeInTheDocument();
+    resolve(secureFlowFixture);
+    expect(await screen.findByRole("button", { name: "Guardar credencial" })).toBeEnabled();
+    expect(screen.getByLabelText("API key", { exact: false })).toHaveAttribute("autocomplete", "new-password");
+    expect(mocks.actNodiaAiSecureFlow).not.toHaveBeenCalled();
+  });
   it("applies confirmed key metadata without requiring or sending a replacement secret", async () => {
     const flow = { ...secureFlowFixture.flow, kind: "api_key_update", key_id: "9007199254740994" };
     mocks.getNodiaAiSecureFlow.mockResolvedValue({ flow });

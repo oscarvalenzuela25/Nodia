@@ -1,4 +1,4 @@
-import { Button, Stack } from "@mui/material";
+import { Button, Stack, Typography } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
 
 export const FlashcardWorkspace = styled("div")(({ theme }) => ({
@@ -21,9 +21,19 @@ export const FlashcardPanel = styled("section")(({ theme }) => ({
   overflowWrap: "anywhere",
 }));
 
-export const FlashcardDetailPanel = styled(FlashcardPanel)({
+export const FlashcardDetailPanel = styled(FlashcardPanel)(({ theme }) => ({
   container: "flashcard-detail / inline-size",
-});
+  ...(theme.editorial && { padding: 0, border: 0, borderRadius: 0, backgroundColor: "transparent" }),
+}));
+
+export const FlashcardSectionHeading = styled(Typography)(({ theme }) => ({
+  fontWeight: 700,
+  overflowWrap: "anywhere",
+  ...(theme.editorial && {
+    fontFamily: "var(--nodia-editorial-display)",
+    lineHeight: 1.15,
+  }),
+})) as typeof Typography;
 
 export const FlashcardDetailHeader = styled("div")(({ theme }) => ({
   display: "grid",
@@ -46,6 +56,7 @@ export const FlashcardHeader = styled(Stack)(({ theme }) => ({
   gap: theme.spacing(1.5),
   minWidth: 0,
   "& > *": { minWidth: 0 },
+  ...(theme.editorial && { paddingBlockEnd: theme.spacing(2), borderBlockEnd: `1px solid ${theme.palette.divider}` }),
 }));
 
 export const FlashcardActions = styled(Stack)(({ theme }) => ({
@@ -71,10 +82,12 @@ export const DeckButton = styled(Button)(({ theme }) => ({
   textTransform: "none",
   borderColor: "transparent",
   color: theme.palette.text.primary,
+  ...(theme.editorial && { borderRadius: 0, borderBlockEndColor: theme.palette.divider }),
   "&:hover": { backgroundColor: theme.palette.action.hover },
   "&[aria-pressed='true']": {
     backgroundColor: alpha(theme.palette.primary.main, 0.14),
-    borderColor: alpha(theme.palette.primary.main, 0.24),
+    borderColor: theme.editorial ? "transparent" : alpha(theme.palette.primary.main, 0.24),
+    ...(theme.editorial && { borderInlineStartColor: theme.palette.primary.main, borderBlockEndColor: theme.palette.divider }),
   },
   "&.Mui-focusVisible": { outline: "2px solid", outlineOffset: -2, outlineColor: theme.palette.primary.main },
 }));
@@ -119,6 +132,11 @@ export const FlashcardStudySurface = styled(FlashcardPanel)(({ theme }) => ({
   gap: theme.spacing(2),
   padding: theme.spacing(2),
   textAlign: "start",
+  ...(theme.editorial && {
+    borderRadius: 0,
+    borderInline: 0,
+    backgroundColor: "transparent",
+  }),
   [theme.breakpoints.up("sm")]: { padding: theme.spacing(3) },
 }));
 

@@ -1,9 +1,10 @@
 import { Box, Paper, styled, alpha } from "@mui/material";
 
-export const ModalContentContainer = styled(Box)(() => ({
-  display: "flex",
-  flexDirection: "column",
-  gap: 20,
+export const ModalContentContainer = styled(Box)(({ theme }) => ({
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
+  gap: theme.spacing(2),
+  minWidth: 0,
 }));
 
 export const ProviderMetaHeader = styled(Box)(({ theme }) => ({
@@ -11,30 +12,26 @@ export const ProviderMetaHeader = styled(Box)(({ theme }) => ({
   alignItems: "center",
   justifyContent: "space-between",
   flexWrap: "wrap",
-  gap: 12,
-  padding: "12px 16px",
-  borderRadius: 12,
-  backgroundColor:
-    theme.palette.mode === "dark"
-      ? alpha("#ffffff", 0.03)
-      : alpha("#000000", 0.02),
-  border: `1px solid ${theme.palette.divider}`,
+  minWidth: 0,
+  overflowWrap: "anywhere",
+  gap: theme.spacing(1),
+  paddingBlockEnd: theme.spacing(1.5),
+  borderBlockEnd: "1px solid " + theme.palette.divider,
+  "& > div": { minWidth: 0, flexWrap: "wrap" },
 }));
 
 export const ModelsScrollContainer = styled(Box)(({ theme }) => ({
-  [theme.breakpoints.down("sm")]: {
-    minHeight: 180,
-    maxHeight: "min(360px, 40dvh)",
+  [theme.breakpoints.up("sm")]: {
+    maxHeight: "min(26rem, 50dvh)",
+    overflowY: "auto",
   },
-  minHeight: 400,
-  maxHeight: 400,
-  overflowY: "auto",
+  minWidth: 0,
   display: "flex",
   flexDirection: "column",
   gap: 10,
   paddingTop: 4,
   paddingBottom: 4,
-  paddingRight: 6,
+  paddingInlineEnd: theme.spacing(0.5),
   scrollbarWidth: "thin",
   scrollbarColor: `${
     theme.palette.mode === "dark"
@@ -71,32 +68,17 @@ export const ModelsScrollContainer = styled(Box)(({ theme }) => ({
 export const DiscoveredModelCard = styled(Paper, {
   shouldForwardProp: (prop) => prop !== "selected",
 })<{ selected?: boolean }>(({ theme, selected }) => ({
-  padding: "12px 16px",
-  borderRadius: 12,
-  border: `1px solid ${
-    selected ? alpha(theme.palette.primary.main, 0.5) : theme.palette.divider
-  }`,
-  backgroundColor: selected
-    ? theme.palette.mode === "dark"
-      ? alpha(theme.palette.primary.main, 0.08)
-      : alpha(theme.palette.primary.main, 0.04)
-    : theme.palette.mode === "dark"
-      ? alpha("#ffffff", 0.02)
-      : alpha("#000000", 0.01),
-  transition: "all 0.2s cubic-bezier(0.4, 0, 0.2, 1)",
+  padding: theme.spacing(0.5, 1, 1, 0),
+  borderRadius: 0,
+  borderBlockEnd: "1px solid " + theme.palette.divider,
+  backgroundColor: selected ? alpha(theme.palette.primary.main, 0.045) : "transparent",
+  backgroundImage: "none",
   display: "flex",
   alignItems: "flex-start",
   justifyContent: "space-between",
-  gap: 16,
+  minWidth: 0,
   boxShadow: "none",
-  "&:hover": {
-    borderColor: selected
-      ? theme.palette.primary.main
-      : theme.palette.mode === "dark"
-        ? alpha("#ffffff", 0.3)
-        : alpha("#000000", 0.3),
-    transform: "translateY(-1px)",
-  },
+  "&:focus-within": { outline: "2px solid " + theme.palette.text.primary, outlineOffset: -2 },
 }));
 
 export const ModelInfoBox = styled(Box)(() => ({
@@ -117,47 +99,29 @@ export const BadgesRow = styled(Box)(() => ({
 }));
 
 export const RoleAssignmentBox = styled(Box)(({ theme }) => ({
-  display: "flex",
-  flexDirection: "column",
-  gap: 16,
-  padding: 20,
-  [theme.breakpoints.down("sm")]: {
-    padding: theme.spacing(1.5),
-    gap: theme.spacing(1.5),
-  },
-  borderRadius: 14,
-  border: `1px solid ${theme.palette.divider}`,
-  backgroundColor:
-    theme.palette.mode === "dark"
-      ? alpha("#ffffff", 0.02)
-      : alpha("#000000", 0.01),
+  display: "grid",
+  gap: theme.spacing(1.5),
+  borderBlockStart: "1px solid " + theme.palette.divider,
+  paddingBlockStart: theme.spacing(1.5),
+  minWidth: 0,
 }));
 
-export const RolesVerticalStack = styled(Box)(() => ({
-  display: "flex",
-  flexDirection: "column",
-  gap: 16,
-  width: "100%",
+export const RolesVerticalStack = styled(Box)(({ theme }) => ({
+  display: "grid",
+  gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 18rem), 1fr))",
+  gap: theme.spacing(1.5),
+  minWidth: 0,
 }));
 
 export const RoleCard = styled(Box)(({ theme }) => ({
   display: "flex",
   flexDirection: "column",
-  gap: 12,
-  padding: 16,
-  borderRadius: 12,
-  border: `1px solid ${theme.palette.divider}`,
-  backgroundColor:
-    theme.palette.mode === "dark"
-      ? alpha("#ffffff", 0.02)
-      : alpha("#000000", 0.01),
-  transition: "border-color 0.2s ease",
-  "&:hover": {
-    borderColor:
-      theme.palette.mode === "dark"
-        ? alpha("#ffffff", 0.2)
-        : alpha("#000000", 0.2),
-  },
+  alignItems: "stretch",
+  gap: theme.spacing(1),
+  padding: theme.spacing(1.5),
+  border: "1px solid " + theme.palette.divider,
+  minWidth: 0,
+  overflowWrap: "anywhere",
 }));
 
 export const RoleCardHeader = styled(Box)(() => ({
@@ -165,11 +129,12 @@ export const RoleCardHeader = styled(Box)(() => ({
   alignItems: "center",
   justifyContent: "space-between",
   gap: 8,
+  flexWrap: "wrap",
 }));
 
 export const ModalActionsContainer = styled(Box)(({ theme }) => ({
   [theme.breakpoints.down("sm")]: {
-    flexDirection: "column-reverse",
+    flexDirection: "column",
     alignItems: "stretch",
     "& .MuiButton-root": { width: "100%", minHeight: 44 },
   },

@@ -65,12 +65,14 @@ vi.mock("boneyard-js/react", () => ({
   Skeleton: ({
     loading,
     children,
+    fallback,
   }: {
     loading: boolean;
     children: ReactNode;
+    fallback?: ReactNode;
   }) => (
     <div data-testid="overview-skeleton" data-loading={loading}>
-      {children}
+      {loading ? fallback : children}
     </div>
   ),
 }));
@@ -210,6 +212,18 @@ describe("FinanceOverview", () => {
     ).toBeEnabled();
   });
 
+  it("moves focus from a removed Retry button to the recovered aggregate heading", async () => {
+    const renderOverview = () => <FinanceOverview query={{ active: "active" }} onQueryChange={vi.fn()} />;
+    mocks.overview.mockReturnValue({ isError: true, isFetching: false, refetch: mocks.refetch });
+    const view = render(renderOverview());
+    const retry = screen.getByRole("button", { name: i18n.t("finance:retry") });
+    retry.focus();
+    await userEvent.keyboard("{Enter}");
+    mocks.overview.mockReturnValue({ data: overview, isError: false, isFetching: false });
+    view.rerender(renderOverview());
+    expect(screen.getByRole("heading", { name: i18n.t("finance:overview.filtered_movements") })).toHaveFocus();
+  });
+
   it("distinguishes real zeros from absence and shares the active filter", async () => {
     mocks.overview.mockReturnValue({
       data: {
@@ -257,6 +271,9 @@ describe("FinanceOverview", () => {
       "data-loading",
       "true",
     );
+    expect(screen.getByTestId("finance-metric-net")).toHaveTextContent("—");
+    expect(screen.getByTestId("finance-metric-net").closest('[aria-hidden="true"]')).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: i18n.t("finance:overview.filtered_movements") })).not.toBeInTheDocument();
     expect(
       screen.getByRole("button", { name: "Change overview filter" }),
     ).toBeDisabled();

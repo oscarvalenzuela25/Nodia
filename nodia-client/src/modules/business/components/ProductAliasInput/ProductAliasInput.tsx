@@ -15,10 +15,11 @@ type Props = {
   error?: boolean;
   helperText?: ReactNode;
   required?: boolean;
+  autoFocus?: boolean;
   id?: string;
 };
 
-export default function ProductAliasInput({ name, value, useName, onChange, onUseNameChange, disabled, error, helperText, required, id = "product-alias" }: Props) {
+export default function ProductAliasInput({ name, value, useName, onChange, onUseNameChange, disabled, error, helperText, required, autoFocus, id = "product-alias" }: Props) {
   const { t } = useTranslation("business");
   const [editing, setEditing] = useState(false);
   return <AliasFields>
@@ -27,7 +28,7 @@ export default function ProductAliasInput({ name, value, useName, onChange, onUs
       <FormControlLabel label={t("product_alias_use_name")} control={<Checkbox checked={useName} disabled={disabled}
         onChange={(_, checked) => { setEditing(false); onUseNameChange(checked); }} />} />
     </AliasHeader>
-    <TextInput id={id} name="alias" value={editing ? value ?? "" : useName ? name : value ?? ""}
+    <TextInput id={id} name="alias" autoFocus={autoFocus} value={editing ? value ?? "" : useName ? name : value ?? ""}
       disabled={disabled} error={error} required={required} helperText={helperText ?? t("product_alias_help")}
       data-testid="product-alias-input" onChange={event => {
         const next = event.target.value;

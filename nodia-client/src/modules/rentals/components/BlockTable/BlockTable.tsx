@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import RentalFilters from "../RentalFilters";
 import type { RentalBlock, RentalProperty, RentalQuery } from "../../types";
@@ -43,6 +44,7 @@ export default function BlockTable({
         renderMobileRow={(r, cardBusy, actions) => (
           <MobileRecordCard
             title={r.reason}
+            status={t(r.is_active ? "rental:active" : "rental:inactive")}
             disabled={cardBusy}
             actions={actions}
             primaryAction={actions[0]}
@@ -67,15 +69,11 @@ export default function BlockTable({
                 ),
                 fullWidth: true,
               },
-              {
-                key: "active",
-                label: t("rental:active"),
-                value: t(r.is_active ? "rental:active" : "rental:inactive"),
-              },
             ]}
           />
         )}
         title={t("rental:manage_blocks")}
+        hideTitle
         busy={busy}
         rows={query.data?.data ?? []}
         query={query}
@@ -90,22 +88,30 @@ export default function BlockTable({
         }
         onCreate={property.is_active ? onCreate : undefined}
         columns={[
-          { key: "reason", label: t("rental:reason"), render: (r) => r.reason },
+          {
+            key: "reason",
+            label: t("rental:reason"),
+            render: (r) => (
+              <Typography component="span" sx={{ fontWeight: 600, overflowWrap: "anywhere" }}>
+                {r.reason}
+              </Typography>
+            ),
+          },
           {
             key: "start",
             label: t("rental:starts_at"),
             render: (r) =>
-              formatRentalInstant(
-                r.starts_at,
-                property.timezone,
-                i18n.language,
-              ),
+              <time dateTime={r.starts_at}>
+                {formatRentalInstant(r.starts_at, property.timezone, i18n.language)}
+              </time>,
           },
           {
             key: "end",
             label: t("rental:ends_at"),
             render: (r) =>
-              formatRentalInstant(r.ends_at, property.timezone, i18n.language),
+              <time dateTime={r.ends_at}>
+                {formatRentalInstant(r.ends_at, property.timezone, i18n.language)}
+              </time>,
           },
           {
             key: "active",

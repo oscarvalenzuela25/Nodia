@@ -58,6 +58,7 @@ export function CashTextField<Fields extends FieldValues>({
       render={({ field, fieldState }) => (
         <TextInput
           name={field.name}
+          inputElementRef={field.ref}
           label={label}
           value={field.value}
           onBlur={field.onBlur}

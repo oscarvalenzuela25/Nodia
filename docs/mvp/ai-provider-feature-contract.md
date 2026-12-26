@@ -34,6 +34,21 @@ elegir una opción compatible.
 [QA de la rotación](../evidence/gemini-helium-agentic-20261224.md) ·
 [Ficha de Ajustes IA](../nodia-ai/knowledge/general-settings/features/ai-provider-interface-and-module-access.md#rotación-del-catálogo-agentic--2026-12-24).
 
+## Presentación de conexiones y modelos — 2026-12-25
+
+La referencia Codex muestra el ID y los esfuerzos de cada modelo por
+separado. Nodia presenta primero la conexión y el modo. En ese ámbito el
+usuario elige los IDs descubiertos y asigna explícitamente principal, OCR y
+razonamiento aplicable. Una selección histórica ausente requiere una
+decisión explícita antes de guardar los roles afectados. Cambiar el nombre,
+ver una credencial o comprobar una sesión son operaciones independientes
+de la ejecución del modelo.
+
+Los avisos de la conexión conservan su ID hasta la acción. Los avisos
+históricos sin ID habilitan configuración sólo cuando la familia identifica
+una conexión inequívoca. Los resultados técnicos y el alcance de las
+fixtures están en el [recibo C5](../evidence/nodia-client-editorial-ai-providers-20261225.md).
+
 ## Actividad y proveedor predeterminado — 2026-11-30
 
 En Ajustes IA, cada conexión tiene un interruptor **Activo / Inactivo**.

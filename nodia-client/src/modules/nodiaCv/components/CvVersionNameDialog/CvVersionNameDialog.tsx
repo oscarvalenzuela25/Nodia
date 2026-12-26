@@ -14,6 +14,7 @@ const nameForm = z.object({ name: cvVersionNameSchema });
 type Props = {
   mode: "save" | "rename";
   initialName?: string;
+  context?: string;
   preparing?: boolean;
   busy?: boolean;
   submitDisabled?: boolean;
@@ -26,7 +27,7 @@ type Props = {
 };
 
 export default function CvVersionNameDialog({
-  mode, initialName, preparing = false, busy = false, submitDisabled = false, error, fieldError, notice,
+  mode, initialName, context, preparing = false, busy = false, submitDisabled = false, error, fieldError, notice,
   onRetrySuggestion, onClose, onSubmit,
 }: Props) {
   const { t } = useTranslation("nodiaCv");
@@ -70,7 +71,7 @@ export default function CvVersionNameDialog({
   };
 
   return (
-    <BaseModal open size="xs" title={t(mode === "save" ? "version_name_save_title" : "version_name_rename_title")}
+    <BaseModal open size="xs" title={t(mode === "save" ? "version_name_save_title" : "version_name_rename_title")} subtitle={context}
       onClose={close} disableEscapeKeyDown={writing} showCloseButton={!writing}
       actions={
         <>

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import SplitPaymentModal from "../../../../../../../../modules/business/pages/BusinessDetail/components/SalesWorkspace/SplitPaymentModal";
@@ -23,8 +23,13 @@ describe("split payment dialog", () => {
     const card = dialog.getByRole("textbox", { name: "Tarjeta" });
     const transfer = dialog.getByRole("textbox", { name: "Transferencia" });
     const confirm = dialog.getByRole("button", { name: "Confirmar venta" });
+    await waitFor(() => expect(cash).toHaveFocus());
     expect(confirm).toBeDisabled();
 
+    await user.type(cash, "0");
+    expect(cash).toHaveAccessibleDescription(/monto entero mayor que cero/);
+    expect(confirm).toBeDisabled();
+    await user.clear(cash);
     await user.type(cash, "500");
     await user.type(card, "700");
     expect(confirm).toBeDisabled();

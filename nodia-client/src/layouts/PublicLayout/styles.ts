@@ -7,6 +7,9 @@ export const PublicLayoutRoot = styled("div")(({ theme }) => ({
   backgroundColor: theme.palette.background.default,
   position: "relative",
   width: "100%",
+  "&:has(> header) > [data-public-content]": {
+    "--nodia-public-header-clearance": theme.spacing(11),
+  },
   "&:has(> [data-connection-notice])": {
     minHeight: "100dvh",
     "& > header": {
@@ -15,6 +18,7 @@ export const PublicLayoutRoot = styled("div")(({ theme }) => ({
       marginBlockStart: theme.spacing(2),
       marginInlineEnd: theme.spacing(3),
     },
+    "& > [data-public-content]": { "--nodia-public-header-clearance": 0 },
     "& > [data-public-content] > main": { minHeight: 0, flexGrow: 1 },
   },
 }));
@@ -33,4 +37,5 @@ export const PublicLayoutContent = styled("div")({
   flex: 1,
   width: "100%",
   flexDirection: "column",
+  "&:focus-visible": { outline: "2px solid CanvasText", outlineOffset: -2 },
 });

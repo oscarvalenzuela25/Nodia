@@ -1,13 +1,13 @@
 {
   "title": "Users",
-  "subtitle": "Manage platform users, assign roles and permissions to maintain control.",
+  "subtitle": "Manage accounts and their role and module assignments.",
   "new_user": "New User",
   "create_modal_title": "New User",
   "edit_modal_title": "Update User",
   "create_user_button": "Create User",
   "update_user_button": "Update User",
   "filter_modal_title": "User Filters",
-  "filter_modal_subtitle": "Filter the user list by name, email, roles, or active status.",
+  "filter_modal_subtitle": "Combine name, email, roles, modules, and activity.",
   "search_placeholder": "Search by name...",
   "form": {
     "active": "Active",
@@ -15,14 +15,25 @@
     "name_placeholder": "Enter name",
     "email": "Email",
     "email_placeholder": "example@email.com",
+    "email_required": "Enter an email address.",
+    "email_invalid": "Enter a valid email address.",
     "roles": "Roles",
     "roles_placeholder": "Select roles...",
+    "roles_loading": "Loading roles…",
+    "roles_empty": "No roles are available to assign.",
+    "roles_error": "Roles could not be loaded.",
+    "roles_retry": "Retry loading roles",
     "modules": "Modules",
     "modules_placeholder": "Select modules...",
+    "modules_loading": "Loading modules…",
+    "modules_empty": "No modules are available to assign.",
+    "modules_error": "Modules could not be loaded.",
+    "modules_retry": "Retry loading modules",
     "image_url": "Image URL",
     "image_url_placeholder": "https://example.com/image.jpg"
   },
   "table": {
+    "region": "Users table",
     "id": "Id",
     "name": "Name",
     "email": "Email",
@@ -39,7 +50,8 @@
     "email": "Email: {{value}}",
     "role": "Role: {{value}}",
     "module": "Module: {{value}}",
-    "active_only": "Active only"
+    "active_only": "Active only",
+    "inactive_only": "Inactive only"
   },
   "yes": "Yes",
   "no": "No",
@@ -61,6 +73,11 @@
     "description": "No registered users were found on the platform.",
     "cta": "Create first user"
   },
+  "no_matches": {
+    "title": "No matching users",
+    "description": "Change the search or filters to find other results."
+  },
+  "refreshing": "Refreshing the users catalog",
   "error_state": {
     "title": "Error loading users",
     "description": "Could not retrieve the user list from the server."

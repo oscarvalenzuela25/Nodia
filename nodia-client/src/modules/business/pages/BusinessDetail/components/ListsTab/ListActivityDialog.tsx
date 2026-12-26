@@ -53,6 +53,8 @@ export default function ListActivityDialog({ scope, selected, onClose }: {
 
   return <ConfirmDialog
     open
+    autoFocusCancel
+    closeOnEscape
     onClose={onClose}
     title={actionLabel}
     message={t(desired ? "business:market_lists.activate_confirmation" : "business:market_lists.deactivate_confirmation", { name: selected.name })}

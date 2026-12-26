@@ -6,3 +6,13 @@ export function startsModuleGroup(current: ModuleEntity, previous?: ModuleEntity
   const previousId = previous.module_group_id ?? previous.module_group?.id;
   return currentId === undefined || previousId === undefined || currentId !== previousId;
 }
+
+export function groupModulePage(items: ModuleEntity[]): ModuleEntity[][] {
+  const groups: ModuleEntity[][] = [];
+  for (const item of items) {
+    const group = groups.at(-1);
+    if (!group || startsModuleGroup(item, group.at(-1))) groups.push([item]);
+    else group.push(item);
+  }
+  return groups;
+}

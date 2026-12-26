@@ -800,6 +800,51 @@ por bases y componentes, con mediciones de lienzo en diagramas densos.
 El [Plan 125 · Nodia](125-nodia-client-editorial-ui.md) ordena Inicio,
 Configuraciones y productos. Ecommerce queda aplazado. Ambos adoptan la
 referencia de Portafolio y preservan los controles de la barra superior.
+Inicio I01–I15 completó el QA local de
+[portada](../evidence/nodia-client-editorial-home-20261225.md) y
+[marco, ingreso y recuperación](../evidence/nodia-client-editorial-shell-20261225.md).
+C0–C1 completó el QA local del
+[catálogo y los editores de Usuarios](../evidence/nodia-client-editorial-users-20261225.md).
+C2–C3 verificó el mismo patrón en
+[Roles y Acciones](../evidence/nodia-client-editorial-roles-actions-20261225.md).
+C4 verificó los catálogos, editores y el reordenamiento de
+[Módulos y grupos](../evidence/nodia-client-editorial-modules-20261225.md).
+C5 verificó la entrega editorial de
+[Proveedores de IA](../evidence/nodia-client-editorial-ai-providers-20261225.md).
+La inferencia real queda pendiente por selección. C6 completó el QA editorial
+de [Notificaciones y el cierre de Configuraciones](../evidence/nodia-client-editorial-notifications-20261225.md).
+Productos verificó en local el [listado de Negocios](../evidence/nodia-client-editorial-business-directory-20261225.md)
+[Detalle y Resumen](../evidence/nodia-client-editorial-business-detail-20261225.md),
+[Caja](../evidence/nodia-client-editorial-business-cash-20261225.md) y
+[Productos de Market](../evidence/nodia-client-editorial-business-products-20261225.md)
+en demo y con sesión. La [ficha privada de producto](../evidence/nodia-client-editorial-business-product-detail-20261225.md)
+pasó el QA con sesión. [Proveedores y Contactos](../evidence/nodia-client-editorial-market-providers-contacts-20261225.md)
+se verificaron en demo y con sesión. [Facturas](../evidence/nodia-client-editorial-market-invoices-20261225.md)
+pasó el QA local en ambos recorridos. [OCR desde Productos](../evidence/nodia-client-editorial-market-product-ocr-20261225.md)
+verificó la selección y cancelación en transporte controlado, y la revisión
+con sesión y el acceso a Login en demo. NEG-12/14 vivos quedan pendientes.
+[Listas de Market y Checklist](../evidence/nodia-client-editorial-market-lists-20261225.md)
+verificaron el catálogo, la edición, las marcas y la recuperación en demo y
+con sesión. [Punto de venta](../evidence/nodia-client-editorial-market-pos-20261225.md)
+verificó los carritos, el lector, el cobro y los comprobantes en ambos
+recorridos. [Ventas y reportes](../evidence/nodia-client-editorial-business-sales-reports-20261225.md)
+verificó historial, comprobantes, anulación y contratos de lectura.
+[Finanzas personales](../evidence/nodia-client-editorial-personal-finance-20261225.md)
+verificó cinco vistas, filtros, registros y agregados en demo y con sesión.
+[Arriendos](../evidence/nodia-client-editorial-rentals-20261225.md) verificó
+Agenda, Reservas, recambio, Caja y recuperación en ambos recorridos.
+[NodiaAI](../evidence/nodia-client-editorial-nodia-ai-20261225.md) verificó
+la demo, el historial y compositor con sesión, las salidas de herramientas
+y la recuperación del mismo turno con respuestas controladas.
+[Nodia Teacher](../evidence/nodia-client-editorial-teacher-20261225.md)
+verificó estudio, calendarios, tarjetas y apertura sin conexión de la
+lección descargada. [Nodia CV](../evidence/nodia-client-editorial-cv-20261225.md)
+verificó perfiles, generación, biblioteca, salidas y lector público.
+El [cierre transversal](../evidence/nodia-client-editorial-closure-20261225.md)
+verificó el candidato en móvil y escritorio, corrigió el foco de
+Ventas y ensayó la reversión con demo, sesión y PWA. La aceptación de
+rendimiento móvil en Inicio queda en el
+[Plan 37](37-web-performance-implementation-plan.md#objetivos-y-condiciones-de-aceptación).
 
 **Evolución UX/UI de NodiaAI — implementación local2026-11-15:**
 [Plan107§11](107-nodia-ai-ux-ui-upgrade-plan.md#11-implementación-local-solicitada-en-la-misma-rama--2026-11-15)

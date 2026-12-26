@@ -1,6 +1,6 @@
 import { getHttpErrorMessage, notifyHttpError } from "../../../../../../../../config/httpFeedback";
 import type { FC, FormEvent } from "react";
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useId } from "react";
 import { useTranslation } from "react-i18next";
 import {
   Box,
@@ -10,7 +10,6 @@ import {
   Checkbox,
   Chip,
   Alert,
-  Tooltip,
 } from "@mui/material";
 import RefreshOutlinedIcon from "@mui/icons-material/RefreshOutlined";
 import PsychologyOutlinedIcon from "@mui/icons-material/PsychologyOutlined";
@@ -20,6 +19,7 @@ import DoneAllOutlinedIcon from "@mui/icons-material/DoneAllOutlined";
 import RemoveDoneOutlinedIcon from "@mui/icons-material/RemoveDoneOutlined";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
 import SearchOffOutlinedIcon from "@mui/icons-material/SearchOffOutlined";
+import { Skeleton } from "boneyard-js/react";
 import BaseModal from "../../../../../../../../components/BaseModal";
 import SelectSingleInput from "../../../../../../../../components/inputs/SelectSingleInput";
 import InputSearch from "../../../../../../../../components/inputs/InputSearch";
@@ -52,8 +52,12 @@ const SyncModelsEditor: FC<SyncModelsModalProps> = ({
   isOperational,
   mode,
   onClose,
+  onExited,
   onSuccess,
 }) => {
+  const id = useId();
+  const saveReasonId = id + "-save-reason";
+  const discoveryHeadingId = id + "-discoveries";
   const { t, i18n } = useTranslation(["ai_providers", "core"]);
 
   const [discoveredModels, setDiscoveredModels] = useState<DiscoveredModelItem[]>([]);
@@ -64,9 +68,13 @@ const SyncModelsEditor: FC<SyncModelsModalProps> = ({
   const [effortChanges, setEffortChanges] = useState<Record<string, string>>({});
   const [mainNeedsEffort, setMainNeedsEffort] = useState(false);
   const [ocrNeedsEffort, setOcrNeedsEffort] = useState(false);
+  const [reviewedHistoricalOcr, setReviewedHistoricalOcr] = useState(false);
   const [invalidDiscovery, setInvalidDiscovery] = useState(false);
   const submission = useRef(false);
   const mounted = useRef(false);
+  const retryDiscovery = useRef<HTMLButtonElement>(null);
+  const emptyDiscovery = useRef<HTMLDivElement>(null);
+  const submitButton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     mounted.current = true;
     return () => { mounted.current = false; };
@@ -105,7 +113,6 @@ const SyncModelsEditor: FC<SyncModelsModalProps> = ({
     isPending: isLoadingDiscovery,
     isSuccess: discoverySucceeded,
     error: syncModelsError,
-    reset: resetSyncModels,
   } = useSyncAiProviderModels();
   const updateProviderMutation = useUpdateAiProvider();
 
@@ -201,8 +208,9 @@ const SyncModelsEditor: FC<SyncModelsModalProps> = ({
         engine: targetEngine,
       },
       {
-        onError: notifyHttpError,
+        onError: (error) => { if (mounted.current) notifyHttpError(error); },
         onSuccess: (res) => {
+          if (!mounted.current) return;
           if (!validDiscoveredModels(res?.models)) {
             setInvalidDiscovery(true);
             sileo.error({ title: t("core:server_error_toast") });
@@ -269,11 +277,37 @@ const SyncModelsEditor: FC<SyncModelsModalProps> = ({
     ];
 
   const roleEffortControl = (card: SyncModelCard | undefined, modelId: string, main: boolean) => {
-    if (!card?.variants.length) return null;
+    if (!card) return null;
+    const providerKey = provider?.catalog?.key ?? provider?.key;
+    const nativeEfforts = activeMode === "agentic" && providerKey?.toLowerCase() === "openai"
+      ? [...new Set(card.model.supportedReasoningEfforts ?? [])]
+      : [];
     const needsEffort = main ? mainNeedsEffort : ocrNeedsEffort;
     const exact = card.variants.find(item => item.model.id === modelId);
     const saved = Object.hasOwn(thinkingLevels, modelId) ? thinkingLevels[modelId]
       : main ? modeFields.thinking_level : undefined;
+    if (!card.variants.length) {
+      if (!nativeEfforts.length) return null;
+      const value = typeof saved === "string" && nativeEfforts.includes(saved) ? saved : null;
+      return (
+        <SelectSingleInput
+          label={t("ai_providers:detail.reasoning_model_label", { model: card.label })}
+          value={value}
+          placeholder={t("ai_providers:modal_sync_models.choose_reasoning")}
+          options={nativeEfforts.map(effort => ({
+            value: effort,
+            label: t("ai_providers:detail.level_" + effort, { defaultValue: effort }),
+          }))}
+          clearable={false}
+          disabled={isSubmitting || isLoadingDiscovery}
+          onChange={option => {
+            if (option && nativeEfforts.includes(option)) {
+              setEffortChanges(previous => ({ ...previous, [modelId]: option }));
+            }
+          }}
+        />
+      );
+    }
     const value = needsEffort || saved === null ? null : typeof saved === "string" ? saved : exact?.effort ?? null;
     return <>
       <SelectSingleInput
@@ -300,54 +334,47 @@ const SyncModelsEditor: FC<SyncModelsModalProps> = ({
 
   const isSubmitting = updateProviderMutation.isPending;
 
-  // The submit button is enabled only when operational, at least 1 model selected, and a default model is chosen
+  const historyAvailable = discoverySucceeded && !discoveryError && !isLoadingDiscovery;
+  const savedMain = modeFields.selected_model;
+  const savedOcr = modeFields.ocr_focus_model || modeFields.ocr_model;
+  const historicalMain = historyAvailable && !mainModelId && typeof savedMain === "string" &&
+    savedMain && !discoveredModels.some(model => model.id === savedMain) ? savedMain : null;
+  const historicalOcr = historyAvailable && !reviewedHistoricalOcr && typeof savedOcr === "string" &&
+    savedOcr && !discoveredModels.some(model => model.id === savedOcr) ? savedOcr : null;
+
   const canSave =
-    isOperationalMode &&
-    !isSubmitting &&
-    !isLoadingDiscovery &&
-    !discoveryError &&
-    !mainNeedsEffort && !ocrNeedsEffort && !hasPreferenceConflict &&
-    selectedModelIds.size > 0 &&
-    Boolean(mainModelId);
+    isOperationalMode && !isSubmitting && !isLoadingDiscovery && !discoveryError &&
+    !mainNeedsEffort && !ocrNeedsEffort && !hasPreferenceConflict && !historicalOcr &&
+    selectedModelIds.size > 0 && selectedModelIds.has(mainModelId);
+
+  const saveReasonKey = !historyAvailable || discoveredModels.length === 0 || isSubmitting
+    ? null
+    : selectedModelIds.size === 0 ? "no_models_selected_error"
+    : !mainModelId ? "no_main_model_error"
+    : historicalOcr ? "historical_ocr_required"
+    : mainNeedsEffort || ocrNeedsEffort ? "effort_required"
+    : hasPreferenceConflict ? "resolve_preferences"
+    : null;
+  const saveReason = saveReasonKey ? t("ai_providers:modal_sync_models." + saveReasonKey) : null;
+  const saveError = updateProviderMutation.error ? getHttpErrorMessage(updateProviderMutation.error) : null;
+
+  useEffect(() => {
+    if (!open || isLoadingDiscovery) return;
+    const target = saveError ? submitButton.current : retryDiscovery.current ?? emptyDiscovery.current;
+    if (!target) return;
+    const active = target.ownerDocument.activeElement;
+    if (active === target.ownerDocument.body || active === target.closest('[role="dialog"]')) {
+      target.focus({ preventScroll: true });
+    }
+  }, [open, isLoadingDiscovery, discoveryError, historyAvailable, discoveredModels.length, saveError]);
 
   const handleClose = () => {
-    if (isSubmitting || isLoadingDiscovery) return;
-    hasFetchedRef.current = false;
-    setDiscoveredModels([]);
-    setSelectedModelIds(new Set());
-    setMainModelId("");
-    setOcrModelId("");
-    setSearchQuery("");
-    setEffortChanges({});
-    setMainNeedsEffort(false);
-    setOcrNeedsEffort(false);
-    resetSyncModels();
-    onClose();
+    if (!isSubmitting && !isLoadingDiscovery && !submission.current) onClose();
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!provider?.id || !activeMode || !isOperationalMode || isSubmitting || !canSave || submission.current) return;
-
-    if (selectedModelIds.size === 0) {
-      sileo.error({
-        title: t(
-          "ai_providers:modal_sync_models.no_models_selected_error",
-          "Debes seleccionar al menos un modelo para continuar."
-        ),
-      });
-      return;
-    }
-
-    if (!mainModelId || !selectedModelIds.has(mainModelId)) {
-      sileo.error({
-        title: t(
-          "ai_providers:modal_sync_models.no_main_model_error",
-          "Debes elegir un modelo principal por defecto entre los modelos seleccionados."
-        ),
-      });
-      return;
-    }
 
     const activeIds = selectSyncCards(modelCards.filter(card => syncCardSelected(card, selectedModelIds)), new Set(), true);
     const curatedModels = discoveredModels.filter(model => activeIds.has(model.id));
@@ -379,7 +406,7 @@ const SyncModelsEditor: FC<SyncModelsModalProps> = ({
       });
 
       onSuccess?.();
-      handleClose();
+      onClose();
     } catch (err: unknown) {
       if (!mounted.current) return;
       sileo.error({
@@ -392,58 +419,42 @@ const SyncModelsEditor: FC<SyncModelsModalProps> = ({
   };
 
   const modalActions = (
-    <ModalActionsContainer>
-      <Button
-        variant="outlined"
-        color="inherit"
-        onClick={handleClose}
-        disabled={isSubmitting || isLoadingDiscovery}
-        sx={{ textTransform: "none", fontWeight: 600, borderRadius: 2 }}
-      >
-        {t("ai_providers:modal_sync_models.cancel", "Cancelar")}
-      </Button>
-
-      <Tooltip
-        title={
-          !isOperationalMode
-            ? activeMode === "agentic"
-              ? t("ai_providers:modal_sync_models.agentic_not_operational_warning")
-              : t("ai_providers:api_keys.required")
-            : selectedModelIds.size === 0
-            ? t(
-                "ai_providers:modal_sync_models.no_models_selected_error",
-                "Debes seleccionar al menos un modelo para continuar."
-              )
-            : ""
-        }
-      >
-        <span>
+    <Box sx={{ width: "100%", display: "grid", gap: 1 }}>
+      {saveError && <Alert severity="error">{saveError}</Alert>}
+      <ModalActionsContainer>
+        <Button variant="outlined" onClick={handleClose} disabled={isSubmitting || isLoadingDiscovery} sx={{ minHeight: 44 }}>
+          {t("ai_providers:modal_sync_models.cancel")}
+        </Button>
+        <Box
+          role={saveReason ? "group" : undefined}
+          tabIndex={saveReason ? 0 : undefined}
+          aria-label={saveReason ? t("ai_providers:modal_sync_models.save_models") : undefined}
+          aria-describedby={saveReason ? saveReasonId : undefined}
+        >
           <Button
+            ref={submitButton}
             variant="contained"
-            color="primary"
             type="submit"
             form="sync-models-form"
             disabled={!canSave}
-            startIcon={
-              isSubmitting ? (
-                <CircularProgress size={16} color="inherit" />
-              ) : undefined
-            }
-            sx={{ textTransform: "none", fontWeight: 600, borderRadius: 2, px: 2.5 }}
+            aria-describedby={saveReason ? saveReasonId : undefined}
+            startIcon={isSubmitting ? <CircularProgress size={16} color="inherit" /> : undefined}
+            sx={{ minHeight: 44 }}
           >
-            {isSubmitting
-              ? t("ai_providers:modal_sync_models.saving_models", "Guardando...")
-              : t("ai_providers:modal_sync_models.save_models", "Guardar Modelos")}
+            {t(isSubmitting ? "ai_providers:modal_sync_models.saving_models" : "ai_providers:modal_sync_models.save_models")}
           </Button>
-        </span>
-      </Tooltip>
-    </ModalActionsContainer>
+        </Box>
+      </ModalActionsContainer>
+      {saveReason && <Typography id={saveReasonId} variant="body2" color="text.secondary">{saveReason}</Typography>}
+    </Box>
   );
 
   return (
     <BaseModal
       open={open}
       onClose={handleClose}
+      onExited={onExited}
+      closeDisabled={isSubmitting || isLoadingDiscovery}
       title={t(
         "ai_providers:modal_sync_models.title",
         "Sincronizar y configurar modelos"
@@ -452,7 +463,7 @@ const SyncModelsEditor: FC<SyncModelsModalProps> = ({
       size="md"
     >
       <form id="sync-models-form" onSubmit={handleSubmit}>
-        <ModalContentContainer>
+        <ModalContentContainer aria-busy={isSubmitting || isLoadingDiscovery || undefined}>
           {/* PROVIDER META HEADER */}
           {provider && (
             <ProviderMetaHeader>
@@ -493,15 +504,15 @@ const SyncModelsEditor: FC<SyncModelsModalProps> = ({
                   isOperationalMode
                     ? t(
                         "ai_providers:modal_sync_models.status_operational",
-                        "Operativo"
+                        "Descubrimiento habilitado"
                       )
                     : t(
                         "ai_providers:modal_sync_models.status_not_operational",
-                        "No Operativo"
+                        "Descubrimiento bloqueado"
                       )
                 }
-                color={isOperationalMode ? "success" : "warning"}
-                sx={{ height: 22, fontSize: "0.72rem", fontWeight: 700 }}
+                variant="outlined"
+                sx={{ minHeight: 24, color: "text.primary", borderRadius: 0, fontSize: "0.75rem", fontWeight: 600 }}
               />
             </ProviderMetaHeader>
           )}
@@ -531,26 +542,22 @@ const SyncModelsEditor: FC<SyncModelsModalProps> = ({
             </Alert>
           )}
 
-          {/* LOADING DISCOVERY */}
           {isLoadingDiscovery && (
-            <Box
-              sx={{
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                justifyContent: "center",
-                p: 6,
-                gap: 2,
-              }}
-            >
-              <CircularProgress size={36} />
-              <Typography variant="body2" color="text.secondary">
-                {t(
-                  "ai_providers:modal_sync_models.fetching_models",
-                  "Consultando modelos disponibles en el proveedor..."
-                )}
+            <Box sx={{ minHeight: 100, display: "grid", gap: 1.5, alignContent: "start" }}>
+              <Typography variant="body2" color="text.secondary" role="status">
+                {t("ai_providers:modal_sync_models.fetching_models")}
               </Typography>
+              <Skeleton loading name="ai-provider-model-discovery">
+                <Box sx={{ minHeight: 64, borderBlock: "1px solid", borderColor: "divider" }} />
+              </Skeleton>
             </Box>
+          )}
+
+          {historicalMain && (
+            <Alert severity="warning">{t("ai_providers:modal_sync_models.historical_selection", { model: historicalMain })}</Alert>
+          )}
+          {historicalOcr && (
+            <Alert severity="warning">{t("ai_providers:modal_sync_models.historical_ocr_selection", { model: historicalOcr })}</Alert>
           )}
 
           {/* DISCOVERY ERROR */}
@@ -559,6 +566,7 @@ const SyncModelsEditor: FC<SyncModelsModalProps> = ({
               severity="error"
               action={
                 <Button
+                  ref={retryDiscovery}
                   color="inherit"
                   size="small"
                   startIcon={<RefreshOutlinedIcon />}
@@ -581,7 +589,7 @@ const SyncModelsEditor: FC<SyncModelsModalProps> = ({
 
           {/* DISCOVERED MODELS LIST */}
           {!isLoadingDiscovery && !discoveryError && isOperationalMode && discoverySucceeded && discoveredModels.length === 0 && (
-            <Alert severity="info">{t(curatedAgentic
+            <Alert severity="info" role="status" ref={emptyDiscovery} tabIndex={-1}>{t(curatedAgentic
               ? "ai_providers:modal_sync_models.no_allowed_models_available"
               : "ai_providers:modal_sync_models.no_models_available")}</Alert>
           )}
@@ -598,7 +606,7 @@ const SyncModelsEditor: FC<SyncModelsModalProps> = ({
                   }}
                 >
                   <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                    <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>
+                    <Typography component="h3" id={discoveryHeadingId} variant="subtitle2" sx={{ fontWeight: 700 }}>
                       {t(
                         "ai_providers:modal_sync_models.models_list_title",
                         "Modelos descubiertos ({{count}})",
@@ -612,29 +620,20 @@ const SyncModelsEditor: FC<SyncModelsModalProps> = ({
                         "{{count}} seleccionados",
                         { count: selectedCardCount }
                       )}
-                      color={selectedModelIds.size > 0 ? "primary" : "default"}
-                      sx={{ height: 20, fontSize: "0.6875rem", fontWeight: 600 }}
+                      variant="outlined"
+                      sx={{ color: "text.primary", borderRadius: 0, fontSize: "0.75rem" }}
                     />
                   </Box>
 
                   <Box sx={{ display: "flex", gap: 1, flexDirection: { xs: "column", sm: "row" }, width: { xs: "100%", sm: "auto" } }}>
                     <Button
                       size="small"
-                      variant="contained"
+                      variant="outlined"
                       color="primary"
                       startIcon={<DoneAllOutlinedIcon sx={{ fontSize: 16 }} />}
                       onClick={handleSelectAll}
-                      disabled={isSubmitting || isLoadingDiscovery}
-                      sx={{
-                        textTransform: "none",
-                        fontSize: "0.75rem",
-                        fontWeight: 600,
-                        borderRadius: 2,
-                        boxShadow: "none",
-                        "&:hover": {
-                          boxShadow: "none",
-                        },
-                      }}
+                      disabled={filteredCards.length === 0 || isSubmitting || isLoadingDiscovery}
+                      sx={{ minHeight: 44 }}
                     >
                       {t(
                         "ai_providers:modal_sync_models.select_all",
@@ -643,21 +642,12 @@ const SyncModelsEditor: FC<SyncModelsModalProps> = ({
                     </Button>
                     <Button
                       size="small"
-                      variant="contained"
+                      variant="outlined"
                       color="primary"
                       startIcon={<RemoveDoneOutlinedIcon sx={{ fontSize: 16 }} />}
                       onClick={handleDeselectAll}
-                      disabled={isSubmitting || isLoadingDiscovery}
-                      sx={{
-                        textTransform: "none",
-                        fontSize: "0.75rem",
-                        fontWeight: 600,
-                        borderRadius: 2,
-                        boxShadow: "none",
-                        "&:hover": {
-                          boxShadow: "none",
-                        },
-                      }}
+                      disabled={filteredCards.length === 0 || isSubmitting || isLoadingDiscovery}
+                      sx={{ minHeight: 44 }}
                     >
                       {t(
                         "ai_providers:modal_sync_models.deselect_all",
@@ -668,6 +658,7 @@ const SyncModelsEditor: FC<SyncModelsModalProps> = ({
                 </Box>
 
                 <InputSearch
+                  autoFocus
                   value={searchQuery}
                   onChange={setSearchQuery}
                   onClear={() => setSearchQuery("")}
@@ -682,7 +673,7 @@ const SyncModelsEditor: FC<SyncModelsModalProps> = ({
                 />
               </Box>
 
-              <ModelsScrollContainer>
+              <ModelsScrollContainer aria-labelledby={discoveryHeadingId}>
                 {filteredCards.length === 0 ? (
                   <Box
                     sx={{
@@ -733,7 +724,7 @@ const SyncModelsEditor: FC<SyncModelsModalProps> = ({
                           slotProps={{ input: { "aria-label": card.label } }}
                           size="small"
                           color="primary"
-                          sx={{ p: 0.5 }}
+                          sx={{ width: 44, height: 44, flexShrink: 0 }}
                         />
 
                         <ModelInfoBox>
@@ -925,6 +916,15 @@ const SyncModelsEditor: FC<SyncModelsModalProps> = ({
                       )}
                     </Typography>
 
+                    {historicalOcr && (
+                      <Button variant="outlined" disabled={isSubmitting} onClick={() => {
+                        setOcrModelId("");
+                        setOcrNeedsEffort(false);
+                        setReviewedHistoricalOcr(true);
+                      }} sx={{ minHeight: 44, alignSelf: { sm: "start" } }}>
+                        {t("ai_providers:modal_sync_models.clear_historical_ocr")}
+                      </Button>
+                    )}
                     <SelectSingleInput
                       placeholder={t(
                         "ai_providers:modal_sync_models.ocr_model_placeholder",
@@ -932,7 +932,8 @@ const SyncModelsEditor: FC<SyncModelsModalProps> = ({
                       )}
                       value={ocrModelId}
                       onChange={(val) => {
-                        if (val === ocrModelId) return;
+                        if (val === ocrModelId && !historicalOcr) return;
+                        setReviewedHistoricalOcr(true);
                         setOcrModelId(val ?? "");
                         setOcrNeedsEffort(Boolean(modelCards.find(card => modelCardContains(card, val))?.variants.length));
                       }}
@@ -952,8 +953,19 @@ const SyncModelsEditor: FC<SyncModelsModalProps> = ({
   );
 };
 
+function SyncModelsOpening(props: SyncModelsModalProps) {
+  const { open, onExited } = props;
+  const [hasExited, setHasExited] = useState(!open);
+  if (open && hasExited) setHasExited(false);
+  if (!open && hasExited) return null;
+
+  return <SyncModelsEditor {...props} onExited={() => {
+    setHasExited(true);
+    onExited?.();
+  }} />;
+}
+
 export default function SyncModelsModal(props: SyncModelsModalProps) {
   const mode = props.mode ?? props.provider?.default_mode ?? props.provider?.mode;
-  // Discard discovery callbacks and drafts from an earlier connection/mode/opening.
-  return <SyncModelsEditor key={JSON.stringify([props.provider?.id, mode, props.open])} {...props} />;
+  return <SyncModelsOpening key={JSON.stringify([props.provider?.id, mode])} {...props} />;
 }

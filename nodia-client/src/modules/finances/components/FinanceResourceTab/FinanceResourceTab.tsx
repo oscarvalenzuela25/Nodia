@@ -2,7 +2,7 @@ import { FinanceOwnerContext, useFinanceScopeLock } from "../../infrastructure/F
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import { Alert, Button, Chip, Typography } from "@mui/material";
+import { Alert, Button, Typography } from "@mui/material";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
 import FinanceTable from "../FinanceTable";
 import FinanceRecordCard from "../FinanceRecordCard";
@@ -188,14 +188,6 @@ function ResourceView<R extends FinanceResource>({
       : "";
   return (
     <ResourceContent>
-      {showFilters && (
-        <FinanceFilters
-          resource={resource}
-          query={currentQuery}
-          onChange={change}
-          disabled={busy}
-        />
-      )}
       {modal?.id && selected.isError && (
         <Alert
           severity="error"
@@ -223,6 +215,15 @@ function ResourceView<R extends FinanceResource>({
         }}
         onCreate={() => setModal({})}
         createLabelKey={CREATE_LABELS[resource]}
+        layerOpen={Boolean(modal || toToggle || toDelete || payment)}
+        filters={showFilters && (
+          <FinanceFilters
+            resource={resource}
+            query={currentQuery}
+            onChange={change}
+            disabled={busy}
+          />
+        )}
         onEdit={(record) => setModal({ id: record.id })}
         onToggle={setToToggle}
         onDelete={setToDelete}
@@ -231,8 +232,8 @@ function ResourceView<R extends FinanceResource>({
             record={record}
             actions={actions}
             fields={[
-              { key: "id", label: t("finance:id"), value: record.id },
               ...mobileFields(record),
+              { key: "id", label: t("finance:id"), value: record.id },
             ]}
           />
         )}
@@ -282,6 +283,8 @@ function ResourceView<R extends FinanceResource>({
       )}
       <ConfirmDialog
         open={Boolean(toToggle)}
+        closeOnEscape
+        autoFocusCancel
         onClose={() => {
           if (!busy && !mutation.isPending && !mutation.isReviewing) {
             if (mutationError) mutation.reset();
@@ -317,11 +320,7 @@ const FinanceResourceTab = (props: FinanceResourceTabProps) => {
     key: "active",
     labelKey: "finance:visibility",
     render: (record: { is_active: boolean }) => (
-      <Chip
-        size="small"
-        color={record.is_active ? "success" : "default"}
-        label={t(record.is_active ? "finance:active" : "finance:inactive")}
-      />
+      t(record.is_active ? "finance:active" : "finance:inactive")
     ),
   };
   const nameColumn = {
@@ -344,6 +343,20 @@ const FinanceResourceTab = (props: FinanceResourceTabProps) => {
     render: (record: { created_at: string }) =>
       formatFinanceDate(record.created_at, i18n.language),
   };
+  const signedAmount = (record: FinanceMovement) => (
+    <strong>
+      {record.type === "income"
+        ? `+${formatFinanceAmount(record.amount, i18n.language)}`
+        : formatFinanceAmount(`-${record.amount}`, i18n.language)}
+    </strong>
+  );
+  const remainingAmount = (record: FinanceObligation) => (
+    <strong>
+      {record.remaining_amount === null
+        ? t("finance:void_obligation")
+        : formatFinanceAmount(record.remaining_amount, i18n.language)}
+    </strong>
+  );
   switch (props.resource) {
     case "categories":
       return (
@@ -405,7 +418,7 @@ const FinanceResourceTab = (props: FinanceResourceTabProps) => {
               key: "amount",
               fullWidth: true,
               label: t("finance:amount"),
-              value: formatFinanceAmount(row.amount, i18n.language),
+              value: signedAmount(row),
             },
             {
               key: "type",
@@ -439,8 +452,7 @@ const FinanceResourceTab = (props: FinanceResourceTabProps) => {
               key: "amount",
               labelKey: "finance:amount",
               align: "right",
-              render: (record: FinanceMovement) =>
-                formatFinanceAmount(record.amount, i18n.language),
+              render: signedAmount,
             },
             {
               key: "type",
@@ -450,13 +462,7 @@ const FinanceResourceTab = (props: FinanceResourceTabProps) => {
             {
               key: "status",
               labelKey: "finance:status",
-              render: (record: FinanceMovement) => (
-                <Chip
-                  size="small"
-                  label={t(`finance:${record.status}`)}
-                  variant="outlined"
-                />
-              ),
+              render: (record: FinanceMovement) => t(`finance:${record.status}`),
             },
             {
               key: "category",
@@ -481,7 +487,12 @@ const FinanceResourceTab = (props: FinanceResourceTabProps) => {
           {...props}
           resource="obligations"
           mobileFields={(row) => [
-            { key: "key", label: t("finance:key"), value: row.key },
+            {
+              key: "remaining",
+              fullWidth: true,
+              label: t("finance:remaining_amount"),
+              value: remainingAmount(row),
+            },
             {
               key: "type",
               label: t("finance:type"),
@@ -499,15 +510,7 @@ const FinanceResourceTab = (props: FinanceResourceTabProps) => {
               label: t("finance:paid_amount"),
               value: formatFinanceAmount(row.paid_amount, i18n.language),
             },
-            {
-              key: "remaining",
-              fullWidth: true,
-              label: t("finance:remaining_amount"),
-              value:
-                row.remaining_amount === null
-                  ? t("finance:void_obligation")
-                  : formatFinanceAmount(row.remaining_amount, i18n.language),
-            },
+            { key: "key", label: t("finance:key"), value: row.key },
             {
               key: "created",
               label: t("finance:created_at"),
@@ -527,6 +530,12 @@ const FinanceResourceTab = (props: FinanceResourceTabProps) => {
           columns={[
             nameColumn,
             {
+              key: "remaining",
+              labelKey: "finance:remaining_amount",
+              align: "right",
+              render: remainingAmount,
+            },
+            {
               key: "type",
               labelKey: "finance:type",
               render: (record: FinanceObligation) =>
@@ -545,15 +554,6 @@ const FinanceResourceTab = (props: FinanceResourceTabProps) => {
               align: "right",
               render: (record: FinanceObligation) =>
                 formatFinanceAmount(record.paid_amount, i18n.language),
-            },
-            {
-              key: "remaining",
-              labelKey: "finance:remaining_amount",
-              align: "right",
-              render: (record: FinanceObligation) =>
-                record.remaining_amount === null
-                  ? t("finance:void_obligation")
-                  : formatFinanceAmount(record.remaining_amount, i18n.language),
             },
             activeColumn,
             createdColumn,

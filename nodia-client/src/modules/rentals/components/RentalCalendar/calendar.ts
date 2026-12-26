@@ -27,6 +27,7 @@ export function calendarEvents(
   timezone: string,
   t: TFunction,
   palette: Palette,
+  selected?: string,
 ): EventInput[] {
   const reservations = data.reservations.map((row): EventInput => {
     const nonOccupying = row.status === "draft" || row.status === "cancelled";
@@ -43,7 +44,7 @@ export function calendarEvents(
       allDay: true,
       color: alpha(color.main, palette.mode === "dark" ? 0.22 : 0.12),
       contrastColor: palette.text.primary,
-      className: `rental-reservation rental-status-${row.status}${nonOccupying ? " rental-event-muted" : ""}`,
+      className: `rental-event rental-reservation rental-status-${row.status}${nonOccupying ? " rental-event-muted" : ""}${row.id === selected ? " rental-selected" : ""}`,
       extendedProps: {
         description: `${row.check_in_on} ${row.check_in_time} → ${row.check_out_on} ${row.check_out_time}`,
       },
@@ -63,8 +64,9 @@ export function calendarEvents(
       start: start.slice(0, 10),
       end: endOn,
       allDay: true,
-      color: palette.text.secondary,
-      contrastColor: palette.background.paper,
+      color: alpha(palette.text.primary, palette.mode === "dark" ? 0.13 : 0.08),
+      contrastColor: palette.text.primary,
+      className: "rental-event rental-block",
       extendedProps: { description: `${start} → ${end}` },
     };
   });
@@ -78,8 +80,9 @@ export function calendarEvents(
         title: `${t("rental:preparation")} · ${t(`rental:cleaning_${row.cleaning_status}`)}`,
         start: reservation.check_in_on,
         allDay: true,
-        color: palette.info.main,
-        contrastColor: palette.info.contrastText,
+        color: alpha(palette.info.main, palette.mode === "dark" ? 0.22 : 0.12),
+        contrastColor: palette.text.primary,
+        className: "rental-event rental-turnover",
       },
     ];
   });

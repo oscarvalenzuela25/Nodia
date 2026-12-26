@@ -1,4 +1,4 @@
-import { Box, Button, TableContainer, TablePagination } from "@mui/material";
+import { Box, Button, TableCell, TableContainer, TablePagination } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
 import { TABLE_PANEL_RADIUS } from "../../../../theme/tablePanel";
 
@@ -18,7 +18,7 @@ export const TableTopBar = styled(Box)(({ theme }) => ({
 
 export const CreateButton = styled(Button)(({ theme }) => ({
   minHeight: 44,
-  borderRadius:
+  borderRadius: theme.editorial ? 0 :
     typeof theme.shape.borderRadius === "number"
       ? theme.shape.borderRadius * 2
       : theme.shape.borderRadius,
@@ -27,11 +27,36 @@ export const CreateButton = styled(Button)(({ theme }) => ({
 
 export const TablePanel = styled(Box)(({ theme }) => ({
   position: "relative",
-  border: `1px solid ${theme.palette.border?.default ?? theme.palette.divider}`,
-  borderRadius: TABLE_PANEL_RADIUS,
+  minWidth: 0,
+  ...(theme.editorial ? {
+    borderBlock: `1px solid ${theme.palette.divider}`,
+    backgroundColor: "transparent",
+  } : {
+    border: `1px solid ${theme.palette.border?.default ?? theme.palette.divider}`,
+    borderRadius: TABLE_PANEL_RADIUS,
+    backgroundColor: theme.palette.background.paper,
+    boxShadow: theme.shadows[2],
+  }),
   overflow: "hidden",
-  backgroundColor: theme.palette.background.paper,
-  boxShadow: theme.shadows[2],
+}));
+
+export const TableHeading = styled("h2")(({ theme }) => ({
+  ...theme.typography.h6,
+  fontFamily: theme.editorial ? "var(--nodia-editorial-display)" : undefined,
+  fontSize: theme.editorial ? "1.5rem" : theme.typography.h6.fontSize,
+  fontWeight: theme.editorial ? 600 : theme.typography.h6.fontWeight,
+  margin: theme.spacing(0, 0, 2),
+  overflowWrap: "anywhere",
+}));
+
+export const RowActionsCell = styled(TableCell)(({ theme }) => ({
+  ...(theme.editorial && {
+    position: "sticky",
+    insetInlineEnd: 0,
+    zIndex: 1,
+    backgroundColor: theme.palette.background.paper,
+    borderInlineStart: `1px solid ${theme.palette.divider}`,
+  }),
 }));
 
 export const ResponsivePagination = styled(TablePagination)<{

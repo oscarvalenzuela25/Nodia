@@ -1,5 +1,6 @@
 import type { FC } from "react";
-import { Button, Box, Typography } from "@mui/material";
+import { useRef, useState } from "react";
+import { Alert, Button, Box, Typography } from "@mui/material";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -50,6 +51,8 @@ const ProviderConnectionForm: FC<Props> = ({
   const catalogQuery = useAiProviderCatalog();
   const create = useCreateAiProvider();
   const update = useUpdateAiProvider();
+  const submitting = useRef(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const { control, handleSubmit, formState, setValue } = useForm<Values>({
     resolver: zodResolver(schema),
     defaultValues: {
@@ -66,15 +69,17 @@ const ProviderConnectionForm: FC<Props> = ({
   const active = useWatch({ control, name: "active" });
   const catalogId = useWatch({ control, name: "catalogId" });
   const catalogs = catalogQuery.data ?? [];
-  const catalog =
-    catalogs.find((item) => item.id === catalogId) ??
-    provider?.catalog ??
-    catalogs.find((item) => item.key === provider?.key);
+  const available = catalogs.filter((item) =>
+    item.is_active !== false && (item.can_use_api_key || item.can_use_agentic));
+  const catalog = provider
+    ? catalogs.find((item) => item.id === catalogId) ?? provider.catalog ?? catalogs.find((item) => item.key === provider.key)
+    : available.find((item) => item.id === catalogId);
+  const missingSelection = !provider && Boolean(catalogId) && !catalog && !catalogQuery.isError && !catalogQuery.isFetching;
   const pending =
     create.isPending || update.isPending || formState.isSubmitting;
   const busy = pending || catalogQuery.isLoading || catalogQuery.isFetching;
-  const submit = handleSubmit(async (values) => {
-    if (busy || !catalog || catalogQuery.isError) return;
+  const save = async (values: Values) => {
+    if (busy || submitting.current || !catalog || catalogQuery.isError) return;
     const agentic =
       values.agentic && catalog.can_use_agentic === true;
     const api = values.api && catalog.can_use_api_key === true;
@@ -100,6 +105,8 @@ const ProviderConnectionForm: FC<Props> = ({
         ? { is_default: values.active && values.isDefault }
         : {}),
     };
+    submitting.current = true;
+    setSaveError(null);
     try {
       if (provider) {
         await update.mutateAsync({ id: provider.id, data: payload });
@@ -116,25 +123,31 @@ const ProviderConnectionForm: FC<Props> = ({
       onSuccess?.();
       onClose();
     } catch (error) {
+      const message = getHttpErrorMessage(error);
+      setSaveError(message);
       sileo.error({
         title: t("core:server_error_toast"),
-        description: getHttpErrorMessage(error),
+        description: message,
       });
+    } finally {
+      submitting.current = false;
     }
-  });
+  };
+  const close = () => {
+    if (!pending && !submitting.current) onClose();
+  };
   return (
     <BaseModal
       open
-      onClose={() => {
-        if (!busy) onClose();
-      }}
-      disableEscapeKeyDown={busy}
-      showCloseButton={!busy}
+      onClose={close}
+      closeDisabled={pending}
+      disableEscapeKeyDown={pending}
       title={t(
         provider
           ? "ai_providers:connection.edit_title"
           : "ai_providers:connection.create_title",
       )}
+      subtitle={provider ? `${provider.name} · ${t("ai_providers:cards.instance_id", { id: provider.id })}` : undefined}
       actions={
         <Box
           sx={{
@@ -145,11 +158,11 @@ const ProviderConnectionForm: FC<Props> = ({
             justifyContent: "flex-end",
             "& .MuiButton-root": {
               width: { xs: "100%", sm: "auto" },
-              minHeight: { xs: 44, sm: "auto" },
+              minHeight: 44,
             },
           }}
         >
-          <Button onClick={onClose} disabled={busy}>
+          <Button variant="outlined" color="inherit" onClick={close} disabled={pending}>
             {t("core:cancel")}
           </Button>
           <Button
@@ -167,7 +180,7 @@ const ProviderConnectionForm: FC<Props> = ({
       <Form
         id="provider-connection-form"
         onSubmit={(event) => {
-          void submit(event);
+          void handleSubmit(save)(event);
         }}
       >
         <QueryErrorAlert
@@ -175,6 +188,7 @@ const ProviderConnectionForm: FC<Props> = ({
           isFetching={catalogQuery.isFetching}
           onRetry={catalogQuery.refetch}
         />
+        {saveError && <Alert severity="error">{saveError}</Alert>}
         {!provider && (
           <Controller
             control={control}
@@ -183,18 +197,14 @@ const ProviderConnectionForm: FC<Props> = ({
               <SelectSingleInput
                 label={t("ai_providers:connection.catalog")}
                 value={field.value || null}
-                options={catalogs
-                  .filter(
-                    (item) =>
-                      item.is_active !== false &&
-                      (item.can_use_api_key ||
-                        item.can_use_agentic),
-                  )
-                  .map((item) => ({ value: item.id, label: item.name }))}
+                options={available.map((item) => ({ value: item.id, label: item.name }))}
                 onChange={(value) => {
                   field.onChange(value ?? "");
-                  const next = catalogs.find((item) => item.id === value);
-                  if (!next?.can_use_api_key) setValue("api", false);
+                  const next = available.find((item) => item.id === value);
+                  if (!next?.can_use_api_key) {
+                    setValue("api", false);
+                    setValue("rotate", false);
+                  }
                   if (!next?.can_use_agentic)
                     setValue("agentic", false);
                   if (
@@ -204,6 +214,8 @@ const ProviderConnectionForm: FC<Props> = ({
                     setValue("api", true);
                 }}
                 disabled={busy}
+                error={missingSelection}
+                helperText={missingSelection ? t("ai_providers:connection.catalog_unavailable") : undefined}
                 required
                 clearable={false}
               />

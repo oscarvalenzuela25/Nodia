@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Alert, Autocomplete, Box, Button, CircularProgress, TextField, Typography } from "@mui/material";
+import { useTheme } from "@mui/material/styles";
 import ImageOutlined from "@mui/icons-material/ImageOutlined";
 import { useTranslation } from "react-i18next";
 import { usePosCatalog } from "../../../../../infrastructure/usePosCatalog";
@@ -8,7 +9,7 @@ import type { ProductEntity } from "../../../../../infrastructure/types";
 import ProductPrice from "../ProductPrice";
 import { measurementUnit } from "../../../../../infrastructure/measurementUnits";
 import { formatStock } from "../../../../../infrastructure/productStock";
-import { OptionItem, ProductContent, ProductCopy, ProductPicture, catalogueScrollbars } from "./styles";
+import { OptionItem, ProductContent, ProductCopy, ProductName, ProductPicture, catalogPopupPaper, catalogueScrollbars } from "./styles";
 
 export interface PosProductCatalogProps {
   businessId: string;
@@ -27,7 +28,7 @@ function ProductSummary({ product }: { product: ProductEntity }) {
   return <ProductContent>
     <ProductPicture variant="rounded" src={product.image?.url} alt="" slotProps={{ img: { loading: "lazy" } }}><ImageOutlined /></ProductPicture>
     <ProductCopy>
-      <Typography sx={{ fontWeight: 600, fontSize: { xs: "1rem", sm: "1.125rem" }, lineHeight: 1.3 }}>{product.name}</Typography>
+      <ProductName>{product.name}</ProductName>
       <ProductPrice price={product.effective_price} regularPrice={product.sale_price} onOffer={product.is_offer_enabled === true} measurementUnit={measurementUnit(product.measurement_unit)} />
       {product.track_stock === true && <Typography variant="body2" color="text.secondary">
         {t("stock_tracking.available_balance", { stock: formatStock(product, i18n.language) })}
@@ -38,13 +39,30 @@ function ProductSummary({ product }: { product: ProductEntity }) {
 
 export default function PosProductCatalog({ businessId, disabled, assignmentMode = false, onSelect, onFetchingChange }: PosProductCatalogProps) {
   const { t } = useTranslation(["business", "core"]);
+  const { editorial } = useTheme();
   const catalog = usePosCatalog(businessId, assignmentMode);
   const inputId = useId();
+  const searchHintId = `${inputId}-hint`;
+  const searchHint = t("business:pos.search_products");
   const [open, setOpen] = useState(false);
+  const input = useRef<HTMLInputElement>(null);
+  const retryButton = useRef<HTMLButtonElement>(null);
+  const retryFocusScope = useRef<string | null>(null);
   const appendScroll = useRef<{ element: HTMLElement; top: number; count: number; scope: string } | null>(null);
   const scope = JSON.stringify([catalog.context, catalog.search]);
   const blocked = disabled || catalog.fetching || catalog.isError;
   useEffect(() => { onFetchingChange?.(catalog.fetching); }, [catalog.fetching, onFetchingChange]);
+  useLayoutEffect(() => {
+    if (disabled || retryFocusScope.current !== scope) {
+      retryFocusScope.current = null;
+      return;
+    }
+    if (catalog.fetching) return;
+    retryFocusScope.current = null;
+    const target = catalog.isError ? retryButton.current : input.current;
+    // Retry can unmount the focused action. Keep any focus the user moved elsewhere.
+    if (target && target.ownerDocument.activeElement === target.ownerDocument.body) target.focus();
+  }, [catalog.fetching, catalog.isError, disabled, scope]);
   useLayoutEffect(() => {
     const saved = appendScroll.current;
     if (!saved) return;
@@ -66,7 +84,8 @@ export default function PosProductCatalog({ businessId, disabled, assignmentMode
     if (current && eligible(current, assignmentMode)) { onSelect(current); catalog.setSearch(""); setOpen(false); }
   };
   return <Box sx={{ minWidth: 0 }}>
-    <Typography component="label" htmlFor={inputId} variant="body2" sx={{ display: "block", fontWeight: 600, mb: .75 }}>{t("business:pos.catalog_select_label")}</Typography>
+    <Typography component="label" htmlFor={inputId} variant="body2" sx={{ display: "block", fontWeight: 600, mb: editorial ? 0 : .75 }}>{t("business:pos.catalog_select_label")}</Typography>
+    {editorial && <Typography id={searchHintId} component="p" variant="caption" color="text.secondary" sx={{ mb: .75 }}>{searchHint}</Typography>}
     <Autocomplete<ProductEntity> id={inputId} fullWidth options={catalog.products} value={null} inputValue={catalog.search}
       open={open && !disabled} onOpen={() => setOpen(true)} onClose={() => { appendScroll.current = null; setOpen(false); }}
       filterOptions={(options) => options} getOptionLabel={(option) => option.name} getOptionKey={(option) => option.id} isOptionEqualToValue={(option, value) => option.id === value.id}
@@ -83,11 +102,12 @@ export default function PosProductCatalog({ businessId, disabled, assignmentMode
           appendScroll.current = { element: list, top: list.scrollTop, count: catalog.products.length, scope };
           void catalog.loadMore();
         }
-      } }, popper: { sx: { minWidth: 0, maxWidth: "calc(100vw - 32px)" } } }}
+      } }, paper: { sx: catalogPopupPaper }, popper: { sx: { minWidth: 0, maxWidth: "calc(100vw - 32px)" } } }}
       renderInput={(params) => (
         <TextField
           {...params}
-          placeholder={t("business:pos.search_products")}
+          inputRef={input}
+          placeholder={editorial ? undefined : searchHint}
           slotProps={{
             ...params.slotProps,
             input: {
@@ -102,6 +122,7 @@ export default function PosProductCatalog({ businessId, disabled, assignmentMode
             htmlInput: {
               ...params.slotProps.htmlInput,
               readOnly: catalog.networkFetching,
+              ...(editorial && { "aria-describedby": searchHintId }),
               "aria-busy": catalog.fetching,
               "aria-disabled": disabled || catalog.networkFetching,
             },
@@ -109,6 +130,12 @@ export default function PosProductCatalog({ businessId, disabled, assignmentMode
         />
       )}
       renderOption={({ key, ...props }, product) => <OptionItem key={key} {...props}><ProductSummary product={product} /></OptionItem>} />
-    {catalog.isError && <Alert severity="error" action={<Button disabled={disabled || catalog.fetching} onClick={() => void catalog.retry()}>{t("business:pos.retry")}</Button>}>{t("core:server_error_alert")}</Alert>}
+    {catalog.isError && <Alert severity="error" sx={{ mt: 1 }} action={
+      <Button ref={retryButton} disabled={disabled || catalog.fetching} onClick={(event) => {
+        const button = event.currentTarget;
+        retryFocusScope.current = button.ownerDocument.activeElement === button ? scope : null;
+        void catalog.retry();
+      }}>{t("business:pos.retry")}</Button>
+    }>{t("core:server_error_alert")}</Alert>}
   </Box>;
 }

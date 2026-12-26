@@ -14,7 +14,7 @@ Los aliases `/api/v1/role` y `/api/v1/roles` comparten controlador. IDs bigint p
 | PUT/PATCH `/:id` | UpdateRoleDto parcial. actions ausente conserva asignaciones; `[]` las retira. acepta claves o IDs string de acciones |
 | DELETE `/:id` | 204 sin cuerpo; ID inválido400, ausente404 y super_admin403 |
 
-La edición bloquea el registro y persiste rol, reemplazo de RoleAction y traducciones en la misma transacción. La clave `super_admin` no puede renombrarse (`roles:protected_key`); en el formulario se conserva en solo lectura con traducciones editables. Esta entrega no cierra las invariantes pendientes de última persona superadministradora activa ni la inmutabilidad general de claves de S-04 en19.
+La edición bloquea el registro y persiste rol, reemplazo de RoleAction y traducciones en la misma transacción. La clave `super_admin` no puede renombrarse (`roles:protected_key`); en el formulario se conserva en solo lectura con traducciones editables. El servidor también rechaza su desactivación y el catálogo protege la actividad en el menú y el editor. Esta entrega no cierra las invariantes pendientes de última persona superadministradora activa ni la inmutabilidad general de claves de S-04 en19.
 
 ## Consulta y filtros
 
@@ -22,7 +22,7 @@ Paginación base1; `page`, `size` o `limit` (default10), `all=true` omite pagina
 
 Predicados públicos: `key_cont`, `key_in`, `is_active_eq`, `actions_id_eq`, `actions_id_in`, `actions_key_cont`, `actions_key_in` y orden `s` conforme a la política Role. Booleanos estrictos; arrays transformados/validados por RoleFilterDto. Los filtros de acciones seleccionan roles mediante EXISTS y **no recortan las acciones incluidas en la respuesta**. Filtros/search se aplican antes de paginar; no filtrar solo la página descargada en Client.
 
-Client inicia con `q.is_active_eq=true`; Limpiar restaura activos y vacía los filtros por roles/acciones. Quitar el chip permite todos; switch del filtro permite inactivos. Cambiar filtros/búsqueda/tamaño reinicia página. Búsqueda por identificador real (`key_cont`). Catálogos auxiliares: GET roles/actions con all=true/includes=false, conservan activos e inactivos y no heredan el filtro principal. Sin peticiones por tarjeta.
+Client inicia con `q.is_active_eq=true`; Limpiar restaura activos y vacía los filtros por roles/acciones. Quitar el chip de actividad permite todos. El selector distingue Activo, Inactivo y Todos. Al reabrir el filtro se recupera la selección aplicada de los tres criterios. Cambiar filtros/búsqueda/tamaño reinicia página. Búsqueda por identificador real (`key_cont`). Catálogos auxiliares: GET roles/actions con all=true/includes=false, conservan activos e inactivos y no heredan el filtro principal. Sin peticiones por tarjeta.
 
 ## Eliminación
 
@@ -32,9 +32,9 @@ Menú Eliminar con DeleteOutlined/error.main y ConfirmDialog traducido: identifi
 
 ## Presentación responsive y estados
 
-xs (<600px): MobileRecordCard con nombre traducido o clave real, estado textual, ID completo, identificador y todas las acciones asociadas con etiquetas que envuelven; ausencia explícita `-`. Actualizar principal y menú copiar/estado/eliminar (este último omitido para super_admin). sm+: tabla con mínimo650px y scroll local transparente; misma consulta/página/handlers. Paginación fuera del scroll/Skeleton con etiquetas ES/EN y controles44px.
+xs (<600px): MobileRecordCard con nombre traducido o clave real, estado textual, ID completo, identificador y un resumen ampliable de acciones asociadas. Actualizar principal y menú con Copiar ID, actividad y Eliminar según el rol. Desde sm, tabla de 940 px mínimos en una región con scroll local que admite teclado. La alternativa de tarjeta conserva consulta, página y operaciones. Paginación junto con la respuesta, fuera del scroll/Skeleton, con etiquetas ES/EN y controles de 44 px.
 
-Boneyard inicial informativo; refetch/mutación conserva registros y bloquea controles, incluido menú abierto. Error con Alert/reintento y toast del gestor HTTP; vacío solo tras respuesta exitosa. Formularios permanecen abiertos con datos ante fallo. Los botones de RoleModal se apilan al100% en móvil. Ver DESIGN9.6 y plan35.
+Boneyard inicial informativo; refetch/mutación conserva registros y bloquea controles, incluido menú abierto. Error con Alert/reintento y toast del gestor HTTP; vacío solo tras respuesta exitosa. Formularios permanecen abiertos con datos ante fallo. En el editor se conserva el borrador si falla el catálogo de acciones. El aviso ofrece reintento local y prioriza la clave exacta cuando coinciden las traducciones. Los botones de RoleModal se apilan al 100% en móvil. Ver DESIGN9.6 y plan35.
 
 ## Evidencia y límites
 

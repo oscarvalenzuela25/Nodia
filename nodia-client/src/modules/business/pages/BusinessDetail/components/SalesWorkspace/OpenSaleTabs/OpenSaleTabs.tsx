@@ -31,7 +31,7 @@ export default function OpenSaleTabs({ sales, activeId, panelId, orientation = "
       <SaleButton type="button" role="tab" id={saleTabId(panelId, sale.id)} aria-controls={panelId} aria-selected={sale.id === activeId}
         tabIndex={sale.id === activeId ? 0 : -1} disabled={disabled}
         ref={(node) => { if (node) buttons.current.set(sale.id, node); else buttons.current.delete(sale.id); }}
-        onKeyDown={(event) => navigate(event, sale.id)} onClick={() => onSelect(sale.id, "pointer")}>
+        onKeyDown={(event) => navigate(event, sale.id)} onClick={(event) => onSelect(sale.id, event.detail === 0 ? "keyboard" : "pointer")}>
         <Box sx={{ display: "grid", gap: .25, minWidth: 0 }}>
           <Typography component="span" variant="body2" sx={{ fontWeight: 700 }}>
             {t("business:pos.sale_number", { number: sale.number })}

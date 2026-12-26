@@ -6,6 +6,7 @@ import {
   Button,
 } from "@mui/material";
 import { styled, alpha } from "@mui/material/styles";
+import { editorialTypographyScope } from "@nodia/ui-preferences/theme";
 import type { ConfirmDialogSize } from "./types";
 
 const sizeWidthMap: Record<ConfirmDialogSize, number> = {
@@ -20,12 +21,14 @@ export const StyledDialog = styled(Dialog, {
 })<{ modalSize?: ConfirmDialogSize }>(({ theme, modalSize = "sm" }) => {
   const targetWidth = sizeWidthMap[modalSize] ?? 460;
   const borderColor = theme.palette.border?.default ?? theme.palette.divider;
+  const shadowOutline = theme.editorial ? "" : `, 0 0 0 1px ${borderColor}`;
 
   return {
     "& .MuiDialog-paper": {
+      ...(theme.editorial && editorialTypographyScope),
       width: "100%",
       maxWidth: `min(${targetWidth}px, calc(100vw - 32px))`,
-      borderRadius:
+      borderRadius: theme.editorial ? undefined :
         typeof theme.shape.borderRadius === "number"
           ? theme.shape.borderRadius * 2
           : 16,
@@ -36,11 +39,11 @@ export const StyledDialog = styled(Dialog, {
           ? `0 24px 48px -12px ${alpha(
               theme.palette.common.black,
               0.7,
-            )}, 0 0 0 1px ${borderColor}`
+            )}${shadowOutline}`
           : `0 20px 40px -12px ${alpha(
               theme.palette.primary.main,
               0.15,
-            )}, 0 0 0 1px ${borderColor}`,
+            )}${shadowOutline}`,
       overflow: "hidden",
       [theme.breakpoints.down("sm")]: {
         margin: theme.spacing(2),
@@ -78,6 +81,11 @@ export const DialogTitle = styled("h2")(({ theme }) => ({
   color: theme.palette.text.primary,
   lineHeight: 1.3,
   letterSpacing: "-0.01em",
+  ...(theme.editorial && {
+    fontFamily: "var(--nodia-editorial-display)",
+    fontSize: "1.5rem",
+    fontWeight: 600,
+  }),
 }));
 
 export const DialogBody = styled(DialogContent)(({ theme }) => ({
@@ -113,7 +121,7 @@ export const DialogActionsContainer = styled(DialogActions)(({ theme }) => ({
 export const CancelButton = styled(Button)(({ theme }) => ({
   textTransform: "none",
   fontWeight: 600,
-  borderRadius:
+  borderRadius: theme.editorial ? undefined :
     typeof theme.shape.borderRadius === "number"
       ? theme.shape.borderRadius * 1.5
       : 8,
@@ -142,7 +150,7 @@ export const CancelButton = styled(Button)(({ theme }) => ({
 export const ConfirmButton = styled(Button)(({ theme }) => ({
   textTransform: "none",
   fontWeight: 600,
-  borderRadius:
+  borderRadius: theme.editorial ? undefined :
     typeof theme.shape.borderRadius === "number"
       ? theme.shape.borderRadius * 1.5
       : 8,

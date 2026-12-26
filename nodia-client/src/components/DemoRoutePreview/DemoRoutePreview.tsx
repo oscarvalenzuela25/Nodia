@@ -11,6 +11,7 @@ import { Link } from "react-router";
 import type { DemoDestination } from "../../routes/demoPolicy";
 import { lazyWithRetry } from "../../routes/lazyRoute";
 import RouteLoader from "../RouteLoader";
+import EditorialThemeProvider from "../../providers/EditorialThemeProvider";
 import {
   AccessCard, Backdrop, ChatCanvas, ChatComposerFrame, ChatHistoryFrame, ChatWorkspace,
   DocumentFrame, NoticeMark, PlainStage,
@@ -96,14 +97,14 @@ function TeacherPreview({ loginState }: { loginState: LoginState }) {
       <StudyTabs value={selected} selectionFollowsFocus onChange={(_event, tab: TeacherTab) => selectTab(tab)}
         variant="fullWidth" aria-label={t("modules:routes.nodia_teacher")}>
         {teacherTabs.map(({ id: tab, label }) => (
-          <Tab key={tab} value={tab} id={`${id}-${tab}-tab`} label={t(label)} type="button" />
+          <Tab key={tab} value={tab} id={`${id}-${tab}-tab`} aria-controls={`${id}-${tab}`} label={t(label)} type="button" />
         ))}
       </StudyTabs>
       {teacherTabs.map(({ id: tab }) => {
         const active = selected === tab;
         const Panel = tab === "calendar" ? StudyCalendar : Flashcards;
         return (
-          <div key={tab} role="tabpanel" aria-labelledby={`${id}-${tab}-tab`} hidden={!active}>
+          <div key={tab} id={`${id}-${tab}`} role="tabpanel" aria-labelledby={`${id}-${tab}-tab`} hidden={!active}>
             {tab === "plans" ? (
               <PreviewNotice notice="function_locked" loginState={loginState}>
                 <PreviewSurface>
@@ -133,15 +134,17 @@ export default function DemoRoutePreview({ destination, loginState }: {
   const backdrop = preview === "chat" ? <ChatBackdrop /> : undefined;
 
   return (
-    <PreviewPage aria-labelledby={heading}>
-      <PreviewHeading id={heading} tabIndex={-1}>{t(labelKey)}</PreviewHeading>
-      {preview === "teacher" ? (
-        <TeacherPreview loginState={loginState} />
-      ) : (
-        <PreviewNotice notice={localPreview ? "local_pending" : "section_locked"} loginState={loginState}>
-          {backdrop}
-        </PreviewNotice>
-      )}
-    </PreviewPage>
+    <EditorialThemeProvider enabled={preview === "chat" || preview === "teacher"}>
+      <PreviewPage aria-labelledby={heading} data-demo-chat={preview === "chat" || undefined} data-demo-teacher={preview === "teacher" || undefined}>
+        <PreviewHeading id={heading} tabIndex={-1}>{t(labelKey)}</PreviewHeading>
+        {preview === "teacher" ? (
+          <TeacherPreview loginState={loginState} />
+        ) : (
+          <PreviewNotice notice={localPreview ? "local_pending" : "section_locked"} loginState={loginState}>
+            {backdrop}
+          </PreviewNotice>
+        )}
+      </PreviewPage>
+    </EditorialThemeProvider>
   );
 }

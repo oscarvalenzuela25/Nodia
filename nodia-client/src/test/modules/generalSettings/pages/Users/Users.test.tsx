@@ -1,5 +1,5 @@
 import useAuthStore from "../../../../../store/authStore";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -128,8 +128,10 @@ const createTestQueryClient = () =>
     },
   });
 
+let testQueryClient: QueryClient | undefined;
 const renderWithClient = (ui: ReactElement) => {
   const queryClient = createTestQueryClient();
+  testQueryClient = queryClient;
   return {
     ...render(
       <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>,
@@ -139,7 +141,13 @@ const renderWithClient = (ui: ReactElement) => {
 };
 
 describe("Users Page", () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(async () => {
+    cleanup();
+    await testQueryClient?.cancelQueries();
+    testQueryClient?.clear();
+    testQueryClient = undefined;
+    vi.restoreAllMocks();
+  });
   beforeEach(() => {
     useAuthStore
       .getState()
@@ -188,7 +196,7 @@ describe("Users Page", () => {
       expect(screen.getByText("Correo Electrónico")).toBeInTheDocument();
       expect(screen.getByText("Roles")).toBeInTheDocument();
       expect(screen.getByText("Módulos")).toBeInTheDocument();
-      expect(screen.getByText("Activo")).toBeInTheDocument();
+      expect(screen.getByRole("columnheader", { name: "Activo" })).toBeInTheDocument();
       expect(screen.getByText("Acciones")).toBeInTheDocument();
 
       // Verify "Permitido" column is removed
@@ -277,7 +285,7 @@ describe("Users Page", () => {
       expect(
         screen.getByText("Error al cargar los usuarios"),
       ).toBeInTheDocument();
-      expect(screen.getByText("Network Error")).toBeInTheDocument();
+      expect(screen.getByRole("alert")).toHaveTextContent("No se pudo obtener el listado de usuarios desde el servidor.");
     });
 
     vi.mocked(services.getUsers).mockResolvedValue(mockPaginatedResponse);
@@ -508,26 +516,87 @@ describe("Users Page", () => {
     expect(screen.getAllByText("Roles").length).toBeGreaterThanOrEqual(2);
 
     // Click module filter input to open popover
-    const moduleInput = screen.getByText("Seleccionar módulos...");
+    const moduleInput = screen.getByRole("button", { name: "Módulos" });
     await user.click(moduleInput);
 
-    // Verify option is rendered with Translate (key)
-    await waitFor(() => {
-      expect(
-        screen.getAllByText("Ajustes (settings)").length,
-      ).toBeGreaterThanOrEqual(2);
-    });
+    expect(await screen.findByRole("option", { name: "Ajustes (settings)" })).toBeVisible();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("listbox", { name: "Módulos" })).not.toBeInTheDocument());
 
     // Click roles filter input to open popover
-    const roleInput = screen.getByText("Seleccionar roles...");
+    const roleInput = screen.getByRole("button", { name: "Roles" });
     await user.click(roleInput);
 
-    // Verify role option is rendered with Translate (key)
-    await waitFor(() => {
-      expect(
-        screen.getAllByText("Super Administrador (admin)").length,
-      ).toBeGreaterThanOrEqual(1);
+    expect(await screen.findByRole("option", { name: "Super Administrador (admin)" })).toBeVisible();
+  });
+
+  it("discards an unapplied assignment filter when the dialog reopens", async () => {
+    vi.mocked(services.getUsers).mockResolvedValue(mockPaginatedResponse);
+    const user = userEvent.setup();
+    renderWithClient(<Users />);
+    await screen.findByText("Juan Perez");
+
+    await user.click(screen.getByRole("button", { name: "Abrir filtros" }));
+    await user.click(screen.getByRole("button", { name: "Roles" }));
+    const name = "Super Administrador (admin)";
+    await user.click(await screen.findByRole("option", { name }));
+    expect(screen.getByRole("option", { name })).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("listbox", { name: "Roles" })).not.toBeInTheDocument());
+    await user.click(screen.getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Abrir filtros" }));
+    await user.click(screen.getByRole("button", { name: "Roles" }));
+    expect(await screen.findByRole("option", { name })).toHaveAttribute("aria-selected", "false");
+    expect(services.getUsers).not.toHaveBeenCalledWith(expect.objectContaining({
+      q: expect.objectContaining({ roles_id_in: ["r1"] }),
+    }));
+  });
+
+  it("recovers the previous page and focus when an activity change removes the last row", async () => {
+    const finalUser = { ...mockUsers[0], id: "111", name: "Último usuario" };
+    let removed = false;
+    vi.mocked(services.getUsers).mockImplementation(async (params) => {
+      const page = params?.page ?? 1;
+      return {
+        data: page === 2 ? (removed ? [] : [finalUser]) : [mockUsers[0]],
+        meta: { page, limit: 10, total_items: removed ? 10 : 11, total_pages: removed ? 1 : 2 },
+      };
     });
+    vi.mocked(services.updateUser).mockImplementation(async () => {
+      removed = true;
+      return { ...finalUser, is_active: false };
+    });
+    const user = userEvent.setup();
+    renderWithClient(<Users />);
+    await screen.findByText("Juan Perez");
+    await user.click(screen.getByRole("button", { name: "Página siguiente" }));
+    await screen.findByText("Último usuario");
+    await user.click(screen.getByRole("button", { name: "Acciones" }));
+    await user.click(await screen.findByRole("menuitem", { name: "Desactivar" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: "Cancelar" })).toHaveFocus();
+    await user.click(within(dialog).getByRole("button", { name: "Confirmar" }));
+    expect(await screen.findByText("Juan Perez")).toBeVisible();
+    expect(services.updateUser).toHaveBeenCalledWith("111", { is_active: false });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Página anterior" })).toBeDisabled());
+    await waitFor(() => expect(screen.getByRole("heading", { name: "Usuarios" })).toHaveFocus());
+  });
+
+  it("mounts pagination once the initial page has reported its total", async () => {
+    let resolvePage!: (value: PaginatedResponse<User>) => void;
+    const pendingPage = new Promise<PaginatedResponse<User>>((resolve) => {
+      resolvePage = resolve;
+    });
+    vi.mocked(services.getUsers).mockImplementation((params) =>
+      params?.all ? Promise.resolve(mockPaginatedResponse) : pendingPage,
+    );
+    renderWithClient(<Users />);
+
+    expect(screen.queryByRole("button", { name: "Página siguiente" })).not.toBeInTheDocument();
+    await act(async () => resolvePage(mockPaginatedResponse));
+    expect(await screen.findByRole("button", { name: "Página siguiente" })).toBeDisabled();
   });
   const mobile = () =>
     vi
@@ -678,7 +747,7 @@ describe("Users Page", () => {
     );
     renderWithClient(<Users />);
     await waitFor(() =>
-      expect(screen.getByRole("alert")).toHaveTextContent("Synthetic outage"),
+      expect(screen.getByRole("alert")).toHaveTextContent("No se pudo obtener el listado de usuarios desde el servidor."),
     );
     expect(
       screen.queryByText("No hay usuarios disponibles"),

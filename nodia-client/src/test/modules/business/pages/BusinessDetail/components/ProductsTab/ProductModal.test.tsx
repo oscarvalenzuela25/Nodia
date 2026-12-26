@@ -51,6 +51,22 @@ describe("ProductModal", () => {
     expect(screen.getByText("image boundary")).toBeInTheDocument();
     expect(screen.getByRole("alert")).toContainElement(screen.getByRole("button", { name: "Consultar resultado" }));
   });
+  it("keeps the latest activity on a catalogue save with a dedicated activity action", async () => {
+    const latest = { ...product, is_active: false, version: 4 };
+    vi.mocked(getProduct).mockResolvedValueOnce(latest);
+    submit.mockResolvedValueOnce(latest);
+    const user = userEvent.setup();
+    render(<ProductModal businessId="business-1" open onClose={vi.fn()} onSubmit={submit} initialData={product} editActivity={false} />);
+    expect(screen.queryByTestId("product-active-switch")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Comprobar cambios recientes del producto" }));
+    const dialog = await screen.findByRole("dialog", { name: "Comprobar cambios recientes del producto" });
+    await user.click(within(dialog).getByRole("button", { name: "Confirmar" }));
+    fireEvent.change(input("name"), { target: { value: "Revised product" } });
+    await user.click(screen.getByTestId("save-product-btn"));
+    await waitFor(() => expect(submit).toHaveBeenCalledWith(expect.objectContaining({
+      name: "Revised product", is_active: false, expected_version: 4,
+    }), expect.anything()));
+  });
   it("leaves a legacy product's publication untouched when its editorial revision is unavailable", async () => {
     submit.mockResolvedValueOnce(product);
     render(<ProductModal businessId="business-1" open onClose={vi.fn()} onSubmit={submit} initialData={product} />);

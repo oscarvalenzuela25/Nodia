@@ -68,6 +68,17 @@ export const SelectTrigger = styled(Box, {
             0.15
           )}`
         : "none",
+      ...(theme.editorial && {
+        minWidth: 0,
+        borderRadius: 0,
+        borderWidth: 1,
+        padding: "8px 12px",
+        boxShadow: "none",
+        "&:focus-visible": {
+          outline: "2px solid " + theme.palette.primary.main,
+          outlineOffset: 2,
+        },
+      }),
       "&:hover": {
         borderColor: isError
           ? theme.palette.error.main
@@ -99,7 +110,7 @@ export const SelectedText = styled(Typography)(({ theme }) => ({
 }));
 
 export const PlaceholderText = styled(Typography)(({ theme }) => ({
-  color: theme.palette.text.disabled,
+  color: theme.editorial ? theme.palette.text.secondary : theme.palette.text.disabled,
   fontSize: "0.875rem",
   lineHeight: 1.5,
 }));
@@ -116,7 +127,8 @@ export const StyledPopover = styled(Popover)(({ theme }) => {
       boxShadow: theme.shadows[4],
       marginTop: "6px",
       border: `1px solid ${borderColor}`,
-      maxHeight: "440px",
+      maxHeight: theme.editorial ? "min(440px, calc(100dvh - 32px))" : "440px",
+      ...(theme.editorial && { borderRadius: 0, marginTop: 0 }),
       display: "flex",
       flexDirection: "column",
       backgroundColor: theme.palette.background.paper,
@@ -141,7 +153,10 @@ export const SearchContainer = styled(Box)(({ theme }) => {
 });
 
 export const SearchField = styled(TextField)(({ theme }) => ({
-  "& .MuiOutlinedInput-root": {
+  ...(theme.editorial ? {
+    "& .MuiOutlinedInput-root": { minHeight: 44 },
+  } : {
+    "& .MuiOutlinedInput-root": {
     borderRadius:
       typeof theme.shape.borderRadius === "number"
         ? theme.shape.borderRadius
@@ -164,6 +179,7 @@ export const SearchField = styled(TextField)(({ theme }) => ({
   "& .MuiOutlinedInput-input": {
     padding: "6px 8px",
   },
+  }),
 }));
 
 export const OptionsContainer = styled(Box)(({ theme }) => {
@@ -252,6 +268,15 @@ export const IconOptionButton = styled(Box, {
   "&:active": {
     transform: "translateY(0)",
   },
+  ...(theme.editorial && {
+    borderRadius: 0,
+    minHeight: 52,
+    "&:focus-visible": {
+      outline: "2px solid " + theme.palette.primary.main,
+      outlineOffset: -2,
+    },
+    "@media (prefers-reduced-motion: reduce)": { transition: "none" },
+  }),
 }));
 
 export const IconLabel = styled(Typography)({

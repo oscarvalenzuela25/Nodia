@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { Button, Stack } from "@mui/material";
 import ContentPasteOutlined from "@mui/icons-material/ContentPasteOutlined";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -30,6 +31,7 @@ type Props = {
 
 export default function FlashcardDeckDrawer({ kind, initial, sets, setsUnavailable, busy, onClose, onSave, onImportJson }: Props) {
   const { t } = useTranslation();
+  const formId = useId();
   const { control, handleSubmit, formState: { errors, isSubmitting } } = useForm<z.input<typeof fields>>({
     resolver: zodResolver(fields),
     defaultValues: { title: initial?.title ?? "", category: initial?.category ?? "", set_id: initial?.set_id ?? null },
@@ -44,8 +46,12 @@ export default function FlashcardDeckDrawer({ kind, initial, sets, setsUnavailab
   const saveLabel = creatingSet ? t("teacher:flashcard_sets.create_set")
     : kind === "edit-deck" ? t("teacher:flashcards.save_changes") : t("teacher:flashcards.create_deck");
 
-  return <CalendarDrawer title={title} busy={locked} onClose={onClose}>
-    <Stack component="form" noValidate spacing={2} onSubmit={handleSubmit(async draft => {
+  return <CalendarDrawer title={title} busy={locked} onClose={onClose}
+    actions={<FlashcardActions sx={{ justifyContent: "flex-end" }}>
+      <Button variant="outlined" disabled={locked} onClick={onClose}>{t("core:cancel")}</Button>
+      <Button form={formId} variant="contained" type="submit" disabled={locked || (!creatingSet && selectedSetUnavailable)}>{saveLabel}</Button>
+    </FlashcardActions>}>
+    <Stack id={formId} component="form" noValidate spacing={2} onSubmit={handleSubmit(async draft => {
       if (locked || (!creatingSet && selectedSetUnavailable)) return;
       await onSave(creatingSet ? { title: draft.title }
         : { title: draft.title, category: draft.category || null, set_id: draft.set_id });
@@ -75,10 +81,6 @@ export default function FlashcardDeckDrawer({ kind, initial, sets, setsUnavailab
             ]} />
         )} />
       </>}
-      <FlashcardActions sx={{ justifyContent: "flex-end" }}>
-        <Button variant="outlined" disabled={locked} onClick={onClose}>{t("core:cancel")}</Button>
-        <Button variant="contained" type="submit" disabled={locked || (!creatingSet && selectedSetUnavailable)}>{saveLabel}</Button>
-      </FlashcardActions>
     </Stack>
   </CalendarDrawer>;
 }

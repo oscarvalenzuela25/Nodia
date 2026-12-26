@@ -14,6 +14,8 @@ import {
 import { todayInZone } from "../../utils/dates";
 import RentalIntentReview from "../RentalIntentReview";
 import { rentalCivilDate } from "../PaymentModal/schema";
+import { LedgerIntent } from "../PaymentModal/styles";
+import { formatRentalAmount } from "../../utils/money";
 import { FormContainer } from "./styles";
 export type ExpenseActionsProps = {
   open: boolean;
@@ -31,7 +33,7 @@ function ExpenseCommand({
   onClose,
   onSaved,
 }: ExpenseActionsProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const lock = useRef(false);
   const today = todayInZone(property.timezone);
   const mutation = useRentalMutation(property.id);
@@ -91,6 +93,8 @@ function ExpenseCommand({
   return (
     <ConfirmDialog
       open={open}
+      autoFocusCancel
+      closeOnEscape
       onClose={() => {
         if (!busy && !mutation.isUncertain) onClose();
       }}
@@ -104,6 +108,10 @@ function ExpenseCommand({
       isLoading={busy || mutation.isUncertain}
       confirmDisabled={forbidden}
     >
+      <LedgerIntent>
+        <dt>{expense.name}</dt>
+        <dd>{formatRentalAmount(expense.amount, i18n.language)}</dd>
+      </LedgerIntent>
       <RentalIntentReview mutation={mutation} onResolved={completed} />
       <FormContainer onSubmit={(event) => void handleSubmit(submit)(event)}>
         <Controller

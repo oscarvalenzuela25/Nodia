@@ -259,6 +259,7 @@ function useRead<K extends keyof typeof rentalReadSchemas>(
     retry: false,
     ...(actor.demo && { networkMode: "always" as const }),
     placeholderData: (previous, previousQuery) =>
+      kind !== "calendar" &&
       previousQuery &&
       previousQuery.queryKey[1] === (actor.demo ? "rental" : actor.id) &&
       previousQuery.queryKey[2] === propertyId &&

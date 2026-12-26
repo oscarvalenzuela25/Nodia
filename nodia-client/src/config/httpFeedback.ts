@@ -1,6 +1,6 @@
 import { isAxiosError, isCancel } from "axios";
 import { isCancelledError } from "@tanstack/react-query";
-import { sileo } from "sileo";
+import { sileo, type SileoPosition } from "sileo";
 import i18n from "../translate";
 import { getConnectionIssue, offlineRequestCode } from "../pwa/connectionMonitor";
 
@@ -28,8 +28,14 @@ export const claimHttpErrorNotification = (error: unknown): boolean => {
   return true;
 };
 
-export const notifyHttpError = (error: unknown): void => {
+export const notifyHttpErrorAtPosition = (error: unknown, position?: SileoPosition): void => {
   if (!claimHttpErrorNotification(error)) return;
   const offline = getConnectionIssue(error) === "offline";
-  sileo.error({ title: i18n.t(offline ? "core:connection_offline_title" : "core:server_error_toast"), description: getHttpErrorMessage(error) });
+  sileo.error({
+    title: i18n.t(offline ? "core:connection_offline_title" : "core:server_error_toast"),
+    description: getHttpErrorMessage(error),
+    ...(position && { position }),
+  });
 };
+
+export const notifyHttpError = (error: unknown): void => notifyHttpErrorAtPosition(error);

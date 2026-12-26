@@ -25,7 +25,8 @@ interface AlertBannerProps {
   onAuthenticateAgentic?: (alert: AiProviderAlert) => void;
   onCheckStatus?: (alert: AiProviderAlert) => void;
   onManageQuotas?: (provider: string) => void;
-  onConfigure?: (provider: string) => void;
+  onConfigure?: (alert: AiProviderAlert) => void;
+  canConfigure?: (alert: AiProviderAlert) => boolean;
 }
 
 const AlertBanner: FC<AlertBannerProps> = ({
@@ -35,6 +36,7 @@ const AlertBanner: FC<AlertBannerProps> = ({
   onCheckStatus,
   onManageQuotas,
   onConfigure,
+  canConfigure,
 }) => {
   const { t } = useTranslation("ai_providers");
   if (!alerts || alerts.length === 0) return null;
@@ -50,65 +52,50 @@ const AlertBanner: FC<AlertBannerProps> = ({
           : alert.reason ? t(`ai_providers:alerts.${alert.reason}_message`) : alert.message;
         const action = alert.actionType === "authenticate_agentic" && onAuthenticateAgentic ? () => onAuthenticateAgentic(alert)
           : alert.actionType === "check_status" && onCheckStatus ? () => onCheckStatus(alert)
-              : alert.actionType === "configure" && onConfigure ? () => onConfigure(alert.provider)
+              : alert.actionType === "configure" && onConfigure && (canConfigure?.(alert) ?? true) ? () => onConfigure(alert)
                 : alert.actionType === "manage_quotas" && onManageQuotas ? () => onManageQuotas(alert.provider) : undefined;
         const actionLabel = alert.actionType === "authenticate_agentic" ? t(alert.provider === "openai" ? "ai_providers:codex.manage" : "ai_providers:agentic_login.manage")
           : alert.actionType === "check_status" ? t("ai_providers:alerts.check_status") : alert.actionLabel;
         const actionIcon = alert.actionType === "check_status" ? <SyncOutlinedIcon />
           : alert.actionType === "authenticate_agentic"
             ? <OpenInNewOutlinedIcon /> : <SettingsOutlinedIcon />;
-        const accentColor =
-          alert.severity === "error"
-            ? "#ef4444"
-            : alert.type === "warning"
-            ? "#f59e0b"
-            : alert.type === "failover"
-            ? "#10b981"
-            : "#3b82f6";
+        const tone = alert.severity === "error" ? "error"
+          : alert.severity === "warning" ? "warning"
+          : alert.type === "failover" ? "success" : "info";
 
         return (
-          <BannerCard key={alert.id} alertType={alert.type}>
+          <BannerCard key={alert.id} tone={tone}>
             <BannerHeader>
               <TitleContainer>
                 {isIncident ? (
-                  <WarningAmberOutlinedIcon sx={{ color: accentColor, fontSize: 18 }} />
+                  <WarningAmberOutlinedIcon color={tone} sx={{ fontSize: 18 }} />
                 ) : (
-                  <AltRouteOutlinedIcon sx={{ color: accentColor, fontSize: 18 }} />
+                  <AltRouteOutlinedIcon color={tone} sx={{ fontSize: 18 }} />
                 )}
-                <BannerTitle alertType={alert.type}>{title}</BannerTitle>
+                <BannerTitle>{title}</BannerTitle>
               </TitleContainer>
               {alert.timeAgo && <TimeBadge>{alert.timeAgo}</TimeBadge>}
             </BannerHeader>
 
             <BannerContent>
               <MessageContainer>
-                {isIncident ? (
-                  <WarningAmberOutlinedIcon sx={{ color: accentColor, fontSize: 24, mt: 0.2 }} />
-                ) : (
-                  <AltRouteOutlinedIcon sx={{ color: accentColor, fontSize: 24, mt: 0.2 }} />
-                )}
                 <BannerMessage>{message}</BannerMessage>
               </MessageContainer>
 
               {action && (
                 <Button
                   variant="outlined"
+                  color="inherit"
                   size="small"
                   endIcon={actionIcon}
                   onClick={action}
                   disabled={disabled}
                   sx={{
                     width: { xs: "100%", sm: "auto" },
-                    borderColor: accentColor,
-                    color: accentColor,
+                    minHeight: 44,
                     fontWeight: 600,
                     textTransform: "none",
-                    borderRadius: 1.5,
                     px: 2,
-                    "&:hover": {
-                      borderColor: accentColor,
-                      backgroundColor: `${accentColor}1A`,
-                    },
                   }}
                 >
                   {actionLabel}

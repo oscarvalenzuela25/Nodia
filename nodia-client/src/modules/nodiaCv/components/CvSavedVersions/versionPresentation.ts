@@ -4,6 +4,10 @@ import { PUBLIC_CV_ROUTE } from "../../constants/routes";
 import type { CvVersionSummary } from "../../infrastructure/pdfVersions";
 import { cvVersionDefaultName } from "../../infrastructure/versionNames";
 
+export type VersionReturnTarget = { id: string; page: number };
+
+export const versionOpenId = (id: string) => `cv-version-open-${id}`;
+
 export function cvVersionLabel(version: CvVersionSummary, t: TFunction) {
   const title = version.kind === "profile" ? t("generation_mode_general") : version.vacancy_title || version.profile_name;
   return version.name ?? cvVersionDefaultName(version.version_number, title, t);

@@ -1,26 +1,5 @@
-import { Paper, Stack, Tabs, styled } from "@mui/material";
-
-export const DemoPage = styled("section")(({ theme }) => ({
-  display: "flex",
-  flexDirection: "column",
-  gap: theme.spacing(3),
-  width: "100%",
-  minWidth: 0,
-  maxWidth: "80rem",
-  marginInline: "auto",
-}));
-
-export const DemoTabs = styled(Tabs)(({ theme }) => ({
-  borderBottom: `1px solid ${theme.palette.divider}`,
-  "& .MuiTab-root": { minHeight: 48, textTransform: "none", fontWeight: 650 },
-  "& .MuiTabs-indicator": { borderBlockEnd: `2px solid ${theme.palette.primary.main}`, backgroundColor: "transparent" },
-}));
-
-export const ProfilesHeader = styled(Stack)(({ theme }) => ({
-  justifyContent: "space-between",
-  gap: theme.spacing(1.5),
-  [theme.breakpoints.up("sm")]: { flexDirection: "row", alignItems: "flex-start" },
-}));
+import { Paper, styled } from "@mui/material";
+export { CvProfilesHeadingRow as ProfilesHeader } from "../NodiaCv/styles";
 
 export const ProfileNotice = styled(Paper)(({ theme }) => ({
   display: "flex",

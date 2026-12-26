@@ -2,9 +2,19 @@ import { Button, IconButton } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
 import { FlashcardPanel } from "./styles";
 
-export const LibraryTreePanel = styled(FlashcardPanel)({
+export const LibraryTreePanel = styled(FlashcardPanel)(({ theme }) => ({
   container: "flashcard-tree / inline-size",
-});
+  ...(theme.editorial && {
+    padding: 0,
+    border: 0,
+    borderRadius: 0,
+    backgroundColor: "transparent",
+    [theme.breakpoints.up("md")]: {
+      paddingInlineEnd: theme.spacing(1.5),
+      borderInlineEnd: `1px solid ${theme.palette.divider}`,
+    },
+  }),
+}));
 
 export const CompactTreeTrigger = styled(Button)(({ theme }) => ({
   justifyContent: "space-between",
@@ -13,6 +23,7 @@ export const CompactTreeTrigger = styled(Button)(({ theme }) => ({
   minHeight: 44,
   color: theme.palette.text.primary,
   borderColor: theme.palette.divider,
+  ...(theme.editorial && { borderRadius: 0 }),
   [theme.breakpoints.up("md")]: { display: "none" },
 }));
 

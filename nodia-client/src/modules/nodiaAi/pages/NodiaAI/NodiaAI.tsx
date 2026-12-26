@@ -6,6 +6,7 @@ import {
   Button,
   Chip,
   Drawer,
+  GlobalStyles,
   IconButton,
   LinearProgress,
   Tooltip,
@@ -21,6 +22,7 @@ import { Skeleton } from "boneyard-js/react";
 import { useSearchParams } from "react-router";
 import { useTranslation } from "react-i18next";
 import useAuth from "../../../../hooks/useAuth";
+import EditorialThemeProvider from "../../../../providers/EditorialThemeProvider";
 import useGeneralSettingsStore from "../../../../store/generalSettings/generalSettingsStore";
 import { ProductHeading } from "../../../../theme/productBrand";
 import { getHttpErrorMessage } from "../../../../config/httpFeedback";
@@ -71,8 +73,10 @@ import {
   History,
   Messages,
   Page,
+  TranscriptPlaceholder,
   Workspace,
   Welcome,
+  historyFeedbackStyles,
 } from "./styles";
 
 const sameSelection = (
@@ -258,6 +262,7 @@ function ChatPage() {
     selectionMatches &&
     !eligibility.isError &&
     eligibility.data?.available === true;
+  const checkingSelection = !!chat?.selection && !chat.read_only && !eligibility.data && eligibility.isFetching;
   const attachments = useAttachmentDrafts(
     chatId,
     chat?.revision,
@@ -349,9 +354,25 @@ function ChatPage() {
     );
     setOperationError(null);
   };
-  const recoverContent = () =>
-    Promise.all([detail.refetch({ cancelRefetch: false }), history.refetch({ cancelRefetch: false })]);
-  const loadOlderMessages = async () => {
+  const restoreReadFocus = (trigger: HTMLButtonElement) => {
+    const viewport = messageScroll.current;
+    const document = trigger.ownerDocument;
+    document.defaultView?.requestAnimationFrame(() => {
+      if (!viewport || !viewport.isConnected || currentChat.current !== chatId) return;
+      if (document.activeElement !== document.body && document.activeElement !== trigger) return;
+      const destination = trigger.isConnected && !trigger.disabled ? trigger : viewport;
+      destination.focus({ preventScroll: true });
+    });
+  };
+  const recoverContent = async (trigger: HTMLButtonElement) => {
+    const restoreFocus = trigger.ownerDocument.activeElement === trigger;
+    try {
+      await Promise.all([detail.refetch({ cancelRefetch: false }), history.refetch({ cancelRefetch: false })]);
+    } finally {
+      if (restoreFocus) restoreReadFocus(trigger);
+    }
+  };
+  const loadOlderMessages = async (trigger: HTMLButtonElement) => {
     const node = messageScroll.current;
     if (!chatId || !node || history.isFetching || recording) return;
     const previous = {
@@ -360,6 +381,7 @@ function ChatPage() {
       height: node.scrollHeight,
       firstId: firstMessageId ?? null,
     };
+    const restoreFocus = trigger.ownerDocument.activeElement === trigger;
     pendingScroll.current = previous;
     followMessages.current = false;
     try {
@@ -374,6 +396,8 @@ function ChatPage() {
         pendingScroll.current = null;
     } catch {
       if (pendingScroll.current === previous) pendingScroll.current = null;
+    } finally {
+      if (restoreFocus) restoreReadFocus(trigger);
     }
   };
   const createChat = async () => {
@@ -575,8 +599,8 @@ function ChatPage() {
           </History>
         )}
         <Chat data-empty={!!chat && !messages.length && !history.isLoading && !run && !history.isError && !detail.isError && !accessRejected}>
-          {readBusy && !detail.isLoading && !active && (
-            <LinearProgress aria-label={t("refreshing")} sx={{ position: "absolute", top: 0, left: 0, right: 0, height: 2, zIndex: 1, borderRadius: 1 }} />
+          {(checkingSelection || (readBusy && !detail.isLoading && !active)) && (
+            <LinearProgress aria-label={t(checkingSelection ? "checking_selection" : "refreshing")} sx={{ position: "absolute", top: 0, left: 0, right: 0, height: 2, zIndex: 1, borderRadius: 1 }} />
           )}
           <ChatNotices>
             {chat?.read_only && <Chip size="small" label={t("read_only")} />}
@@ -585,7 +609,7 @@ function ChatPage() {
             )}
             {contentRateLimited && (
               <Alert severity="info" role="status" action={rateLimitRecoveryFailed && (
-                <Button variant="contained" disabled={readBusy} onClick={() => void recoverContent()}>{t("retry")}</Button>
+                <Button variant="outlined" disabled={readBusy} onClick={(event) => void recoverContent(event.currentTarget)}>{t("retry")}</Button>
               )}>
                 {t(rateLimitRecoveryFailed ? "read_rate_limited" : "read_rate_limit_recovery")}
               </Alert>
@@ -595,9 +619,9 @@ function ChatPage() {
                 severity="error"
                 action={
                   <Button
-                    variant="contained"
+                    variant="outlined"
                     disabled={detail.isFetching}
-                    onClick={() => void recoverContent()}
+                    onClick={(event) => void recoverContent(event.currentTarget)}
                   >
                     {t("retry")}
                   </Button>
@@ -611,7 +635,7 @@ function ChatPage() {
                 {t("organization.access_rejected")}
               </Alert>
             )}
-            {chat && !chat.read_only && !usable && !eligibility.isError && (
+            {chat && !chat.read_only && !usable && !eligibility.isError && !checkingSelection && (
               <Alert
                 severity="info"
                 slotProps={{
@@ -636,11 +660,7 @@ function ChatPage() {
               >
                 {eligibility.isFetching
                   ? t("checking_selection")
-                  : t(
-                      nodiaAiEligibilityReasonKey(
-                        selectionMatches ? eligibility.data?.reason : null,
-                      ),
-                    )}
+                  : t(nodiaAiEligibilityReasonKey(selectionMatches ? eligibility.data?.reason : null))}
               </Alert>
             )}
             {eligibility.isError && (
@@ -685,9 +705,9 @@ function ChatPage() {
           >
             {history.hasNextPage && (
               <Button
-                variant="contained"
+                variant="outlined"
                 disabled={history.isFetching || busy || recording}
-                onClick={() => void loadOlderMessages()}
+                onClick={(event) => void loadOlderMessages(event.currentTarget)}
               >
                 {t("more_messages")}
               </Button>
@@ -703,10 +723,11 @@ function ChatPage() {
                   onClick={() => void createChat()}>{t("workspace.start")}</Button>
               </Welcome>
             )}
-            <Skeleton loading={detail.isLoading || history.isLoading}>
-              {chatId &&
+            <Skeleton loading={detail.isLoading || history.isLoading} fallback={<TranscriptPlaceholder aria-hidden="true" />}>
+              {chat &&
                 !accessRejected &&
                 !messages.length &&
+                !detail.isError &&
                 !history.isLoading &&
                 !history.isError && (
                   <Welcome>
@@ -725,9 +746,9 @@ function ChatPage() {
                 severity="error"
                 action={
                   <Button
-                    variant="contained"
+                    variant="outlined"
                     disabled={history.isFetching}
-                    onClick={() => void recoverContent()}
+                    onClick={(event) => void recoverContent(event.currentTarget)}
                   >
                     {t("retry")}
                   </Button>
@@ -866,6 +887,7 @@ function ChatPage() {
           {t("organization.access_rejected")}
         </Alert>
       )}
+      {!desktop && overlay === "history" && <GlobalStyles styles={historyFeedbackStyles} />}
       <Drawer
         anchor="left"
         open={overlay === "history" && !desktop}
@@ -904,5 +926,9 @@ function ChatPage() {
 
 export default function NodiaAI() {
   const { user, sessionVersion } = useAuth();
-  return <ChatPage key={`${user?.id ?? "anonymous"}:${sessionVersion}`} />;
+  return (
+    <EditorialThemeProvider>
+      <ChatPage key={`${user?.id ?? "anonymous"}:${sessionVersion}`} />
+    </EditorialThemeProvider>
+  );
 }

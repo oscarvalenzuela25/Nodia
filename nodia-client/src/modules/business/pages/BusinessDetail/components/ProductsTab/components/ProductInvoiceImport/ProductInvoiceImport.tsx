@@ -1,4 +1,5 @@
 import { PriceDivisionAction } from "../../../../../../../../components/PriceDivisionDialog";
+import { clientEditorialTypography } from "../../../../../../../../theme/editorialTypography";
 import { roundSalePrice } from "../../../../../../../../utils/salePrice";
 import HelpOutlineOutlinedIcon from "@mui/icons-material/HelpOutlineOutlined";
 import InvoiceAliasReview from "./InvoiceAliasReview";
@@ -23,7 +24,6 @@ import BusinessWorkflow from "../../../../../../components/BusinessWorkflow";
 import { getHttpErrorMessage, notifyHttpError } from "../../../../../../../../config/httpFeedback";
 import { invoiceAiAnalysisMessageKey, invoiceAiRuntimeMessageKey } from "../../../../../../infrastructure/invoiceAiFailure";
 import AnalysisConsole, { useAnalysisObservation } from "../../../../../../components/AnalysisConsole";
-import { Workspace, WorkspaceGrid } from "../../../../../../components/AnalysisConsole/styles";
 import { getInvoiceAiModes, isInvoiceAiMode, isProviderVisibleInInvoiceImport, resolveInvoiceAiProvider, type InvoiceAiMode } from "./aiSelection";
 import { useInvoiceAiSelection } from "./hooks/useInvoiceAiSelection";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -47,11 +47,9 @@ import {
   Grid,
   IconButton,
   InputAdornment,
-  Paper,
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Tooltip,
@@ -61,7 +59,6 @@ import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
 import AutoAwesomeOutlinedIcon from "@mui/icons-material/AutoAwesomeOutlined";
 import StopCircleOutlinedIcon from "@mui/icons-material/StopCircleOutlined";
-import ReceiptLongOutlinedIcon from "@mui/icons-material/ReceiptLongOutlined";
 import PictureAsPdfOutlinedIcon from "@mui/icons-material/PictureAsPdfOutlined";
 import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
@@ -94,16 +91,20 @@ import type {
   ProductEntity,
   VerifyIaProviderItem,
 } from "../../../../../../infrastructure/types";
-import { DropzoneBox, ValidBadge, ErrorBadge } from "../../../../styles";
+import { ValidBadge, ErrorBadge } from "../../../../styles";
 import {
-  InvoiceSectionPaper,
-  InvoiceDropzoneContainer,
+  InvoiceFileButton,
+  InvoiceSetup,
+  InvoiceSetupBlock,
+  InvoiceSetupGrid,
   FormContainer,
   SwitchWrapper,
   StyledFormControlLabel,
   StyledSwitch,
   ModalActionsContainer,
 } from "./styles";
+import { ProductCatalogHeading } from "../../catalogStyles";
+import { ReviewSection, ReviewTableRegion } from "./reviewStyles";
 import {
   type InvoiceProvisionalRow,
   type InvoiceUpdateField,
@@ -246,7 +247,16 @@ function ScopedProductInvoiceImport({
     return () => { current = false; };
   }, [active, businessId, cashScope, draftLoading]);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
-  const dropzoneRef = useRef<HTMLDivElement | null>(null);
+  const dropzoneRef = useRef<HTMLButtonElement>(null);
+  const importHeading = useRef<HTMLHeadingElement>(null);
+  const analysisConsole = useRef<HTMLDivElement>(null);
+  const importHeadingId = useId();
+  const documentHeadingId = useId();
+  const analysisHeadingId = useId();
+  const analysisStatusId = useId();
+  useEffect(() => {
+    importHeading.current?.focus();
+  }, []);
   const resultsSectionRef = useRef<HTMLDivElement | null>(null);
   const shouldScrollToResults = useRef<boolean>(false);
   const analysisIntent = useRef<symbol | null>(null);
@@ -276,7 +286,7 @@ function ScopedProductInvoiceImport({
   const [matchingRow, setMatchingRow] = useState<{ businessId: string; row: InvoiceProvisionalRow } | null>(null);
   const [aliasReview, setAliasReview] = useState<{ businessId: string; row: InvoiceProvisionalRow } | null>(null);
   const [priceReview, setPriceReview] = useState<{ businessId: string; row: InvoiceProvisionalRow } | null>(null);
-  const [rowAdjustment, setRowAdjustment] = useState<{ row: InvoiceProvisionalRow; trigger: HTMLElement | null } | null>(null);
+  const [rowAdjustment, setRowAdjustment] = useState<InvoiceProvisionalRow | null>(null);
   const [priceRuleRow, setPriceRuleRow] = useState<InvoiceProvisionalRow | null>(null);
   const [pendingRemoval, setPendingRemoval] = useState<{
     businessId: string;
@@ -296,6 +306,7 @@ function ScopedProductInvoiceImport({
   const [editValidationShown, setEditValidationShown] = useState(false);
   const publicationHintId = useId();
   const editIssueId = useId();
+  const reviewHeadingId = useId();
   const editPublication = editFormData.publication;
   const publicationHint = !editFormData.id ? "business:publication.create_hint"
     : editPublication ? "business:publication.invoice_hint" : "business:publication.review_hint";
@@ -684,7 +695,7 @@ function ScopedProductInvoiceImport({
     selectSourceFile(selectedFile);
   };
 
-  const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
+  const handleDragOver = (e: DragEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
     if (!isUploadDisabled) {
@@ -692,7 +703,7 @@ function ScopedProductInvoiceImport({
     }
   };
 
-  const handleDragEnter = (e: DragEvent<HTMLDivElement>) => {
+  const handleDragEnter = (e: DragEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
     if (!isUploadDisabled) {
@@ -700,13 +711,13 @@ function ScopedProductInvoiceImport({
     }
   };
 
-  const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
+  const handleDragLeave = (e: DragEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
-    setIsDragging(false);
+    if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDragging(false);
   };
 
-  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
+  const handleDrop = (e: DragEvent<HTMLButtonElement>) => {
     e.preventDefault();
     e.stopPropagation();
     setIsDragging(false);
@@ -822,12 +833,27 @@ function ScopedProductInvoiceImport({
     analysisIntent.current = null;
     analyzeMutation.reset();
     void handleCheckAiAvailability();
+    analysisConsole.current?.focus();
     sileo.success({ title: t("business:invoice_analysis_cancelled_title"), description: t("business:invoice_analysis_cancelled_description") });
   };
 
   const requestRemoveRow = (row: InvoiceProvisionalRow, trigger: HTMLElement | null) => {
     if (isBusy || analysisIntent.current) return;
     setPendingRemoval({ businessId, row, trigger });
+  };
+
+  const restoreReviewFocus = (row: InvoiceProvisionalRow, control?: string) => {
+    requestAnimationFrame(() => {
+      if (mountedScope.current !== cashScope) return;
+      const section = resultsSectionRef.current;
+      const currentRow = Array.from(section?.querySelectorAll<HTMLElement>("[data-invoice-row-key]") ?? [])
+        .find(element => element.dataset.invoiceRowKey === row.row_key);
+      const actions = '[data-testid^="invoice-row-actions-"]';
+      const target = (control && currentRow?.querySelector<HTMLElement>(`button${control}:enabled`)) ||
+        currentRow?.querySelector<HTMLElement>(`button${actions}:enabled`) || currentRow || section;
+      target?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
+      target?.focus({ preventScroll: true });
+    });
   };
 
   const cancelRemoveRow = () => {
@@ -989,14 +1015,13 @@ function ScopedProductInvoiceImport({
   };
 
   const closeRowAdjustment = () => {
-    const trigger = rowAdjustment?.trigger;
+    if (rowAdjustment) restoreReviewFocus(rowAdjustment);
     setRowAdjustment(null);
-    if (trigger) requestAnimationFrame(() => { if (trigger.isConnected) trigger.focus({ preventScroll: true }); });
   };
 
   const handleApplyRowAdjustment = ({ price, stock }: InvoiceAdjustments) => {
-    if (isBusy || sourceChanged || analysisIntent.current || !rowAdjustment || !rows.includes(rowAdjustment.row)) return false;
-    const original = rowAdjustment.row;
+    if (isBusy || sourceChanged || analysisIntent.current || !rowAdjustment || !rows.includes(rowAdjustment)) return false;
+    const original = rowAdjustment;
     const reviewed = price ? stageInvoicePriceDivision(original, price.divisor, price.fields, price.remember) : original;
     if (!reviewed) return false;
     const adjusted = stock ? { ...reviewed, stockReview: stock } : reviewed;
@@ -1004,6 +1029,12 @@ function ScopedProductInvoiceImport({
     sileo.success({ title: t(stock ? "business:ocr_stock_adjustment_saved"
       : price?.divisor === 1 ? "business:invoice_price_division.restored" : "business:invoice_price_division.saved") });
     return true;
+  };
+
+  const closeRowEdit = () => {
+    if (isBusy || analysisIntent.current) return;
+    if (editingTarget) restoreReviewFocus(editingTarget.row, editingTarget.message ? '[data-testid^="fix-row-"]' : undefined);
+    setEditingTarget(null);
   };
 
   const handleSaveEdit = () => {
@@ -1064,22 +1095,14 @@ function ScopedProductInvoiceImport({
     };
 
     const revalidated = validateInvoiceRows(rows.map((row, index) => index === editingIndex ? updatedRow : row));
-    const editedRow = revalidated[editingIndex];
     // Strict sorting: Red/invalid rows ALWAYS at the top!
     const sorted = revalidated.sort((a, b) => (a.isValid === b.isValid ? 0 : a.isValid ? 1 : -1));
-    const nextIndex = sorted.indexOf(editedRow);
     setRows(sorted);
     if (currentRow.barcode !== updatedRow.barcode && confirmationRejection === "product:barcode_conflict") {
       setConfirmationRejection(null);
     }
 
-    setEditingTarget(null);
-    if (editingTarget?.message) requestAnimationFrame(() => {
-      const target = document.querySelector<HTMLElement>(
-        `[data-testid="fix-row-${nextIndex}"], [data-testid="invoice-row-actions-${nextIndex}"]`,
-      );
-      (target ?? resultsSectionRef.current)?.focus({ preventScroll: true });
-    });
+    closeRowEdit();
     sileo.success({ title: t("business:invoice_item_draft_saved") });
   };
 
@@ -1226,22 +1249,37 @@ function ScopedProductInvoiceImport({
   };
 
   return (
-    <BusinessWorkflow>
+    <BusinessWorkflow sx={theme => theme.editorial ? clientEditorialTypography : {}}>
       <InvoiceBarcodeConflictsAlert conflicts={sourceChanged ? [] : barcodeConflicts}
         unresolved={!sourceChanged && !isFetchingProducts && confirmationRejection === "product:barcode_conflict"}
         onJumpToRow={focusBarcodeConflict} />
       <InvoiceDraftRouteGuard enabled={!!remoteCheckpoint && (manualDirty || unjournaledLinkedConfirmation)}
         pending={unjournaledLinkedConfirmation} />
-      {/* Header with back button */}
-      <Box data-business-toolbar sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2 }}>
-        <Button startIcon={<ArrowBackIcon />} onClick={() => void backToCatalog()} sx={{ borderRadius: 2 }} disabled={isWorking}>
+      <Box component="header" sx={{ display: "grid", gap: 2 }}>
+        <Button startIcon={<ArrowBackIcon />} onClick={() => void backToCatalog()} disabled={isWorking}
+          sx={{ justifySelf: "start", minHeight: 44 }}>
           {t("business:back_to_catalog")}
         </Button>
-        <Button variant="outlined" startIcon={<FolderOpenOutlinedIcon />} disabled={!active || isWorking || cashMutation.pending || draftLoading || !!draftOffer?.pending}
-          onClick={() => { setDraftSearch(""); setDraftPage(0); setDraftListOpen(true); }}
-          sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}>
-          {t("business:invoice_manual_draft.load")}
-        </Button>
+        <Box data-business-toolbar sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", flexWrap: "wrap", gap: 2 }}>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
+            <Typography id={importHeadingId} ref={importHeading} component="h2" variant="h4" tabIndex={-1}
+              sx={theme => theme.editorial ? {
+                fontFamily: "var(--nodia-editorial-display)",
+                fontSize: "clamp(1.625rem, 1.35rem + .9vw, 2.25rem)",
+                fontWeight: 600, lineHeight: 1.12, letterSpacing: 0,
+              } : {}}>
+              {t("business:invoice_import_title")}
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+              {t("business:invoice_import_subtitle")}
+            </Typography>
+          </Box>
+          <Button variant="outlined" startIcon={<FolderOpenOutlinedIcon />} disabled={!active || isWorking || cashMutation.pending || draftLoading || !!draftOffer?.pending}
+            onClick={() => { setDraftSearch(""); setDraftPage(0); setDraftListOpen(true); }}
+            sx={{ minHeight: 44 }}>
+            {t("business:invoice_manual_draft.load")}
+          </Button>
+        </Box>
       </Box>
 
       {draftListOpen && <InvoiceDraftList items={draftList.data?.items ?? []} total={draftList.data?.total ?? 0}
@@ -1305,455 +1343,219 @@ function ScopedProductInvoiceImport({
         closeOnEscape
       />}
 
-      {/* Instructions & Upload Area */}
-      <QueryErrorAlert isError={aiProvidersError || aiConfiguration.isError || productsError || providerQuery.isError} isFetching={isBusy} onRetry={() => { if (!isBusy && !analysisIntent.current) return Promise.all([handleCheckAiAvailability(), refetchProducts(), providerQuery.refetch()]); }} />
-      <InvoiceSectionPaper>
-        <Typography variant="h6" sx={{ fontWeight: 600, mb: 1, display: "flex", alignItems: "center", gap: 1 }}>
-          <ReceiptLongOutlinedIcon color="primary" />
-          {t("business:invoice_import_title")}
-        </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
-          {t("business:invoice_import_subtitle")}
-        </Typography>
-
-        <InvoiceDropzoneContainer>
-          {/* Linked Provider Selector & Thinking Mode Toggle */}
-          <Box data-business-toolbar
-            sx={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              flexWrap: "wrap",
-              gap: 2,
-            }}
-          >
-            <Box sx={{ flex: 1, minWidth: { xs: 0, sm: 280 }, width: { xs: '100%', sm: 'auto' }, maxWidth: 400 }}>
-              <SelectSingleInput
-                id="invoice-provider-select"
-                label={t("business:select_provider_required")}
-                labelAdornment={<InvoiceProviderLoading loading={providerQuery.isFetching} />}
-                required
-                options={providerOptions}
-                onSearchChange={value => { if (!isBusy && !analysisIntent.current) providerQuery.setSearch(value); }} hasMore={providerQuery.hasNextPage}
-                onLoadMore={() => { if (!isBusy && !analysisIntent.current) void providerQuery.fetchNextPage(); }} loadingOptions={providerQuery.isFetching}
-                value={selectedProviderId || null}
-                onChange={(val) => {
-                  if (isBusy || analysisIntent.current || (val ?? "") === selectedProviderId) return;
-                  const selected = providerQuery.providers.find(provider => provider.id === val);
-                  withReviewChange(() => {
-                    clearReview();
-                    setSelectedProvider({ businessId, id: val ?? "", name: selected?.name, tax: selected?.tax ?? null });
-                  });
-                }}
-                placeholder={t("business:select_provider_placeholder", "Seleccionar proveedor...")}
-                searchPlaceholder={t("business:search_provider_placeholder", "Buscar proveedor...")}
-                disabled={isBusy}
-                dataTestId="invoice-provider-select"
-                helperText={selectedProviderId ? undefined : t("business:select_provider_helper")}
-                clearable
-              />
-            </Box>
-
-
-          </Box>
-
-          {/* Hidden File Input */}
-          {/* Analyze Controls */}
-          {file && (
-            <Box
-              sx={{
-                display: "flex",
-                flexDirection: "column",
-                gap: 2,
-                mt: 2,
-                p: 2.5,
-                borderRadius: 2,
-                border: (theme) => `1px solid ${theme.palette.divider}`,
-                backgroundColor: (theme) =>
-                  theme.palette.mode === "dark"
-                    ? "rgba(255, 255, 255, 0.02)"
-                    : "rgba(0, 0, 0, 0.01)",
+      <QueryErrorAlert isError={aiProvidersError || aiConfiguration.isError || productsError || providerQuery.isError} isFetching={isBusy}
+        onRetry={() => { if (!isBusy && !analysisIntent.current) return Promise.all([handleCheckAiAvailability(), refetchProducts(), providerQuery.refetch()]); }} />
+      <InvoiceSetup aria-labelledby={importHeadingId}>
+        <InvoiceSetupGrid>
+          <InvoiceSetupBlock aria-labelledby={documentHeadingId}>
+            <Typography id={documentHeadingId} component="h3" variant="h6">
+              {t("business:invoice_source_document")}
+            </Typography>
+            <SelectSingleInput
+              id="invoice-provider-select"
+              label={t("business:select_provider_required")}
+              labelAdornment={<InvoiceProviderLoading loading={providerQuery.isFetching} />}
+              required
+              options={providerOptions}
+              onSearchChange={value => { if (!isBusy && !analysisIntent.current) providerQuery.setSearch(value); }} hasMore={providerQuery.hasNextPage}
+              onLoadMore={() => { if (!isBusy && !analysisIntent.current) void providerQuery.fetchNextPage(); }} loadingOptions={providerQuery.isFetching}
+              value={selectedProviderId || null}
+              onChange={val => {
+                if (isBusy || analysisIntent.current || (val ?? "") === selectedProviderId) return;
+                const selected = providerQuery.providers.find(provider => provider.id === val);
+                withReviewChange(() => {
+                  clearReview();
+                  setSelectedProvider({ businessId, id: val ?? "", name: selected?.name, tax: selected?.tax ?? null });
+                });
               }}
+              placeholder={t("business:select_provider_placeholder")}
+              searchPlaceholder={t("business:search_provider_placeholder")}
+              disabled={isBusy}
+              dataTestId="invoice-provider-select"
+              helperText={selectedProviderId ? undefined : t("business:select_provider_helper")}
+              clearable
+            />
+            <input type="file" ref={fileInputRef} onChange={handleFileChange}
+              disabled={isUploadDisabled} accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/*"
+              hidden data-testid="invoice-file-input" />
+            <InvoiceFileButton
+              ref={dropzoneRef}
+              type="button"
+              disabled={isUploadDisabled}
+              aria-disabled={isUploadDisabled}
+              aria-label={file && !isUploadDisabled ? t("business:invoice_replace_file", { filename: file.name }) : uploadInstruction}
+              data-dragging={isDragging && !isUploadDisabled}
+              onClick={() => { if (!analysisIntent.current) fileInputRef.current?.click(); }}
+              onDragOver={handleDragOver}
+              onDragEnter={handleDragEnter}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              data-testid="invoice-dropzone"
             >
-              <Box
-                sx={{
-                  display: "flex",
-                  alignItems: "flex-end",
-                  justifyContent: "space-between",
-                  flexWrap: "wrap",
-                  gap: 2,
-                }}
-              >
-                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))", lg: "repeat(4, minmax(0, 1fr))" }, gap: 2, flex: 1, minWidth: 0 }}>
-                  {/* AI Provider Selector */}
-                  <Box sx={{ minWidth: 0 }}>
-                    <SelectSingleInput
-                      id="ai-provider-select"
-                      label={t("business:select_ai_provider_label", "Proveedor de IA")}
-                      labelAdornment={<InvoiceProviderLoading loading={isFetchingAiProviders} />}
-                      options={aiProviderOptions}
-                      value={currentAiProvider?.id || null}
-                      onChange={(val) => {
-                        if (isBusy || analysisIntent.current) return;
-                        if (val) {
-                          setSelectedAiProviderId(val);
-                          setModeSelection(null);
-                        }
-                      }}
-                      placeholder={t(
-                        "business:select_ai_provider_placeholder",
-                        "Seleccionar proveedor de IA..."
-                      )}
-                      disabled={isBusy}
-                      dataTestId="ai-provider-select"
-                      clearable={false}
-                    />
-                  </Box>
-
-                  {/* Mode Selector (shown whenever selected provider has active modes) */}
-                  {activeModes.length > 0 && (
-                    <Tooltip title={t("business:select_ai_mode_label")} placement="top" describeChild
-                      slotProps={{ tooltip: { "aria-hidden": true } }}>
-                      <Box sx={{
-                        minInlineSize: 0,
-                        '& label[for="ai-mode-select"]': {
-                          minInlineSize: 0,
-                          overflow: "hidden",
-                          textOverflow: "ellipsis",
-                          whiteSpace: "nowrap",
-                        },
-                      }}>
-                        <SelectSingleInput
-                          id="ai-mode-select"
-                          label={t("business:select_ai_mode_label")}
-                          options={activeModes}
-                          value={selectedAiMode}
-                          onChange={(val) => {
-                            if (isBusy || analysisIntent.current) return;
-                            if (currentAiProvider && isInvoiceAiMode(val)) {
-                              setSelectedAiProviderId(currentAiProvider.id);
-                              setModeSelection({ providerId: currentAiProvider.id, mode: val });
-                            }
-                          }}
-                          placeholder={t(
-                            "business:select_ai_mode_placeholder",
-                            "Seleccionar modo..."
-                          )}
-                          disabled={isBusy}
-                          dataTestId="ai-mode-select"
-                          clearable={false}
-                        />
-                      </Box>
-                    </Tooltip>
-                  )}
-                  <SelectSingleInput
-                    id="ai-model-select" dataTestId="ai-model-select" label={t("business:select_ai_model_label")}
-                    options={aiConfiguration.modelOptions.map(option => ({ ...option, label: `${option.label}${option.value === aiConfiguration.defaultModel ? ` (${t("business:default_badge")})` : ""}` }))} value={aiConfiguration.model || null}
-                    onChange={value => { if (!isBusy && !analysisIntent.current) aiConfiguration.selectModel(value); }}
-                    placeholder={t("business:ai_model_unassigned")} disabled={isBusy} clearable={false}
-                  />
-                  <SelectSingleInput
-                    id="ai-intensity-select" dataTestId="ai-intensity-select" label={t("business:select_ai_intensity_label")}
-                    options={aiConfiguration.thinkingOptions.map(option => {
-                      const effort = currentAiProvider?.key === "gemini" && selectedAiMode === "agentic" && option.value === "xhigh"
-                        ? "extra" : option.value;
-                      const key = `ai_providers:detail.level_${effort}`;
-                      return { ...option, label: i18n.exists(key) ? t(key) : option.label };
-                    })} value={aiConfiguration.thinkingLevel ?? null}
-                    onChange={value => { if (!isBusy && !analysisIntent.current) aiConfiguration.selectThinkingLevel(value); }}
-                    placeholder={t("business:ai_intensity_unassigned")} disabled={isBusy || aiConfiguration.thinkingOptions.length === 0} clearable={false}
-                  />
-                </Box>
-
-                {/* Analyze Action Button */}
-                <Box
-                  sx={{
-                    display: "flex",
-                    alignItems: { xs: "stretch", sm: "center" },
-                    flexDirection: { xs: "column", sm: "row" },
-                    alignSelf: "flex-end",
-                    gap: 1,
-                    width: { xs: '100%', sm: 'auto' },
-                  }}
-                >
-                  <Tooltip
-                    title={
-                      !aiConfiguration.canAnalyze ? unavailableMessage : ""
-                    }
-                    arrow
-                    placement="top"
-                  >
-                    <Box component="span" sx={{ width: { xs: '100%', sm: 'auto' }, maxWidth: '100%' }}>
-                      <Button
-                        variant="contained"
-                        color={currentAiProvider?.key === "mistral" ? "secondary" : "primary"}
-                        startIcon={
-                          isAnalyzing ? (
-                            <CircularProgress size={18} color="inherit" />
-                          ) : (
-                            <AutoAwesomeOutlinedIcon />
-                          )
-                        }
-                        disabled={
-                          isUploadDisabled ||
-                          !file ||
-                          !aiConfiguration.canAnalyze ||
-                          aiProvidersError ||
-                          isVerifyingProviders
-                        }
-                        onClick={() =>
-                          currentAiProvider && handleAnalyze(currentAiProvider, selectedAiMode)
-                        }
-                        data-testid="analyze-invoice-btn"
-                        sx={{
-                          width: { xs: '100%', sm: 'auto' },
-                          borderRadius: 2,
-                          px: 3,
-                          py: 1,
-                          minHeight: "44px",
-                          fontWeight: 600,
-                          textTransform: "none",
-                        }}
-                      >
-                        {isAnalyzing
-                          ? t("business:analyzing_with_provider", {
-                              provider: currentAiProvider?.name || "IA",
-                              defaultValue: `Analizando con ${currentAiProvider?.name || "IA"}...`,
-                            })
-                          : t("business:analyze_with_provider", {
-                              provider: currentAiProvider?.name || "IA",
-                              defaultValue: `Analizar con ${currentAiProvider?.name || "IA"}`,
-                            })}
-                      </Button>
-                    </Box>
-                  </Tooltip>
-
-                  {observation.isBusy && <Button variant="outlined" color="error" startIcon={<StopCircleOutlinedIcon />} onClick={handleCancelAnalysis}
-                    data-testid="cancel-invoice-analysis-btn" sx={{ width: { xs: "100%", sm: "auto" }, minHeight: 44 }}>{t("business:invoice_analysis_cancel")}</Button>}
-
-                  {currentAiProvider && !aiConfiguration.canAnalyze && !analyzeMutation.isError && (
-                    <Button variant="outlined" onClick={() => { void handleCheckAiAvailability(); }} disabled={isBusy || isVerifyingProviders}
-                      data-testid="check-invoice-ai-availability-btn" sx={{ width: { xs: "100%", sm: "auto" }, minHeight: 44 }}>
-                      {t("business:invoice_ai_check_availability")}
-                    </Button>
-                  )}
-
-                  {!aiConfiguration.canAnalyze && !isVerifyingProviders && (
-                    <Tooltip
-                      title={
-                        unavailableMessage
-                      }
-                      arrow
-                      placement="top"
-                    >
-                      <Box
-                        component="span"
-                        data-testid={`${currentAiProvider?.key || "ai"}-disabled-info-icon`}
-                        sx={{
-                          display: "inline-flex",
-                          alignItems: "center",
-                          cursor: "help",
-                          color: "text.secondary",
-                          "&:hover": { color: "warning.main" },
-                          transition: "color 0.15s ease",
-                        }}
-                      >
-                        <InfoOutlinedIcon sx={{ fontSize: 20 }} />
-                      </Box>
-                    </Tooltip>
-                  )}
-                </Box>
+              {file && isImage && previewUrl ? (
+                <Box component="img" src={previewUrl} alt={file.name}
+                  sx={{ width: { xs: 48, sm: 80 }, maxHeight: 64, flexShrink: 0, objectFit: "contain" }} />
+              ) : isPdf ? <PictureAsPdfOutlinedIcon color="error" /> : <CloudUploadOutlinedIcon />}
+              <Box component="span" sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
+                <Typography component="span" variant="subtitle2" sx={{ display: "block" }}>
+                  {file ? t("business:invoice_file_selected", { filename: file.name }) : uploadInstruction}
+                </Typography>
+                <Typography component="span" variant="caption" color="text.secondary">
+                  {file ? `${formatFileSize(file.size)} · ${isUploadDisabled ? uploadInstruction : t("business:dropzone_replace_hint")}`
+                    : "PDF, PNG, JPG, JPEG, WEBP"}
+                </Typography>
               </Box>
-            </Box>
-          )}
+            </InvoiceFileButton>
+          </InvoiceSetupBlock>
 
-          {analyzeMutation.isError && (
-            <Alert
-              severity="warning"
-              sx={{ mt: 2, borderRadius: 2, flexWrap: "wrap",
-                "& .MuiAlert-message": { minWidth: 0, flex: "1 1 160px" },
-                "& .MuiAlert-action": { width: { xs: "100%", sm: "auto" }, ml: { xs: 0, sm: 2 }, mr: { xs: 0, sm: -1 }, pl: { xs: 0, sm: 2 }, pt: { xs: 1, sm: 0.5 } } }}
-              action={
-                <Button
-                  variant="outlined"
-                  color="inherit"
-                  size="small"
-                  onClick={() => {
-                    if (analysisRuntimeMessage) { void handleCheckAiAvailability(); return; }
-                    if (currentAiProvider) handleAnalyze(currentAiProvider, selectedAiMode);
+          {file && (
+            <InvoiceSetupBlock aria-labelledby={analysisHeadingId}>
+              <Typography id={analysisHeadingId} component="h3" variant="h6">
+                {t("business:invoice_ai_setup")}
+              </Typography>
+              <Box sx={{ display: "grid", gridTemplateColumns: { xs: "minmax(0, 1fr)", sm: "repeat(2, minmax(0, 1fr))" }, gap: 2,
+                "& > *": { minWidth: 0 }, "& label": { overflowWrap: "anywhere" } }}>
+                <SelectSingleInput
+                  id="ai-provider-select"
+                  label={t("business:select_ai_provider_label")}
+                  labelAdornment={<InvoiceProviderLoading loading={isFetchingAiProviders} />}
+                  options={aiProviderOptions}
+                  value={currentAiProvider?.id || null}
+                  onChange={val => {
+                    if (!isBusy && !analysisIntent.current && val) {
+                      setSelectedAiProviderId(val);
+                      setModeSelection(null);
+                    }
                   }}
-                  disabled={analysisRuntimeMessage ? isBusy : isUploadDisabled || !file || !aiConfiguration.canAnalyze || aiProvidersError || isVerifyingProviders}
-                  data-testid="retry-analyze-btn"
-                  sx={{ fontWeight: 600, minHeight: 44, width: { xs: "100%", sm: "auto" } }}
-                >
-                  {t(analysisRuntimeMessage ? "business:invoice_ai_check_availability" : "business:retry_analysis_btn")}
-                </Button>
-              }
-            >
-              {analysisRuntimeMessage ? t(analysisRuntimeMessage) : getHttpErrorMessage(analyzeMutation.error)}
-            </Alert>
-          )}
-          <Workspace>
-            <WorkspaceGrid>
-              <Box sx={{ minWidth: 0, display: 'flex', flexDirection: 'column' }}>
-          <input
-            type="file"
-            ref={fileInputRef}
-            onChange={handleFileChange}
-            disabled={isUploadDisabled}
-            accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/*"
-            style={{ display: "none" }}
-            data-testid="invoice-file-input"
-          />
-
-          {/* Dropzone Box */}
-          <DropzoneBox
-            ref={dropzoneRef}
-            onClick={() => !isUploadDisabled && !analysisIntent.current && fileInputRef.current?.click()}
-            onDragOver={handleDragOver}
-            onDragEnter={handleDragEnter}
-            onDragLeave={handleDragLeave}
-            onDrop={handleDrop}
-            data-testid="invoice-dropzone"
-            role="button"
-            tabIndex={isUploadDisabled ? -1 : 0}
-            aria-label={uploadInstruction}
-            onKeyDown={(event) => { if (!isUploadDisabled && !analysisIntent.current && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); fileInputRef.current?.click(); } }}
-            aria-disabled={isUploadDisabled}
-            sx={{
-              flex: 1,
-              minHeight: 320,
-              ...(isUploadDisabled && {
-                cursor: "not-allowed",
-                opacity: 0.6,
-                backgroundColor: (theme) =>
-                  theme.palette.mode === "dark" ? "rgba(255, 255, 255, 0.01)" : "#f5f5f5",
-                "&:hover": {
-                  borderColor: "divider",
-                  backgroundColor: (theme) =>
-                    theme.palette.mode === "dark" ? "rgba(255, 255, 255, 0.01)" : "#f5f5f5",
-                },
-              }),
-              ...(isDragging && !isUploadDisabled && {
-                borderColor: "primary.main",
-                borderStyle: "solid",
-                backgroundColor: (theme) =>
-                  theme.palette.mode === "dark" ? "rgba(33, 150, 243, 0.08)" : "rgba(25, 118, 210, 0.06)",
-              }),
-            }}
-          >
-            {file ? (
-              <Box
-                sx={{
-                  display: "flex",
-                  flexDirection: "column",
-                  alignItems: "center",
-                  gap: 1.5,
-                  width: "100%",
-                }}
-              >
-                {isImage && previewUrl ? (
-                  <Box
-                    component="img"
-                    src={previewUrl}
-                    alt={file.name}
-                    sx={{
-                      maxHeight: 180,
-                      maxWidth: "100%",
-                      objectFit: "contain",
-                      borderRadius: 2,
-                      border: (theme) => `1px solid ${theme.palette.divider}`,
-                      boxShadow: "0 2px 8px rgba(0, 0, 0, 0.08)",
+                  placeholder={t("business:select_ai_provider_placeholder")}
+                  disabled={isBusy}
+                  dataTestId="ai-provider-select"
+                  clearable={false}
+                />
+                {activeModes.length > 0 && (
+                  <SelectSingleInput
+                    id="ai-mode-select"
+                    label={t("business:select_ai_mode_label")}
+                    options={activeModes}
+                    value={selectedAiMode}
+                    onChange={val => {
+                      if (!isBusy && !analysisIntent.current && currentAiProvider && isInvoiceAiMode(val)) {
+                        setSelectedAiProviderId(currentAiProvider.id);
+                        setModeSelection({ providerId: currentAiProvider.id, mode: val });
+                      }
                     }}
-                  />
-                ) : isPdf ? (
-                  <PictureAsPdfOutlinedIcon
-                    sx={{
-                      fontSize: 56,
-                      color: "error.main",
-                      mb: 0.5,
-                    }}
-                  />
-                ) : (
-                  <ReceiptLongOutlinedIcon
-                    sx={{
-                      fontSize: 56,
-                      color: "primary.main",
-                      mb: 0.5,
-                    }}
+                    placeholder={t("business:select_ai_mode_placeholder")}
+                    disabled={isBusy}
+                    dataTestId="ai-mode-select"
+                    clearable={false}
                   />
                 )}
-
-                <Box sx={{ textAlign: "center" }}>
-                  <Typography
-                    variant="subtitle1"
-                    sx={{
-                      fontWeight: 600,
-                      color: isUploadDisabled ? "text.disabled" : "text.primary",
-                    }}
-                  >
-                    {t("business:invoice_file_selected", { filename: file.name })}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {formatFileSize(file.size)} • {isUploadDisabled ? uploadInstruction : t("business:dropzone_replace_hint")}
-                  </Typography>
-                </Box>
-              </Box>
-            ) : (
-              <>
-                <CloudUploadOutlinedIcon
-                  sx={{
-                    fontSize: 44,
-                    color: isUploadDisabled ? "text.disabled" : "primary.main",
-                    mb: 1,
-                  }}
+                <SelectSingleInput
+                  id="ai-model-select" dataTestId="ai-model-select" label={t("business:select_ai_model_label")}
+                  options={aiConfiguration.modelOptions.map(option => ({ ...option, label: `${option.label}${option.value === aiConfiguration.defaultModel ? ` (${t("business:default_badge")})` : ""}` }))} value={aiConfiguration.model || null}
+                  onChange={value => { if (!isBusy && !analysisIntent.current) aiConfiguration.selectModel(value); }}
+                  placeholder={t("business:ai_model_unassigned")} disabled={isBusy} clearable={false}
                 />
-                <Typography
-                  variant="subtitle1"
-                  sx={{
-                    fontWeight: 600,
-                    color: isUploadDisabled ? "text.disabled" : "text.primary",
-                  }}
-                >
-                  {uploadInstruction}
-                </Typography>
-                <Typography variant="caption" color="text.secondary">
-                  PDF, PNG, JPG, JPEG, WEBP
-                </Typography>
-              </>
-            )}
-          </DropzoneBox>
+                <SelectSingleInput
+                  id="ai-intensity-select" dataTestId="ai-intensity-select" label={t("business:select_ai_intensity_label")}
+                  options={aiConfiguration.thinkingOptions.map(option => {
+                    const effort = currentAiProvider?.key === "gemini" && selectedAiMode === "agentic" && option.value === "xhigh"
+                      ? "extra" : option.value;
+                    const key = `ai_providers:detail.level_${effort}`;
+                    return { ...option, label: i18n.exists(key) ? t(key) : option.label };
+                  })} value={aiConfiguration.thinkingLevel ?? null}
+                  onChange={value => { if (!isBusy && !analysisIntent.current) aiConfiguration.selectThinkingLevel(value); }}
+                  placeholder={t("business:ai_intensity_unassigned")} disabled={isBusy || aiConfiguration.thinkingOptions.length === 0} clearable={false}
+                />
               </Box>
-              <AnalysisConsole key={observation.view.startedAt ?? 'idle'} view={observation.view} />
-            </WorkspaceGrid>
-          </Workspace>
 
-        </InvoiceDropzoneContainer>
-      </InvoiceSectionPaper>
+              <Box role="status" id={analysisStatusId} sx={{ "&:empty": { position: "absolute" } }}>
+                {!aiConfiguration.canAnalyze && !isVerifyingProviders && !analyzeMutation.isError && (
+                  <Typography variant="body2" color="text.secondary">{unavailableMessage}</Typography>
+                )}
+              </Box>
+              <Box data-business-toolbar sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1,
+                "& .MuiButton-root": { minHeight: 44 } }}>
+                <Button
+                  variant="contained"
+                  startIcon={isAnalyzing ? <CircularProgress size={16} color="inherit" /> : <AutoAwesomeOutlinedIcon />}
+                  disabled={isUploadDisabled || !aiConfiguration.canAnalyze || aiProvidersError || isVerifyingProviders}
+                  onClick={() => currentAiProvider && handleAnalyze(currentAiProvider, selectedAiMode)}
+                  aria-describedby={analysisStatusId}
+                  data-testid="analyze-invoice-btn"
+                >
+                  {t(isAnalyzing ? "business:invoice_analyzing" : "business:invoice_analyze")}
+                </Button>
+                {observation.isBusy && (
+                  <Button variant="outlined" color="error" startIcon={<StopCircleOutlinedIcon />} onClick={handleCancelAnalysis}
+                    data-testid="cancel-invoice-analysis-btn">{t("business:invoice_analysis_cancel")}</Button>
+                )}
+                {currentAiProvider && !aiConfiguration.canAnalyze && !analyzeMutation.isError && (
+                  <Button variant="outlined" onClick={() => { void handleCheckAiAvailability(); }} disabled={isBusy || isVerifyingProviders}
+                    aria-describedby={analysisStatusId} data-testid="check-invoice-ai-availability-btn">
+                    {t("business:invoice_ai_check_availability")}
+                  </Button>
+                )}
+              </Box>
+            </InvoiceSetupBlock>
+          )}
+        </InvoiceSetupGrid>
+
+        {analyzeMutation.isError && (
+          <Alert severity="warning"
+            sx={{ flexWrap: "wrap",
+              "& .MuiAlert-message": { minWidth: 0, flex: "1 1 160px" },
+              "& .MuiAlert-action": { width: { xs: "100%", sm: "auto" }, ml: { xs: 0, sm: 2 }, mr: { xs: 0, sm: -1 }, pl: { xs: 0, sm: 2 }, pt: { xs: 1, sm: 0.5 } } }}
+            action={
+              <Button variant="outlined" color="inherit" size="small"
+                onClick={() => {
+                  if (analysisRuntimeMessage) { void handleCheckAiAvailability(); return; }
+                  if (currentAiProvider) handleAnalyze(currentAiProvider, selectedAiMode);
+                }}
+                disabled={analysisRuntimeMessage ? isBusy : isUploadDisabled || !file || !aiConfiguration.canAnalyze || aiProvidersError || isVerifyingProviders}
+                data-testid="retry-analyze-btn"
+                sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}
+              >
+                {t(analysisRuntimeMessage ? "business:invoice_ai_check_availability" : "business:retry_analysis_btn")}
+              </Button>
+            }
+          >
+            {analysisRuntimeMessage ? t(analysisRuntimeMessage) : getHttpErrorMessage(analyzeMutation.error)}
+          </Alert>
+        )}
+        {observation.view.phase !== "idle" && (
+          <AnalysisConsole key={observation.view.startedAt ?? "idle"} view={observation.view} ref={analysisConsole} />
+        )}
+      </InvoiceSetup>
+
 
       {/* Provisional Product Table */}
       {(rows.length > 0 || draftReview) && (
-        <InvoiceSectionPaper
+        <ReviewSection
           ref={resultsSectionRef}
           tabIndex={-1}
+          aria-labelledby={reviewHeadingId}
           data-testid="invoice-results-section"
-          sx={{ scrollMarginTop: "90px", outline: "none" }}
         >
-          <Box data-business-toolbar sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2, mb: 2 }}>
-            <Typography variant="h6" sx={{ fontWeight: 600 }}>
-              {t("business:ocr_product_review_title")}
-            </Typography>
-            <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 1, width: { xs: "100%", sm: "auto" } }}>
-              <Chip label={t("business:ocr_products_pending", { count: rows.length })} color="primary" variant="outlined" size="small" />
-              {draftReview && (rows.length > 0 || remoteCheckpoint) && active && <Button variant="outlined" startIcon={<SaveOutlinedIcon />} loading={draftAction === "save"}
-                disabled={isBusy || (remoteCheckpoint !== null && !manualDirty)}
-                onClick={() => {
-                  if (remoteCheckpoint) saveManualDraft();
-                  else setDraftName([...(invoiceProvider?.name || t("business:invoice_manual_draft.default_name"))].slice(0, 100).join(""));
-                }} sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}>
-                {t(remoteCheckpoint ? "business:invoice_manual_draft.update" : "business:invoice_manual_draft.save")}
-              </Button>}
+          <Box component="header" data-business-toolbar
+            sx={{ display: "flex", justifyContent: "space-between", alignItems: { xs: "stretch", sm: "start" },
+              flexDirection: { xs: "column", sm: "row" }, gap: 2, mb: 2 }}>
+            <Box sx={{ minWidth: 0 }}>
+              <ProductCatalogHeading id={reviewHeadingId} sx={{ mb: 0 }}>
+                {t("business:ocr_product_review_title")}
+              </ProductCatalogHeading>
+              <Typography variant="body2" color="text.secondary" role="status" sx={{ mt: 0.5, fontVariantNumeric: "tabular-nums" }}>
+                {t("business:ocr_products_pending", { count: rows.length })}
+              </Typography>
             </Box>
+            {draftReview && (rows.length > 0 || remoteCheckpoint) && active && <Button variant="outlined" startIcon={<SaveOutlinedIcon />} loading={draftAction === "save"}
+              disabled={isBusy || (remoteCheckpoint !== null && !manualDirty)}
+              onClick={() => {
+                if (remoteCheckpoint) saveManualDraft();
+                else setDraftName([...(invoiceProvider?.name || t("business:invoice_manual_draft.default_name"))].slice(0, 100).join(""));
+              }} sx={{ minHeight: 44, flexShrink: 0 }}>
+              {t(remoteCheckpoint ? "business:invoice_manual_draft.update" : "business:invoice_manual_draft.save")}
+            </Button>}
           </Box>
 
           {remoteCheckpoint && checkpointMessage !== dismissedCheckpoint && <Alert severity={manualDirty ? "warning" : "success"}
@@ -1771,13 +1573,10 @@ function ScopedProductInvoiceImport({
             <Typography variant="body2">{t(manualDirty ? "business:invoice_manual_draft.unsaved" : "business:invoice_manual_draft.saved")}</Typography>
           </Alert>}
 
-          <Alert severity="info" sx={{ mt: 3, mb: 3, borderRadius: 2 }}>
-            <Typography variant="body2">
-              {t("business:invoice_sync_explainer")}
-            </Typography>
-          </Alert>
-
           <Box sx={{ display: "grid", gap: 1, mb: 2 }}>
+            {rows.length > 0 && <Typography variant="body2" color="text.secondary">
+              {t("business:invoice_sync_explainer")}
+            </Typography>}
             {verifyDraftReferences && draftProviderUnavailable &&
               <Alert severity="warning">{t("business:invoice_manual_draft.provider_unavailable")}</Alert>}
             {verifyDraftReferences && draftProvider.isFetching &&
@@ -1856,37 +1655,31 @@ function ScopedProductInvoiceImport({
             )}
           </Box>
 
-          {/* Table */}
-          <TableContainer
-            component={Paper}
+          {rows.length === 0 ? (
+            <Typography variant="body2" color="text.secondary" role="status" sx={{ borderBlockStart: "1px solid", borderColor: "divider", pt: 2 }}>
+              {t("business:ocr_products_empty")}
+            </Typography>
+          ) : <ReviewTableRegion
             role="region"
             aria-label={t("business:provisional_table_title", { count: rows.length })}
             tabIndex={0}
-            sx={{
-              borderRadius: 2,
-              border: (theme) => `1px solid ${theme.palette.divider}`,
-              boxShadow: "none",
-            }}
           >
             <Table size="small" sx={{ minWidth: 1120 }}>
               <TableHead>
                 <TableRow>
-                  <TableCell width={56} align="center">{t("business:invoice_ocr_row_number")}</TableCell>
-                  <TableCell width={96}>{t("business:product_status")}</TableCell>
-                  <TableCell sx={{ minWidth: 112 }}>{t("business:product_code")}</TableCell>
-                  <TableCell>{t("business:product_name")}</TableCell>
-                  <TableCell>{t("business:product_alias")}</TableCell>
-                  <TableCell align="left" sx={{ whiteSpace: "nowrap" }}>{t("business:product_stock")}</TableCell>
-                  <TableCell align="right" sx={{ minWidth: 90, px: 1 }}>{t("business:product_cost_price")}</TableCell>
-                  <TableCell align="right" sx={{ minWidth: 90, px: 1 }}>{t("business:product_cost_tax")}</TableCell>
-                  <TableCell align="right" sx={{ minWidth: 156 }}>{t("business:invoice_sale_price_default")}</TableCell>
-                  <TableCell align="right" width={80} sx={{ px: 1, whiteSpace: "nowrap" }}>{t("core:actions")}</TableCell>
+                  <TableCell scope="col" width={52} align="center" sx={{ px: 0.5 }}>{t("business:invoice_ocr_row_number")}</TableCell>
+                  <TableCell scope="col" sx={{ minWidth: { xs: 120, sm: 162 } }}>{t("business:product_name")}</TableCell>
+                  <TableCell scope="col" width={96}>{t("business:product_status")}</TableCell>
+                  <TableCell scope="col" sx={{ minWidth: 132 }}>{t("business:product_code")}</TableCell>
+                  <TableCell scope="col">{t("business:product_alias")}</TableCell>
+                  <TableCell scope="col" sx={{ whiteSpace: "nowrap" }}>{t("business:product_stock")}</TableCell>
+                  <TableCell scope="col" align="right" sx={{ minWidth: 110 }}>{t("business:product_cost_price")}</TableCell>
+                  <TableCell scope="col" align="right" sx={{ minWidth: 110 }}>{t("business:product_cost_tax")}</TableCell>
+                  <TableCell scope="col" align="right" sx={{ minWidth: 156 }}>{t("business:invoice_sale_price_default")}</TableCell>
+                  <TableCell scope="col" align="right" data-catalogue-actions>{t("core:actions")}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {rows.length === 0 && <TableRow><TableCell colSpan={10}>
-                  <Typography color="text.secondary" role="status" sx={{ p: 1 }}>{t("business:ocr_products_empty")}</Typography>
-                </TableCell></TableRow>}
                 {rows.map((row, idx) => {
                   const rowError = getRowError(idx);
                   const isProblem = !row.isValid || Boolean(rowError);
@@ -1901,18 +1694,14 @@ function ScopedProductInvoiceImport({
                   <Fragment key={row.row_key ?? idx}>
                     <TableRow
                       sx={{
-                        backgroundColor: isProblem
-                          ? "rgba(211, 47, 47, 0.05)"
-                          : "inherit",
-                        transition: "background-color 0.2s ease",
-                        "&:focus": { outline: "2px solid", outlineColor: "error.main", outlineOffset: -2 },
+                        "&:focus-visible > *": { boxShadow: (theme) => `inset 0 2px ${theme.palette.primary.main}, inset 0 -2px ${theme.palette.primary.main}` },
                       }}
                       data-testid={`invoice-row-${idx}`}
                       data-invoice-row-index={idx}
+                      data-invoice-row-key={row.row_key}
                       tabIndex={-1}
                     >
-                      {/* Status Dot */}
-                      <TableCell align="center">
+                      <TableCell align="center" sx={{ px: 0.5 }}>
                         {isProblem ? <Tooltip title={reason}>
                           <span>
                             <IconButton disabled={isBusy} data-testid={`fix-row-${idx}`}
@@ -1929,7 +1718,10 @@ function ScopedProductInvoiceImport({
                         </Tooltip>}
                       </TableCell>
 
-                      {/* Action Type (Nuevo / Actualizar) */}
+                      <TableCell component="th" scope="row" sx={{ maxWidth: { xs: 132, sm: 248 }, overflowWrap: "anywhere" }}>
+                        <Typography component="span" variant="body2" sx={{ fontWeight: 600 }}>{row.name}</Typography>
+                        {isProblem && <Typography component="span" variant="caption" color="error.main" sx={{ display: "block" }}>{reason}</Typography>}
+                      </TableCell>
                       <TableCell>
                         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap" }}>
                           <Chip
@@ -1945,17 +1737,13 @@ function ScopedProductInvoiceImport({
                         </Box>
                       </TableCell>
 
-                      <TableCell sx={{ fontWeight: 600, maxWidth: 240, overflowWrap: "anywhere" }}>{row.code || "-"}</TableCell>
-                      <TableCell sx={{ minWidth: 144, maxWidth: 280, overflowWrap: "anywhere" }}>
-                        {row.name}
-                        {isProblem && <Typography component="span" variant="caption" color="error.main" sx={{ display: "block" }}>{reason}</Typography>}
-                      </TableCell>
+                      <TableCell sx={{ maxWidth: 180, overflowWrap: "anywhere" }}>{row.code || "-"}</TableCell>
                       <TableCell sx={{ minWidth: 152, maxWidth: 280, overflowWrap: "anywhere" }}>
-                        <Box sx={{ display: "flex", alignItems: "center", gap: 1, p: 0.5, borderRadius: 1,
-                          border: "1px solid", borderColor: invoiceAliasNeedsReview(row) ? "warning.main" : "transparent",
-                          bgcolor: invoiceAliasNeedsReview(row) ? "action.hover" : "transparent" }}>
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
                           <Box sx={{ flex: 1, minWidth: 0 }}>
-                            <Typography variant="body2">{row.alias?.trim() || t("business:invoice_alias_pending")}</Typography>
+                            <Typography variant="body2" color={invoiceAliasNeedsReview(row) ? "warning.main" : "text.primary"}>
+                              {row.alias?.trim() || t("business:invoice_alias_pending")}
+                            </Typography>
                           </Box>
                           <Tooltip title={t("business:invoice_alias_edit", { name: row.name })}><span><IconButton
                             aria-label={t("business:invoice_alias_edit", { name: row.name })} data-testid={`review-invoice-alias-${idx}`} disabled={isBusy}
@@ -1979,8 +1767,8 @@ function ScopedProductInvoiceImport({
                       <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
                         {Number.isFinite(row.cost_price_tax) ? `$${row.cost_price_tax.toLocaleString()}` : "-"}
                       </TableCell>
-                      <TableCell align="right" sx={{ fontWeight: 600, whiteSpace: "nowrap" }}>
-                        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 1 }}>
+                      <TableCell align="right" sx={{ fontWeight: 600 }}>
+                        <Box sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: 1, whiteSpace: "nowrap" }}>
                         <Box sx={{ display: "flex", flexDirection: "column", alignItems: "flex-end" }}>
                           <span>{Number.isFinite(row.sale_price) ? `$${row.sale_price.toLocaleString()}` : "-"}</span>
                           {row.priceDiff && (
@@ -2023,30 +1811,7 @@ function ScopedProductInvoiceImport({
                             <EditOutlined fontSize="small" />
                           </IconButton></span></Tooltip>
                         </Box>
-                      </TableCell>
-
-                      <TableCell align="right">
-                        <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
-                          {row.priceDivision && <InvoicePriceDivisionBadge divisor={row.priceDivision.divisor} />}
-                          {!isProblem && <Tooltip title={t("business:ocr_product_save")}>
-                            <span>
-                              <IconButton type="button" color="success" size="small" sx={{ width: 44, height: 44 }}
-                                disabled={!canSaveRow(idx)} aria-label={t("business:ocr_product_save_named", { name: row.name })}
-                                onClick={() => { if (canSaveRow(idx)) { setConfirmationRejection(null); setProductSaveKey(row.row_key ?? null); } }}>
-                                <SaveOutlinedIcon fontSize="small" />
-                              </IconButton>
-                            </span>
-                          </Tooltip>}
-                          <InvoiceRowActions index={idx} disabled={isBusy}
-                            onMatch={() => { if (!isBusy && !analysisIntent.current) setMatchingRow({ businessId, row }); }}
-                            onPriceRule={!sourceChanged ? () => {
-                              if (!isBusy && !analysisIntent.current) setPriceRuleRow(row);
-                            } : undefined}
-                            onDividePrices={!sourceChanged ? trigger => {
-                              if (!isBusy && !analysisIntent.current) setRowAdjustment({ row, trigger });
-                            } : undefined}
-                            onEdit={() => handleOpenEdit(idx)} onRemove={(trigger) => requestRemoveRow(row, trigger)} />
-                        </Box>
+                        {row.priceDivision && <InvoicePriceDivisionBadge divisor={row.priceDivision.divisor} />}
                         {row.priceDivisionNeedsReview && <Typography variant="caption" sx={{ display: "block" }} color="error.main">
                           {t("business:invoice_price_division.review_required")}
                         </Typography>}
@@ -2057,6 +1822,24 @@ function ScopedProductInvoiceImport({
                           <PriceUpdatePreview source={invoicePriceValues(row)} target={row.priceUpdate.target}
                             divisor={row.priceUpdate.rule.divisor} fields={row.priceUpdate.rule.fields} showTarget />
                         </Box>}
+                      </TableCell>
+                      <TableCell align="right" data-catalogue-actions>
+                        <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.25 }}>
+                          {!isProblem && <Button type="button" variant="contained" size="small" sx={{ minHeight: 44, minWidth: 0 }}
+                            disabled={!canSaveRow(idx)} aria-label={t("business:ocr_product_save_named", { name: row.name })}
+                            onClick={() => { if (canSaveRow(idx)) { setConfirmationRejection(null); setProductSaveKey(row.row_key ?? null); } }}>
+                            {t("core:save")}
+                          </Button>}
+                          <InvoiceRowActions index={idx} disabled={isBusy}
+                            onMatch={() => { if (!isBusy && !analysisIntent.current) setMatchingRow({ businessId, row }); }}
+                            onPriceRule={!sourceChanged ? () => {
+                              if (!isBusy && !analysisIntent.current) setPriceRuleRow(row);
+                            } : undefined}
+                            onDividePrices={!sourceChanged ? () => {
+                              if (!isBusy && !analysisIntent.current) setRowAdjustment(row);
+                            } : undefined}
+                            onEdit={() => handleOpenEdit(idx)} onRemove={(trigger) => requestRemoveRow(row, trigger)} />
+                        </Box>
                       </TableCell>
                     </TableRow>
 
@@ -2079,7 +1862,10 @@ function ScopedProductInvoiceImport({
                         data-testid={`historical-row-${idx}`}
                       >
                         <TableCell align="center">
-                          <HistoryOutlinedIcon sx={{ fontSize: 16, color: "text.secondary" }} />
+                          <HistoryOutlinedIcon aria-hidden="true" sx={{ fontSize: 16, color: "text.secondary" }} />
+                        </TableCell>
+                        <TableCell component="th" scope="row" sx={{ color: "text.secondary", overflowWrap: "anywhere" }}>
+                          {row.historicalProduct.name}
                         </TableCell>
                         <TableCell>
                           <Chip
@@ -2095,11 +1881,6 @@ function ScopedProductInvoiceImport({
                           />
                         </TableCell>
                         <TableCell sx={{ color: "text.secondary", maxWidth: 240, overflowWrap: "anywhere" }}>{row.historicalProduct.code}</TableCell>
-                        <TableCell sx={{ color: "text.secondary" }}>
-                          <Typography variant="caption" sx={{ fontStyle: "italic", color: "text.secondary" }}>
-                            {row.historicalProduct.name}
-                          </Typography>
-                        </TableCell>
                         <TableCell sx={{ overflowWrap: "anywhere" }}>{row.historicalProduct.alias ?? "—"}</TableCell>
                         <TableCell align="left">{typeof row.historicalProduct.controlledStock === "number" && Number.isFinite(row.historicalProduct.controlledStock)
                           ? row.historicalProduct.controlledStock.toLocaleString(i18n.language, { maximumFractionDigits: 3 }) : "—"}</TableCell>
@@ -2112,7 +1893,7 @@ function ScopedProductInvoiceImport({
                         <TableCell align="right" sx={{ color: "text.secondary", fontWeight: 500 }}>
                           ${row.historicalProduct.sale_price.toLocaleString()}
                         </TableCell>
-                        <TableCell align="right">
+                        <TableCell align="right" data-catalogue-actions>
                           <Typography variant="caption" color="text.disabled">-</Typography>
                         </TableCell>
                       </TableRow>
@@ -2122,11 +1903,12 @@ function ScopedProductInvoiceImport({
                 })}
               </TableBody>
             </Table>
-          </TableContainer>
-        </InvoiceSectionPaper>
+          </ReviewTableRegion>}
+        </ReviewSection>
       )}
 
-      {matchingRow && <InvoiceProductMatch key={rows.indexOf(matchingRow.row)} businessId={businessId} row={matchingRow.row} disabled={isBusy || matchingRow.businessId !== businessId} onClose={() => setMatchingRow(null)} onApply={handleBindProduct} />}
+      {matchingRow && <InvoiceProductMatch key={rows.indexOf(matchingRow.row)} businessId={businessId} row={matchingRow.row} disabled={isBusy || matchingRow.businessId !== businessId}
+        onClose={() => { setMatchingRow(null); restoreReviewFocus(matchingRow.row); }} onApply={handleBindProduct} />}
 
       {!sourceChanged && priceRuleRow && rows.includes(priceRuleRow) && (
         <PriceRuleEditor mode="ocr" businessId={businessId} disabled={isBusy}
@@ -2153,19 +1935,21 @@ function ScopedProductInvoiceImport({
             sileo.success({ title: t(rule ? "business:price_update.prepared" : "business:price_update.removed") });
             return true;
           }}
-          onClose={() => setPriceRuleRow(null)}
+          onClose={() => { setPriceRuleRow(null); restoreReviewFocus(priceRuleRow); }}
         />
       )}
 
       {aliasReview && aliasReview.businessId === businessId && rows.includes(aliasReview.row) && <InvoiceAliasReview key={`${businessId}:${rows.indexOf(aliasReview.row)}`} name={aliasReview.row.name} alias={aliasReview.row.alias}
         disabled={isBusy}
-        onApply={handleApplyAlias} onClose={() => setAliasReview(null)} />}
+        onApply={handleApplyAlias}
+        onClose={() => { setAliasReview(null); restoreReviewFocus(aliasReview.row, '[data-testid^="review-invoice-alias-"]'); }} />}
 
       {priceReview && priceReview.businessId === businessId && rows.includes(priceReview.row) && <InvoicePriceReview key={`${businessId}:${rows.indexOf(priceReview.row)}`}
         price={priceReview.row.sale_price} disabled={isBusy}
-        onApply={handleApplyPrice} onClose={() => setPriceReview(null)} />}
+        onApply={handleApplyPrice}
+        onClose={() => { setPriceReview(null); restoreReviewFocus(priceReview.row, '[data-testid^="review-invoice-price-"]'); }} />}
 
-      {!sourceChanged && rowAdjustment && rows.includes(rowAdjustment.row) && <InvoicePriceDivision row={rowAdjustment.row}
+      {!sourceChanged && rowAdjustment && rows.includes(rowAdjustment) && <InvoicePriceDivision row={rowAdjustment}
         disabled={isBusy} onApply={handleApplyRowAdjustment} onClose={closeRowAdjustment} />}
 
       {removal && <ConfirmDialog
@@ -2202,16 +1986,16 @@ function ScopedProductInvoiceImport({
       {/* Row Edit Modal */}
       <BaseModal
         open={editingIndex !== null}
-        onClose={() => { if (!isBusy && !analysisIntent.current) setEditingTarget(null); }}
+        onClose={closeRowEdit}
         title={t("business:edit_invoice_item_title")}
         size="lg"
         actions={
           <ModalActionsContainer>
             <Button
               variant="outlined"
-              disabled={isBusy} onClick={() => { if (!isBusy && !analysisIntent.current) setEditingTarget(null); }}
+              disabled={isBusy} onClick={closeRowEdit}
               data-testid="cancel-row-edit"
-              sx={{ borderRadius: 2, px: 2.5 }}
+              sx={{ minHeight: 44, px: 2.5 }}
             >
               {t("core:cancel")}
             </Button>
@@ -2221,7 +2005,7 @@ function ScopedProductInvoiceImport({
               disabled={isBusy}
               onClick={handleSaveEdit}
               data-testid="save-row-edit"
-              sx={{ borderRadius: 2, px: 2.5 }}
+              sx={{ minHeight: 44, px: 2.5 }}
             >
               {t("core:save")}
             </Button>
@@ -2234,7 +2018,7 @@ function ScopedProductInvoiceImport({
             {!editingTarget.field && <Typography variant="body2">{t("business:invoice_manual_draft.review_row_action")}</Typography>}
           </Alert>}
           <Box component="section" aria-labelledby="invoice-edit-product">
-            <Typography id="invoice-edit-product" component="h3" variant="subtitle2" sx={{ mb: 1.5 }}>
+            <Typography id="invoice-edit-product" component="h3" variant="h5" sx={{ mb: 1.5 }}>
               {t("business:invoice_edit_product")}
             </Typography>
             <Grid container spacing={2}>
@@ -2295,8 +2079,8 @@ function ScopedProductInvoiceImport({
               onRetry={() => { if (!isBusy && !productProviderQuery.isFetching) void productProviderQuery.refetch(); }} />
           </Box>
 
-          <Box component="section" aria-labelledby="invoice-edit-prices">
-            <Typography id="invoice-edit-prices" component="h3" variant="subtitle2" sx={{ mb: 1.5 }}>
+          <Box component="section" aria-labelledby="invoice-edit-prices" sx={{ borderTop: "1px solid", borderColor: "divider", pt: 2 }}>
+            <Typography id="invoice-edit-prices" component="h3" variant="h5" sx={{ mb: 1.5 }}>
               {t("business:invoice_edit_pricing")}
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>

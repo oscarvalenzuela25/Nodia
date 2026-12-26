@@ -184,11 +184,28 @@
    - `padding: theme.spacing(2)` (16px lateral y vertical).
    - `minWidth: 0` y `overflowX: "hidden"` en `MainContainer` para evitar scroll horizontal de toda la página.
 
+En Inicio, `BaseLayout` monta un solo `PageContent` con `Suspense` interior
+y mantiene avisos y títulos en el mismo eje al compactar la navegación.
+El cajón temporal devuelve foco al disparador al cerrar. Si el ancho cambia
+a escritorio con el cajón abierto, pasa el foco al botón de compactación.
+Cuando desaparece un aviso tras reintentar o aplazar, el foco vuelve a
+`PageContent`. Login reserva el área de Google y comparte eje con la
+recuperación pública. Los controles de preferencias usan el tema raíz.
+[QA I07–I15](../docs/evidence/nodia-client-editorial-shell-20261225.md).
+
 ---
 
 ## 6. Especificación de Componentes Core
 
 ### 6.1 Tarjeta de Módulo / Dashboard (`SettingsCard`)
+
+En la portada de Inicio, el saludo y el catálogo comparten el borde de
+`PageContent`. El acceso rápido de demo ocupa una segunda columna desde
+900 px. Cada grupo abre con un divisor y una cabecera. Los destinos forman
+una retícula 1/2/4 en xs/sm/md y cada celda es un solo enlace. Su nombre
+y descripción se anuncian por separado. El esqueleto inicial conserva
+la retícula y la actualización dibuja progreso discreto sobre el
+catálogo. [Plan 125, I01–I06](../docs/evidence/nodia-client-editorial-home-20261225.md).
 - **Uso**: Pantalla Home / Lanzador de aplicaciones.
 - **Grilla Responsive**: `Grid size={{ xs: 12, sm: 6, md: 3 }}` (1 columna en móvil, 2 en tablet, 4 en desktop).
 - **Lectura móvil**: Icono a la izquierda del título y de la descripción. El skeleton conserva esa distribución y las mismas columnas por breakpoint.
@@ -236,6 +253,18 @@
 - **Acciones en Móvil**:
   - `ConfirmDialog`: Botones de acción apilados verticalmente en `xs` (`flexDirection: "column-reverse"`), ambos con `width: "100%"` (el botón de confirmación arriba para fácil alcance del pulgar, cancelar abajo).
   - Formularios en modales: En pantallas pequeñas, `ModalContent` mantiene auto-scroll con scrollbar transparente, evitando desbordar el viewport cuando se abre el teclado táctil virtual.
+
+En Inicio, el proveedor editorial se monta en el contenido de la ruta.
+`ConfirmDialog` deja el radio y el borde en manos del tema, que también
+llega al portal. `SelectSingleInput` aplica el mismo radio a su disparador
+y usa un borde legible en reposo en el disparador y la búsqueda. Comprobar
+el contraste, el foco y los portales fuera del ámbito antes de extender
+el patrón. [QA del Plan 125](../docs/evidence/nodia-client-editorial-mui-20261225.md).
+
+Cuando una acción de Notificaciones pierde el foco al bloquearse o desaparecer,
+al terminar se enfoca la acción disponible o el encabezado de su sección.
+Si la persona ya movió el foco a otro control, ese destino tiene prioridad.
+[QA de Configuraciones](../docs/evidence/nodia-client-editorial-notifications-20261225.md).
 
 ### 6.6 Componente Filtro (`Filter`)
 - **Inputs en vertical** (solicitud del 2026-10-10): cada input de filtros ocupa una fila completa, en una sola columna en todos los breakpoints. No emparejar inputs en una misma fila. Referencia implementada: RentalFilters para todos los recursos de Reservas y período de Caja. Las barras de acciones/chips mantienen sus reglas propias.
@@ -429,6 +458,29 @@ Nodia se rige bajo la escala estándar de breakpoints de Material UI, adaptada p
 
 ### 9.6 Listados de registros: tarjetas móviles y tablas desde `sm`
 
+En el patrón editorial de Usuarios, el título, el buscador y la primera
+columna comparten eje. Las tarjetas mantienen la identidad y las asignaciones
+del registro. La tabla tiene cabeceras de columna y fila, ancho mínimo de
+780 px y un área de desplazamiento alcanzable por teclado. El paginador
+espera el primer total y conserva el diseño móvil del tema compartido.
+La desaparición de la última fila corrige la página y devuelve el foco
+al catálogo. [QA C0–C1](../docs/evidence/nodia-client-editorial-users-20261225.md).
+
+Roles comparte el resumen expandible de asignaciones entre tabla y tarjetas.
+Acciones mantiene búsqueda, paginación y reintento por ámbito. En vista
+combinada, ambas lecturas empiezan en paralelo. El resultado inicial de
+Negocio reserva el orden de las secciones, y la vista directa de Sistema
+sigue disponible mientras carga Negocio.
+[QA C2–C3](../docs/evidence/nodia-client-editorial-roles-actions-20261225.md).
+
+Módulos mantiene franjas de agrupación de sólo nombre y una paginación de
+módulos. Cuando una página corta un grupo, su nombre se repite al continuar.
+En escritorio, cada franja encabeza su `tbody` y el asa permanece fija en
+la región desplazable. En móvil, el asa forma parte de la cabecera de la
+tarjeta. Después de un movimiento, se devuelve el foco al asa por ID si el
+usuario sigue en ese flujo. La lectura confirmada decide el destino.
+[QA C4](../docs/evidence/nodia-client-editorial-modules-20261225.md).
+
 Regla para nuevos desarrollos, solicitada el 2026-10-09: los listados CRUD orientados a registros deben ofrecer tarjetas en `xs` (<600 px). Elegir los campos y acciones según el contrato del recurso; no transformar columnas automáticamente ni convertir calendarios, matrices comparativas o resúmenes sin evaluar su propósito. Referencias implementadas: ReservationTable, los dos listados de Modules, Users, los dos listados de Actions, Roles, API keys de AiProviders, los listados de Negocios y Finanzas personales (mantenedores, movimientos recientes y resúmenes por categoría/grupo). Las claves usan tarjetas específicas que conservan el switch de selección y la papelera directa exigidos por el contrato IA.
 
 - Reutilizar `MobileRecordCard`: nombre legible, estado con texto, campos esenciales como pares etiqueta/valor, acción principal de ancho completo cuando corresponda y menú secundario accesible. Identificadores, rutas y nombres largos deben envolver sin ampliar el viewport. Conservar ceros reales y representar datos ausentes sin inventar estados.
@@ -441,6 +493,10 @@ Regla para nuevos desarrollos, solicitada el 2026-10-09: los listados CRUD orien
 - Menús destructivos: acción Eliminar con icono `DeleteOutlined` y `theme.palette.error.main`, confirmación traducida que identifique el registro y sus consecuencias. No ejecutar antes de confirmar. Ante error, conservar modal y selección para reintentar; éxito cierra y revalida datos y autorización afectados.
 - Para recursos con activo/inactivo, iniciar mostrando activos cuando sea el contrato de producto. Filtro segmentado exclusivo Activos/Inactivos/Todos: selección persistente, Todos omite el predicado, cambio de estado reinicia página y conserva búsqueda. Los catálogos de opciones no se limitan silenciosamente al filtro de la vista.
 - Negocios: conservar mapeos/instrucciones del proveedor, historial y variación del producto, archivo de factura y canales/horarios de contacto al pasar a tarjetas. Las comparaciones densas de importación pueden conservar tabla con scroll local en xs; adaptar sus paneles y barras de acciones. No generar consultas por tarjeta.
+- Ficha privada de producto: ubicar actividad y publicación cerca del nombre. Apilar galería y datos por debajo de `md`, conservar la selección de miniatura y devolver el foco a una imagen vigente al deshabilitar su acción. Si el reintento sustituye una alerta por la ficha, enfocar su título. Mostrar conflicto y recuperación de recibo dentro de la capa activa. [QA del Plan 125](../docs/evidence/nodia-client-editorial-business-product-detail-20261225.md).
+- Proveedores y Contactos: conservar el ID de acción al pasar de tarjeta a tabla. Al recuperar Contactos, enfocar su título y volver al proveedor sin reiniciar búsqueda ni filtros. Alinear horario por día y mantener texto de estado en la revisión CSV. [QA del Plan 125](../docs/evidence/nodia-client-editorial-market-providers-contacts-20261225.md).
+- Facturas: mantener folio, proveedor y actividad en la misma zona de identidad. Las opciones de archivo conservan el foco al sustituir tabla por tarjeta, y si la fila desaparece por actividad el foco pasa al título. El editor muestra el efecto de la categoría sobre Caja y conserva el adjunto anterior ante un reemplazo inválido. [QA del Plan 125](../docs/evidence/nodia-client-editorial-market-invoices-20261225.md).
+- Listas de Market: priorizar el nombre, conservar el acceso visible a Checklist y agrupar las acciones secundarias. Mantener identidad y foco entre tabla y fila móvil. El Checklist combina casilla, nombre y cantidad en la misma partida. Si una revalidación falla tras un conflicto, recuperar una marca confirmada antes de habilitar otra escritura. [QA del Plan 125](../docs/evidence/nodia-client-editorial-market-lists-20261225.md).
 - Finanzas: elegir explícitamente los campos de cada recurso/resumen. Importes y saldos exactos usan campos de ancho completo (`fullWidth`) en tarjetas; no dividir una cifra larga entre columnas ni convertir strings bigint a Number. Los campos compactos pueden compartir fila. Tarjetas sin panel exterior duplicado; indicadores y formularios conservan su propio padding.
 - QA de cada adaptación: 320/390 px, frontera 599/600 px y escritorio, ES/EN y claro/oscuro; nombres largos, filtros/paginado, cancelación, error/reintento y estado pendiente. Registrar evidencia sin atribuir a fixtures disponibilidad real ni aceptación en teléfono físico.
 
@@ -539,6 +595,21 @@ Corte histórico R15: Definir tu plan explicó Guardar/Enviar/Proponer mediante 
 
 ### 9.13 Tabla provisional de factura y selección IA — 2026-11-16
 
+**Presentación vigente del Plan 125 · 2026-12-25.** El archivo y su
+proveedor comercial preceden al bloque de IA. Las dos secciones comparten
+una línea si su contenedor alcanza 760 px. Los cuatro controles de IA usan
+una columna en móvil y dos desde `sm`. Mantener el nombre accesible completo
+de la conexión cuando el valor se trunca. Mostrar el motivo de bloqueo
+junto a Analizar factura y Comprobar disponibilidad. Al cancelar, enfocar
+la actividad con el archivo y la selección vigentes.
+
+Usar una tabla de comparación con scroll local. Identificar cada fila por
+el nombre del producto y mantener **Guardar** junto a **Acciones** en la última columna fija.
+La confirmación nombra el producto y el efecto sobre el catálogo. Si una
+acción desaparece tras la corrección, devolver el foco al menú de esa fila.
+En demo, el catálogo ofrece iniciar sesión en el punto de entrada de OCR.
+[QA del Plan 125](../docs/evidence/nodia-client-editorial-market-product-ocr-20261225.md).
+
 El control opcional de stock de [Plan94 §47](../docs/mvp/94-business-point-of-sale-and-product-refactor.md#47-stock-opcional-por-producto)
 concentra el ajuste en una columna **Stock** junto a **Alias comercial**.
 Con el control apagado se muestra un guion. Al encenderlo desde el lápiz,
@@ -567,8 +638,7 @@ la vinculación manual conserva los campos no elegidos, incluidos los precios.
 Guardar comercialmente sigue siendo una acción posterior; ausencia o importe
 inválido no se convierte en precio válido para habilitarla.
 
-Proveedor IA, método de conexión, modelo e intensidad usan un grid de una columna
-en xs, dos desde sm y cuatro desde lg. Modelo/esfuerzo comienzan con la
+Modelo/esfuerzo comienzan con la
 configuración persistida de la instancia/modo, sin catálogo o capacidades
 inventados. Resize conserva selección y borrador, con el mismo estado y consultas;
 no se montan dos formularios ni se hace una consulta por cada representación.
@@ -614,6 +684,7 @@ Pautas de proceso solicitadas el2026-10-10 tras informes autenticados de Inicio.
 
 - Medir build productivo, perfil sin extensiones y sesión válida cuando corresponda. Registrar versión, build/estado del checkout, ruta final, viewport, perfil, dataset y caché; tres ejecuciones secuenciales por móvil/desktop, con mediana. No mezclar navegación fría, restauración de sesión y navegación posterior.
 - Verificar que se mide la pantalla objetivo, no Login, un fallo HTTP o un vacío ajeno al escenario. Una captura redimensionada no prueba teléfono físico, teclado virtual o INP real.
+- Durante Lighthouse confirmar ruta, actor y contenido mediante DOM y respuestas HTTP. Leer `textContent` y comprobar la presencia de nodos. Medir geometría y visibilidad fuera de la traza. En Inicio, el verificador con `innerText` y `getClientRects()` forzó layout y alteró el TBT.
 - Separar código de Nodia, terceros y extensiones. Una oportunidad de minificación/CSS/cobertura en una extensión no autoriza cambiar Vite o borrar estilos. Estimación de ahorro, peso emitido y bytes transferidos son datos distintos.
 - Adoptar las metas por ruta del plan37 durante su implementación; verificar LCP/FCP/TBT/CLS y experiencia de interacción, no únicamente el score. TBT no reemplaza INP y laboratorio no acredita Core Web Vitals de campo.
 
@@ -622,6 +693,8 @@ Pautas de proceso solicitadas el2026-10-10 tras informes autenticados de Inicio.
 - La tarea principal visible debe cargar primero; en Reservas es la agenda/calendario aprobada. Formularios y paneles secundarios pueden cargarse por intención con error/reintento accesible, sin duplicar providers o retrasar la primera interacción injustificadamente.
 - Cargar SDKs de terceros en los flujos que los utilizan. GoogleOAuthProvider pertenece a Login y se monta antes de GoogleLogin, solo con client ID configurado; App no lo monta. Conservar login/refresh/logout, locale y recuperación del SDK. Referencia verificada en10.5.
 - Compartir contratos/datos entre móvil y escritorio y montar una representación pertinente; ocultar dos árboles por CSS no evita sus hooks ni descargas. No montar dos formularios activos o consultas por tarjeta/fila.
+- En Inicio, seleccionar la entrada lazy de demo o de sesión tras el guard. Compartir titular y tarjetas sin importar el panel local desde el catálogo autenticado. Cuando una vista ya observa la consulta de autorización, usar ese resultado para filtrar los módulos de la sesión validada.
+- Al validar una sesión en Inicio, agendar aparte el primer montaje de la vista. La identidad y la validación actuales gobiernan el acceso durante la espera. Conservar el indicador de recuperación y su retorno de foco, y mantener inerte la vista retenida del mismo actor si su sesión deja de estar disponible. [Verificación del montaje](../docs/evidence/web-performance/home-session-admission-2026-12-26.md).
 - Refactorizar imports/barrels únicamente con evidencia del grafo de paquetes. Mantener React/Vite/MUI/Emotion y los wrappers existentes; no reemplazar el calendario, instalar otro framework o subir el umbral de warnings como arreglo de rendimiento.
 - Precarga selectiva por intención y fuentes críticas solo cuando la medición demuestra beneficio. Conservar fuentes/acentos/logo; no cargar todos los pesos/familias ni introducir fuentes ficticias.
 
@@ -930,6 +1003,109 @@ scroll del listado, mientras que la edición de cantidad conserva la posición.
 Las imágenes, el subtotal, la disponibilidad observada y el editor de precio
 siguen en la misma fila. La distribución interna responde al ancho de la lista
 y la escala de texto. [Plan94 §48](../docs/mvp/94-business-point-of-sale-and-product-refactor.md#48-cabecera-de-negocios-búsqueda-de-productos-y-rediseño-del-pos--2026-11-25).
+
+#### Adopción editorial del POS — 2026-12-25
+
+Desde 1200 px, carritos, venta activa y cobro tienen columnas propias.
+Por debajo, el cobro sigue al lector y al pedido en una sola página.
+El acceso de 44 px junto al lector muestra el total y enfoca el pago.
+Volver enfoca el lector disponible o la región del catálogo si el lector
+está bloqueado. Los cambios de ancho conservan el campo de cantidad y su
+borrador. Las flechas y Enter mantienen el foco en la
+pestaña de venta. Cantidad vincula la insuficiencia con su mensaje de
+stock y usa el padding local con precedencia sobre TextInput.
+
+Al cancelar una vista previa o un reparto, el foco vuelve a Confirmar
+venta. El alta por código mantiene la ayuda dentro del diálogo durante
+la transición entre capas. La representación del ticket usa tipografía
+editorial y conserva la impresión térmica de 80 mm.
+[QA de Punto de venta](../docs/evidence/nodia-client-editorial-market-pos-20261225.md).
+
+#### Historial editorial de Ventas y reportes — 2026-12-25
+
+Ventas muestra el total de la consulta y cada asignación de pago en
+su fila. El identificador de asignación conserva el retorno de foco
+entre tabla y tarjeta. Cuando el filtro retira la fila, el destino es
+la región de Ventas. El contenedor de tabla ofrece desplazamiento local
+por teclado y mantiene visible la acción al borde.
+
+El detalle histórico de una venta abre en Ventas y consulta su identidad
+en el negocio activo. La ficha muestra la asignación seleccionada y el
+comprobante de la transacción completa. La confirmación de anulación
+mantiene el motivo y ofrece consultar el recibo bajo la misma clave ante
+un resultado incierto. Resumen recibe el enlace antiguo a reportes según
+el Plan 94. [QA de Ventas y reportes](../docs/evidence/nodia-client-editorial-business-sales-reports-20261225.md).
+
+#### Finanzas personales — 2026-12-25
+
+General mantiene separados el agregado de movimientos filtrados y el saldo
+de obligaciones con su historial de pagos. Un cambio de criterio espera
+el resultado correspondiente y reserva la geometría del resumen. Una
+revalidación del mismo criterio conserva
+las cifras. Mantener sólo la página anterior del mismo propietario y
+criterio en los desgloses. El encabezado recupera el foco al resolver un
+reintento. El paso de General a Movimientos traslada etiquetas, criterios y
+foco, y reinicia la página.
+
+En registros, el botón del menú y su fila comparten identidad entre tabla
+y tarjeta. El scroll horizontal de la tabla se puede alcanzar por teclado
+y mantiene la columna de acciones visible. Ante un rechazo de pago,
+conservar el monto y vincular el aviso al campo. Las confirmaciones
+destructivas ofrecen Cancelar como foco inicial y responden a Escape.
+En móvil, el rechazo de borrado mantiene el mensaje en la capa y reserva
+espacio arriba para el toast hasta cerrar. El cuerpo conserva scroll para
+descripciones largas a 320×650.
+[QA de Finanzas personales](../docs/evidence/nodia-client-editorial-personal-finance-20261225.md).
+
+#### Agenda y operación editorial de Arriendos — 2026-12-25
+
+La página conserva fecha civil y modo de Agenda al cambiar de alojamiento.
+El workspace mantiene identidad por alojamiento y descarta la selección del
+anterior. La cuadrícula usa scroll local y cada fecha accionable abre el
+asistente con su intervalo. Vista previa, Bloqueos y acciones de fila
+devuelven el foco al control de origen si todavía está disponible.
+
+En una confirmación, la acción segura recibe el foco al habilitarse si
+el foco sigue en el contenedor o fuera de las capas. Esto permite Escape
+después de la lectura inicial de preparación. En la ficha estrecha, un
+aviso de éxito sin acción sigue visible y deja operables los cobros.
+El espacio de métricas de Caja se conserva durante la primera lectura.
+[QA de Arriendos](../docs/evidence/nodia-client-editorial-rentals-20261225.md).
+
+#### Conversación editorial de NodiaAI — 2026-12-25
+
+Aplicar el preset a la ruta de chat y sus capas. En móvil, el historial
+pasa a un drawer y vuelve al origen al cerrarse. La búsqueda conserva
+el cursor durante una consulta y bloquea acciones sobre filas obsoletas.
+El compositor conserva borrador y selección al cancelar. Si la
+comprobación temporal deshabilita el disparador, espera su retorno para
+enfocar sin interrumpir la edición en otro control.
+
+La paginación anterior conserva el fragmento visible. Tras reintentar
+una lectura o agotar sus páginas, devolver el foco al control vigente
+o a la región de mensajes del mismo chat. El canal seguro distingue
+la carga inicial del resultado de su lectura. La actividad mantiene
+los grupos desplegados al plegar un informe. Código, tablas y datos
+técnicos se desplazan dentro del ancho de lectura.
+[QA de NodiaAI](../docs/evidence/nodia-client-editorial-nodia-ai-20261225.md).
+
+#### Estudio y lectura editorial de Teacher — 2026-12-25
+
+El buscador de planes conserva el cursor durante la consulta. La fila
+adapta su estado y acción al ancho real del listado. Calendario y tarjetas
+conservan su contexto al cambiar de pestaña. Los editores ponen las acciones
+en su pie y restauran el foco al cerrar. Al plegar la preparación se
+conservan el objetivo y el borrador de la conversación.
+
+El shell conserva una copia local de los colores del preset activo. El
+lector estático valida esos valores, aplica el modo a `:root` y vuelve al
+tema del sistema si no encuentra colores válidos. Los archivos de tipografía
+son públicos y se incluyen en el manifiesto del lector sin conexión con su
+presupuesto vigente. El material y el progreso privados conservan el
+almacenamiento protegido. La vista del conflicto
+presenta ambos bloques y mantiene las acciones mientras se confirma la
+elección. El punto verificado permite volver a su encabezado.
+[QA de Teacher](../docs/evidence/nodia-client-editorial-teacher-20261225.md).
 
 ### 10.12 Sesión Codex consultada por intención — 2026-11-01
 
@@ -1331,3 +1507,32 @@ Teacher conserva las etiquetas de los pasos y NodiaAI mantiene el compositor
 alcanzable con poco alto, dejando el exceso de contenido en scroll.
 
 [Verificación móvil](../docs/evidence/mobile-ui-review-20261118.md).
+
+### 11.2 Nodia CV
+
+En `/nodia-cv`, el tema editorial empieza después de la barra superior
+y también alcanza las capas del producto. Perfiles y CV guardados usan
+la misma identidad de registro en tabla y tarjeta. Al regresar del editor
+a la biblioteca se recuperan página y versión. Las confirmaciones
+destructivas enfocan Cancelar. Una baja confirmada lleva al encabezado
+del catálogo si desaparece la fila.
+
+La composición de preparación y revisión depende del espacio disponible.
+La oferta, el idioma y la selección de IA conservan su orden en móvil.
+El lector `/cv/:token` gobierna sus propias preferencias. La barra refluye
+con el aumento de texto y mantiene alcanzable el disparador durante una
+descarga o un cambio de idioma. El documento conserva la tipografía de
+la plantilla que eligió el lector.
+[Comprobación del Plan 125](../docs/evidence/nodia-client-editorial-cv-20261225.md).
+
+### 11.3 Paginación y cierre editorial
+
+En Ventas, el grupo de paginación mantiene un destino de foco al
+bloquear ambas flechas durante una lectura. Al terminar, devuelve el
+foco a la flecha disponible y ajusta el desplazamiento si la fila de
+controles quedó fuera de vista. Una persona que ya continuó con Tab
+conserva su nuevo destino.
+
+La [verificación transversal](../docs/evidence/nodia-client-editorial-closure-20261225.md)
+enlaza la matriz por ruta, la comparación de rendimiento y la prueba
+de reversión con PWA, preferencias y datos locales.

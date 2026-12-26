@@ -129,6 +129,7 @@ export default function ReservationConfirm({
       onClose={() => {
         if (!busy) onClose();
       }}
+      closeDisabled={busy}
       disableEscapeKeyDown={busy}
       title={t("rental:confirm_reservation")}
       subtitle={t("rental:reservation_action_context", {
@@ -157,11 +158,15 @@ export default function ReservationConfirm({
           <ReviewFacts>
             <div>
               <dt>{t("rental:check_in_on")}</dt>
-              <dd>{formatInstant(reservation.check_in_at)}</dd>
+              <dd><time dateTime={reservation.check_in_at}>{formatInstant(reservation.check_in_at)}</time></dd>
             </div>
             <div>
               <dt>{t("rental:check_out_on")}</dt>
-              <dd>{formatInstant(reservation.check_out_at)}</dd>
+              <dd><time dateTime={reservation.check_out_at}>{formatInstant(reservation.check_out_at)}</time></dd>
+            </div>
+            <div>
+              <dt>{t("rental:total_amount")}</dt>
+              <dd>{formatAmount(reservation.total_amount)}</dd>
             </div>
           </ReviewFacts>
           <Typography variant="body2" color="text.secondary">
@@ -213,8 +218,10 @@ export default function ReservationConfirm({
           {availability.isError && (
             <Alert severity="error">{t("rental:load_error")}</Alert>
           )}
-          <Skeleton loading={availability.isLoading && !review}>
-            {availability.isLoading && !review && <ReviewSkeleton aria-hidden />}
+          <Skeleton
+            loading={availability.isLoading && !review}
+            fallback={<ReviewSkeleton aria-hidden />}
+          >
             {review && !availability.isError && (
               <>
                 {review.conflicts.length === 0 && (

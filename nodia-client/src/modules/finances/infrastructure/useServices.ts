@@ -2,6 +2,7 @@ import { useContext } from "react";
 import { FinanceOwnerContext } from "./FinanceOwnerContext";
 import {
   useInfiniteQuery,
+  hashKey,
   useIsMutating,
   useMutation,
   useQuery,
@@ -9,10 +10,10 @@ import {
 } from "@tanstack/react-query";
 import { isAxiosError } from "axios";
 import { ZodError } from "zod";
-import { sileo } from "sileo";
+import { sileo, type SileoPosition } from "sileo";
 import { canUseDemoData, demoStorageErrorKey, notifyDemoChange } from "../../../demo/demoQuerySync";
 import useAuthStore from "../../../store/authStore";
-import { notifyHttpError } from "../../../config/httpFeedback";
+import { notifyHttpError, notifyHttpErrorAtPosition } from "../../../config/httpFeedback";
 import i18n from "../../../translate";
 import type {
   FinanceActive,
@@ -167,9 +168,14 @@ export function useFinanceOverview(query: FinanceQuery) {
         signal,
       ),
     enabled: actor.enabled,
-    placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[1] === (actor.demo ? "finance" : actor.userId) ? previous : undefined,
   });
+}
+
+function summaryCriteria(query: FinanceQuery) {
+  const criteria = { ...query };
+  delete criteria.page;
+  delete criteria.limit;
+  return hashKey([criteria]);
 }
 
 export function useFinanceSummary(
@@ -177,6 +183,7 @@ export function useFinanceSummary(
   query: FinanceQuery,
 ) {
   const actor = useFinanceActor();
+  const scopedQuery = { ...query, ...(actor.ownerId ? { owner_id: actor.ownerId } : {}) };
   return useQuery({
     ...(actor.demo && localQueries),
     queryKey: actor.demo ? [...demoScope, "summary", kind, query] : [
@@ -184,17 +191,20 @@ export function useFinanceSummary(
       actor.userId,
       "summary",
       kind,
-      { ...query, ...(actor.ownerId ? { owner_id: actor.ownerId } : {}) },
+      scopedQuery,
     ],
     queryFn: ({ signal }) =>
-      actor.demo ? actor.demo.getFinanceSummary(kind, query, signal) : getFinanceSummary(
-        kind,
-        { ...query, ...(actor.ownerId ? { owner_id: actor.ownerId } : {}) },
-        signal,
-      ),
+      actor.demo ? actor.demo.getFinanceSummary(kind, query, signal) : getFinanceSummary(kind, scopedQuery, signal),
     enabled: actor.enabled,
-    placeholderData: (previous, previousQuery) =>
-      previousQuery?.queryKey[1] === (actor.demo ? "finance" : actor.userId) ? previous : undefined,
+    placeholderData: (previous, previousQuery) => {
+      const key = previousQuery?.queryKey;
+      const previousCriteria = key?.at(-1) as FinanceQuery | undefined;
+      const sameSummary = actor.demo
+        ? key?.[0] === "demo" && key[1] === "finance"
+        : sameScope(key, actor.userId, actor.ownerId);
+      return sameSummary && key?.[2] === "summary" && key[3] === kind && previousCriteria &&
+        summaryCriteria(previousCriteria) === summaryCriteria(scopedQuery) ? previous : undefined;
+    },
   });
 }
 
@@ -278,7 +288,11 @@ export function useFinanceBusy(): boolean {
   return useIsMutating({ mutationKey: scope }) > 0;
 }
 
-export function useFinanceDelete(resource: FinanceResource, expectedRevision?: string) {
+export function useFinanceDelete(
+  resource: FinanceResource,
+  expectedRevision?: string,
+  errorPosition?: SileoPosition,
+) {
   const actor = useFinanceActor();
   const client = useQueryClient();
   const requireActor = () => {
@@ -289,6 +303,7 @@ export function useFinanceDelete(resource: FinanceResource, expectedRevision?: s
     client.invalidateQueries({ queryKey: actor.scope });
   const success = () =>
     sileo.success({ title: i18n.t("finance:deleted_success") });
+  const notifyError = (error: unknown) => notifyHttpErrorAtPosition(error, errorPosition);
   const mutation = useMutation({
     mutationKey: actor.scope,
     retry: false,
@@ -314,7 +329,7 @@ export function useFinanceDelete(resource: FinanceResource, expectedRevision?: s
     onError: (error) => {
       if (actor.demo) {
         const key = financeLocalErrorKey(error) ?? demoStorageErrorKey(error);
-        if (canUseDemoData() && key) sileo.error({ title: i18n.t(key) });
+        if (canUseDemoData() && key) sileo.error({ title: i18n.t(key), ...(errorPosition && { position: errorPosition }) });
         return;
       }
       if (useAuthStore.getState().user?.id !== actor.userId) return;
@@ -322,8 +337,9 @@ export function useFinanceDelete(resource: FinanceResource, expectedRevision?: s
         sileo.error({
           title: i18n.t("finance:uncertain_title"),
           description: i18n.t("finance:uncertain_description"),
+          ...(errorPosition && { position: errorPosition }),
         });
-      else notifyHttpError(error);
+      else notifyError(error);
     },
   });
   const review = useMutation({
@@ -351,7 +367,7 @@ export function useFinanceDelete(resource: FinanceResource, expectedRevision?: s
       mutation.reset();
       if (deleted) success();
     },
-    onError: notifyHttpError,
+    onError: notifyError,
   });
   return {
     ...mutation,

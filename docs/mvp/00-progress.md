@@ -1,5 +1,178 @@
 # Progreso del MVP — Nodia
 
+**Nodia Client · presupuesto de TBT móvil con sesión del Plan 37.**
+La vista de Inicio se monta fuera del trabajo síncrono de
+validación de sesión. La mediana de TBT es de 169 ms frente a
+278 ms del control alternado. Se mantiene abierta la aceptación
+de las demás métricas móviles.
+[Recibo del montaje diferido](../evidence/web-performance/home-session-admission-2026-12-26.md).
+
+**Nodia Client · rendimiento de Inicio con sesión del Plan 37.**
+Inicio separa las entradas de demo y sesión y reduce en 27.692 bytes el
+JavaScript transferido con sesión en móvil. La repetición final confirma
+la mejora de LCP. El TBT mediano queda en 236 ms frente a 233 ms de R2.
+El objetivo de 200 ms y el resto del presupuesto móvil siguen abiertos.
+[Evidencia de Inicio](../evidence/web-performance/home-session-2026-12-26.md).
+
+**Nodia Client · cierre editorial transversal del Plan 125.**
+El candidato local pasó el recorrido con demo y con sesión sintética,
+en móvil y escritorio. Ventas mantiene el foco visible al paginar.
+La reversión preservó enlaces, borradores, preferencias y datos de
+demo. Lighthouse de Inicio móvil mantiene abierta la aceptación de
+rendimiento según el [Plan 37](37-web-performance-implementation-plan.md#objetivos-y-condiciones-de-aceptación).
+[Recibo transversal](../evidence/nodia-client-editorial-closure-20261225.md).
+
+**Nodia Client · cierre editorial local de Nodia CV.**
+Se verificaron perfiles y LinkedIn, generación y recuperación controlada,
+versiones, archivos y lector público en demo y con sesión sintética.
+Guardar y salir devuelve a la misma fila. El idioma y la descarga
+del lector conservan el foco durante la espera.
+[Recibo de Nodia CV](../evidence/nodia-client-editorial-cv-20261225.md).
+
+**Nodia Client · cierre editorial local de Nodia Teacher.**
+Se verificaron el estudio con sesión, calendarios, tarjetas y lectura
+descargada. La demo conserva sus ediciones locales. El lector reabre la
+misma copia sin red y recupera el punto elegido al reconectar. La sesión
+sintética registró cero despachos a proveedores.
+[Recibo de Teacher](../evidence/nodia-client-editorial-teacher-20261225.md).
+
+**Nodia Client · cierre editorial local de NodiaAI.**
+Se verificaron la entrada visitante, el historial, el compositor, las
+salidas de herramientas y la recuperación del mismo turno en móvil y
+escritorio. El candidato conserva foco y borrador y estabiliza la lectura
+inicial. La sesión sintética usó el router real y registró cero despachos.
+[Recibo de NodiaAI](../evidence/nodia-client-editorial-nodia-ai-20261225.md).
+
+**Nodia Client · cierre editorial local de Arriendos.**
+Se verificaron Agenda, reservas, bloqueos, preparación y Caja en demo y
+con sesión. La Agenda conserva el intervalo al cambiar de alojamiento y
+espera los eventos de la nueva ventana. Quedaron registrados el recambio
+del mismo día, el cierre de estadía, la devolución parcial y la recuperación
+de un cobro. [Recibo de Arriendos](../evidence/nodia-client-editorial-rentals-20261225.md).
+
+**Nodia Client · cierre editorial local de Finanzas personales.**
+Se verificaron las cinco vistas en demo y con sesión, incluidos el agregado
+de grupos solapados, el propietario autorizado y el saldo que conserva el
+historial de pagos. General reserva espacio al cargar y las confirmaciones
+mantienen sus controles disponibles con avisos visibles a 320 px.
+[Recibo de Finanzas personales](../evidence/nodia-client-editorial-personal-finance-20261225.md).
+
+**Nodia Client · cierre editorial local de Ventas y reportes.**
+Se verificaron el total filtrado entre páginas, el detalle con retorno
+de foco, la reimpresión y una sola anulación completa en móvil y
+escritorio, en demo y con sesión. El alias de reportes abre Resumen
+y las pruebas de NodiaAI cubrieron el contrato de lectura R17.
+[Recibo de Ventas y reportes](../evidence/nodia-client-editorial-business-sales-reports-20261225.md).
+
+**Nodia Client · cierre editorial local de Punto de venta.**
+Se verificaron catálogo, carritos, lector, cantidades, cobro y comprobante
+en demo y con sesión. El laboratorio comprobó deducción de stock, recibo
+recuperado tras perder una respuesta y alta desde el lector con precio
+editado.
+[Recibo de Punto de venta](../evidence/nodia-client-editorial-market-pos-20261225.md).
+
+**Nodia Client · cierre editorial local de Listas de Market y Checklist.**
+Se verificaron alta y edición, cantidades fraccionarias, copia, actividad,
+marcas compartidas y recuperación de foco en demo y con sesión. Los conflictos
+conservaron el borrador o recuperaron la marca vigente.
+[Recibo de Listas](../evidence/nodia-client-editorial-market-lists-20261225.md).
+
+**Nodia Client · cierre editorial local de OCR desde Productos.**
+Se verificaron documento, selección de IA, cancelación, revisión de filas
+y recuperación de borradores. Demo ofrece Login en Productos. NEG-12/14 con
+proveedores reales quedan pendientes por falta de conexiones elegibles en
+el laboratorio.
+[Recibo de OCR](../evidence/nodia-client-editorial-market-product-ocr-20261225.md).
+
+**Nodia Client · cierre editorial local de Facturas.**
+Se verificaron filtros, edición manual, actividad y recuperación
+de adjuntos en demo y con sesión, con entradas desde Resumen y
+Caja. Retirar y restaurar la categoría conservó un único egreso.
+[Recibo de Facturas](../evidence/nodia-client-editorial-market-invoices-20261225.md).
+
+**Nodia Client · cierre editorial local de Proveedores y Contactos.**
+Pasaron el catálogo, filtros, actividad, edición y horarios en demo
+y con sesión. Se verificaron recuperación de lectura y retorno de
+foco, y el CSV con sesión.
+[Recibo de Proveedores y Contactos](../evidence/nodia-client-editorial-market-providers-contacts-20261225.md).
+
+**Nodia Client · cierre editorial local de la ficha privada de producto.**
+Con sesión se verificaron identidad, estados, galería, edición,
+conflictos y recuperación por recibo. La portada coincide en ficha,
+catálogo y POS.
+[Recibo de la ficha privada](../evidence/nodia-client-editorial-business-product-detail-20261225.md).
+
+**Nodia Client · cierre editorial local de Productos de Market.**
+En demo y con sesión pasaron catálogo, filtros, acciones, edición,
+actividad, imagen e historial. En sesión se verificaron importación
+y exportación CSV.
+[Recibo de Productos](../evidence/nodia-client-editorial-business-products-20261225.md).
+
+**Nodia Client · cierre editorial local de Caja.**
+Caja se verificó en demo y con sesión. Pasaron filtros, movimientos,
+categorías, recuperación del recibo y retorno de foco. Retirar y restaurar
+la categoría de la factura recuperó su único egreso.
+[Recibo de Caja](../evidence/nodia-client-editorial-business-cash-20261225.md).
+
+**Nodia Client · cierre editorial local de Detalle y Resumen.**
+Cabecera plegable, navegación de Market, indicadores y visor se
+verificaron en demo y con sesión. Facturación conserva su selector de
+mes y Caja muestra el período civil de su consulta.
+[Recibo de Detalle y Resumen](../evidence/nodia-client-editorial-business-detail-20261225.md).
+
+**Nodia Client · cierre editorial local del listado de Negocios.**
+El catálogo comparte patrón en demo y con sesión. Pasaron filtros,
+paginación, edición, actividad, alta de colaborador y retorno de foco.
+[Recibo de Negocios](../evidence/nodia-client-editorial-business-directory-20261225.md).
+
+**Nodia Client · cierre editorial local de Configuraciones.** C6 aplica
+el patrón a Notificaciones y recupera el foco tras cambios de suscripción
+y reintentos. El QA en móvil y escritorio incluyó una regresión de las
+seis rutas y sus controles compartidos.
+[Recibo C6 y cierre C0–C6](../evidence/nodia-client-editorial-notifications-20261225.md).
+
+**Nodia Client · cierre editorial local C5.** Proveedores de IA adopta el
+patrón de Configuraciones. Pasaron conexiones, claves, sesión, selección
+y retorno de foco en móvil y escritorio. El laboratorio verificó
+identidad, persistencia y elección exacta. La inferencia real continúa
+pendiente por selección.
+[Recibo de Proveedores de IA](../evidence/nodia-client-editorial-ai-providers-20261225.md).
+
+**Nodia Client · cierre local C4.** Módulos y grupos adoptan el catálogo
+editorial de Usuarios. Pasaron perspectivas, filtros, editores e iconos.
+El reordenamiento con teclado y arrastre devuelve el foco y recupera el
+orden por lectura tras un resultado incierto.
+[Recibo de Módulos y grupos](../evidence/nodia-client-editorial-modules-20261225.md).
+
+**Nodia Client · cierre local C2–C3.** Roles y Acciones adoptan el catálogo
+editorial de Usuarios. Pasaron el QA móvil y de escritorio, la recuperación
+de borradores y foco, y los controles de autoridad y persistencia en
+laboratorio.
+[Recibo de Roles y Acciones](../evidence/nodia-client-editorial-roles-actions-20261225.md).
+
+**Nodia Client · cierre local C0–C1.** Usuarios adopta el catálogo editorial
+de Portafolio. Pasaron filtros, reglas de paginación, reflujo, edición y
+recuperación en laboratorio.
+[Recibo de catálogo y Usuarios](../evidence/nodia-client-editorial-users-20261225.md).
+
+**Nodia Client · cierre local I07–I15.** El marco de Inicio, la navegación,
+el ingreso y la recuperación adoptan el diseño de Portafolio. Pasaron la
+comparación de barra superior, el foco de capas, el regreso de sesión y la
+actualización PWA con borrador.
+[Recibo de marco y recuperación](../evidence/nodia-client-editorial-shell-20261225.md).
+
+**Nodia Client · cierre local I01–I06.** Inicio adopta la composición
+editorial de Portafolio en demo y con sesión. Pasaron la retícula y el
+foco en móvil y escritorio, el catálogo de una sesión local y el
+guardado y restablecimiento de demo ante fallos y conflictos.
+[Recibo de portada](../evidence/nodia-client-editorial-home-20261225.md).
+
+**Nodia Client · base MUI editorial en Inicio.** El candidato local
+adopta las esquinas rectas del tema en acciones, selector, confirmación
+y alertas del contenido de `/`. Pasaron el teclado, el foco y el control
+de alcance sobre la barra superior y Ecommerce. El corte preparó la
+portada de demo y sesión. [Recibo](../evidence/nodia-client-editorial-mui-20261225.md).
+
 **Ajustes IA · rotación de modelos Agentic, 2026-12-24.** Una
 migración sustituye Hydrogen por Helium en el catálogo y las
 preferencias de las conexiones existentes. Codex queda configurado

@@ -35,8 +35,10 @@ it("preserves the selected destination across a revision conflict and saves it o
   const user = userEvent.setup();
   const { workspace, rerender, panel } = setup();
   await selectCv(user);
+  expect(screen.getByRole("link", { name: "Abrir Nodia Teacher" })).toHaveAttribute("href", "/nodia-teacher");
   await user.click(screen.getByRole("button", { name: "Guardar" }));
   expect(workspace.saveShortcut).toHaveBeenCalledWith("nodia_cv", "first");
+  expect(screen.getByRole("button", { name: "Sección del acceso rápido" })).toHaveFocus();
 
   vi.mocked(useDemoWorkspace).mockReturnValue({ ...workspace, writeError: "conflict" });
   rerender(<MemoryRouter><DemoWorkspacePanel /></MemoryRouter>);
@@ -53,6 +55,45 @@ it("preserves the selected destination across a revision conflict and saves it o
   expect(workspace.saveShortcut).toHaveBeenCalledTimes(1);
   await user.click(screen.getByRole("button", { name: "Guardar sobre la versión actual" }));
   expect(workspace.saveShortcut).toHaveBeenLastCalledWith("nodia_cv", "second");
+
+  await user.click(screen.getByRole("button", { name: "Descartar cambio" }));
+  await selectCv(user);
+  expect(screen.getByRole("button", { name: "Guardar" })).toBeEnabled();
+  expect(screen.queryByRole("button", { name: "Guardar sobre la versión actual" })).not.toBeInTheDocument();
+});
+
+it("returns focus to the selector after discarding a stale draft", async () => {
+  const user = userEvent.setup();
+  const { workspace, rerender } = setup();
+  await selectCv(user);
+
+  vi.mocked(useDemoWorkspace).mockReturnValue({
+    ...workspace,
+    workspace: { shortcutKey: "business", revision: "second" },
+  });
+  rerender(<MemoryRouter><DemoWorkspacePanel /></MemoryRouter>);
+  await user.click(screen.getByRole("button", { name: "Descartar cambio" }));
+
+  const selector = screen.getByRole("button", { name: "Sección del acceso rápido" });
+  expect(selector).toHaveFocus();
+  expect(selector).toHaveTextContent("Negocios");
+  expect(screen.getByRole("button", { name: "Guardar" })).toBeDisabled();
+  expect(workspace.saveShortcut).not.toHaveBeenCalled();
+});
+
+it("keeps focus in the shortcut controls when a retry removes the read error", async () => {
+  const user = userEvent.setup();
+  const { workspace, rerender, panel } = setup();
+  vi.mocked(useDemoWorkspace).mockReturnValue({ ...workspace, workspace: undefined, readError: "unavailable" });
+  rerender(<MemoryRouter><DemoWorkspacePanel /></MemoryRouter>);
+
+  await user.click(screen.getByRole("button", { name: "Reintentar" }));
+  expect(workspace.reload).toHaveBeenCalledOnce();
+
+  vi.mocked(useDemoWorkspace).mockReturnValue(workspace);
+  rerender(panel);
+  expect(screen.getByRole("button", { name: "Sección del acceso rápido" })).toHaveFocus();
+  expect(screen.getByRole("link", { name: "Abrir Nodia Teacher" })).toBeVisible();
 });
 
 it("confirms reset from its safe action and preserves the dialog and draft if the reset fails", async () => {

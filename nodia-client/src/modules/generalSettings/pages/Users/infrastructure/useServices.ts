@@ -1,5 +1,4 @@
 import useAuth from "../../../../../hooks/useAuth";
-import type { AxiosError } from "axios";
 import {
   keepPreviousData,
   useMutation,
@@ -8,6 +7,7 @@ import {
 } from "@tanstack/react-query";
 import { sileo } from "sileo";
 import i18n from "../../../../../translate";
+import { getHttpErrorMessage } from "../../../../../config/httpFeedback";
 import { authorizationKeys } from "../../../../../services/authorizationService";
 import { createUser, getUsers, updateUser } from "./services";
 import type {
@@ -35,15 +35,6 @@ export const useUsers = (
   });
 };
 
-const extractErrorMessage = (
-  error: AxiosError<{ message?: string }> | Error
-): string => {
-  if ("response" in error && typeof error.response?.data?.message === "string") {
-    return error.response.data.message;
-  }
-  return error.message;
-};
-
 export const useCreateUser = () => {
   const queryClient = useQueryClient();
 
@@ -56,12 +47,10 @@ export const useCreateUser = () => {
         description: i18n.t("users:notifications.created_success"),
       });
     },
-    onError: (error: AxiosError<{ message?: string }> | Error) => {
-      const backendMessage = extractErrorMessage(error);
+    onError: (error) => {
       sileo.error({
         title: i18n.t("users:notifications.error_title"),
-        description:
-          backendMessage || i18n.t("users:notifications.created_error"),
+        description: getHttpErrorMessage(error),
       });
     },
   });
@@ -88,12 +77,10 @@ export const useUpdateUser = () => {
         description: i18n.t("users:notifications.updated_success"),
       });
     },
-    onError: (error: AxiosError<{ message?: string }> | Error) => {
-      const backendMessage = extractErrorMessage(error);
+    onError: (error) => {
       sileo.error({
         title: i18n.t("users:notifications.error_title"),
-        description:
-          backendMessage || i18n.t("users:notifications.updated_error"),
+        description: getHttpErrorMessage(error),
       });
     },
   });

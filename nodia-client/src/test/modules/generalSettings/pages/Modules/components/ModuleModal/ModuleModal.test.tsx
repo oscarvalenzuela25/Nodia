@@ -4,6 +4,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import ModuleModal from "../../../../../../../modules/generalSettings/pages/Modules/components/ModuleModal";
 
 let mockModulesData: Array<Record<string, unknown>> = [];
+let mockRoutesError = false;
+let mockRoutesLoading = false;
+const mockRefetchRoutes = vi.fn();
 
 vi.mock(
   "../../../../../../../modules/generalSettings/pages/Modules/infrastructure/useServices",
@@ -28,10 +31,10 @@ vi.mock(
       isLoading: false,
     }),
     useModules: () => ({
-      data: {
-        data: mockModulesData,
-      },
-      isLoading: false,
+      data: mockRoutesError || mockRoutesLoading ? undefined : { data: mockModulesData },
+      isLoading: mockRoutesLoading,
+      isError: mockRoutesError,
+      refetch: mockRefetchRoutes,
     }),
   })
 );
@@ -39,6 +42,9 @@ vi.mock(
 describe("ModuleModal", () => {
   beforeEach(() => {
     mockModulesData = [];
+    mockRoutesError = false;
+    mockRoutesLoading = false;
+    mockRefetchRoutes.mockReset();
   });
 
   it("renders create modal with empty fields, active switch enabled, and disabled submit button", () => {
@@ -270,5 +276,75 @@ describe("ModuleModal", () => {
 
     expect(cancelBtn).toBeDisabled();
     expect(submitBtn).toBeDisabled();
+  });
+
+  it("blocks route selection until the failed catalogue recovers and returns keyboard focus", async () => {
+    const user = userEvent.setup();
+    const renderEditor = () => <ModuleModal open onClose={vi.fn()} onSubmit={vi.fn()} />;
+    mockRoutesLoading = true;
+    const view = render(renderEditor());
+    const route = screen.getByRole("button", { name: "Ruta" });
+    expect(route).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getAllByRole("status").some(node => node.textContent === "Cargando rutas disponibles")).toBe(true);
+
+    mockRoutesLoading = false;
+    mockRoutesError = true;
+    view.rerender(renderEditor());
+    const retry = screen.getByRole("button", { name: "Reintentar catálogo de rutas" });
+    expect(route).toHaveAttribute("aria-disabled", "true");
+    mockRefetchRoutes.mockImplementation(async () => {
+      mockModulesData = [{ id: "existing", link: "/settings/roles" }];
+      mockRoutesError = false;
+      view.rerender(renderEditor());
+    });
+    await user.click(retry);
+
+    await waitFor(() => expect(route).toHaveFocus());
+    await user.keyboard("{Enter}");
+    expect(screen.getByRole("option", { name: /Usuarios \(\/users\)/i })).toBeVisible();
+    expect(screen.queryByRole("option", { name: /Roles \(\/roles\)/i })).not.toBeInTheDocument();
+  });
+
+  it("preserves the exact stored key and current historic route on edit", async () => {
+    const user = userEvent.setup();
+    const submit = vi.fn();
+    render(
+      <ModuleModal open onClose={vi.fn()} onSubmit={submit} initialData={{
+        id: "9007199254740993", key: "Historic_Module", link: "/previous-module?view=qa",
+        isActive: true, module_group_id: "grp-admin", nameTranslations: {},
+      }} />,
+    );
+
+    expect(screen.getByDisplayValue("Historic_Module")).toHaveAttribute("readonly");
+    expect(screen.getByText("/previous-module?view=qa (Actual)")).toBeVisible();
+    await user.click(screen.getByRole("button", { name: "Actualizar Módulo" }));
+    expect(submit).toHaveBeenCalledWith(expect.objectContaining({
+      id: "9007199254740993", key: "Historic_Module", link: "/previous-module?view=qa",
+    }));
+  });
+
+  it("keeps the route draft if revalidation finds the route occupied and blocks the write", async () => {
+    const user = userEvent.setup();
+    const submit = vi.fn();
+    const renderEditor = () => <ModuleModal open onClose={vi.fn()} onSubmit={submit} initialData={{
+      id: "9007199254740993", key: "own_key", link: "/nodia-teacher",
+      isActive: true, module_group_id: "grp-admin", nameTranslations: {},
+    }} />;
+    const view = render(renderEditor());
+    await user.click(screen.getByRole("button", { name: "Ruta" }));
+    await user.click(screen.getByRole("option", { name: /Roles \(\/roles\)/i }));
+    const save = screen.getByRole("button", { name: "Actualizar Módulo" });
+    expect(save).toBeEnabled();
+
+    mockModulesData = [{ id: "other", link: "/settings/roles?tab=old#record" }];
+    view.rerender(renderEditor());
+    expect(screen.getByText("Esta ruta ahora pertenece a otro módulo. Selecciona otra ruta.")).toBeVisible();
+    expect(screen.getByText("Roles (/roles)")).toBeVisible();
+    expect(save).toBeDisabled();
+    expect(submit).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Ruta" }));
+    expect(screen.queryByRole("option", { name: /Roles \(\/roles\)/i })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: /Nodia Teacher/ }));
+    expect(save).toBeEnabled();
   });
 });

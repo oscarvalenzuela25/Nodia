@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Alert, Box, Button, Checkbox, FormControlLabel, LinearProgress, Stack, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { Skeleton } from "boneyard-js/react";
@@ -7,6 +7,7 @@ import SelectSingleInput from "../../../../../../../../../components/inputs/Sele
 import QueryErrorAlert from "../../../../../../../../../components/QueryErrorAlert";
 import type { ProductEntity } from "../../../../../../../infrastructure/types";
 import { invoiceFieldCanBeSelected, invoiceRowForMatch, INVOICE_OFFER_FIELDS, INVOICE_MATCH_FIELDS, type InvoiceProvisionalRow, type InvoiceUpdateField } from "../helpers";
+import { ReviewDialogActions } from "../invoiceReviewDialogStyles";
 import { useInvoiceMatchProducts } from "./infrastructure/useServices";
 import { Comparison } from "./styles";
 
@@ -22,6 +23,7 @@ const labels = {
 
 export default function InvoiceProductMatch({ businessId, row, disabled, onClose, onApply }: Props) {
   const { t, i18n } = useTranslation(["business", "product", "core"]);
+  const comparisonId = useId();
   const [productId, setProductId] = useState<string | null>(null);
   const [fields, setFields] = useState<InvoiceUpdateField[] | null>(null);
   const { products, selected, options, setSearch, canInteract, scopeKey } = useInvoiceMatchProducts(businessId, productId);
@@ -37,9 +39,14 @@ export default function InvoiceProductMatch({ businessId, row, disabled, onClose
   const chosen = requestedFields.filter(field => !invalid(field));
   const display = (value: unknown) => value === null || value === undefined || value === "" || typeof value === "number" && !Number.isFinite(value)
     ? t("business:invoice_match_no_value") : String(value);
+  const currency = new Intl.NumberFormat(i18n.language.startsWith("en") ? "en-US" : "es-CL", {
+    style: "currency", currency: "CLP", currencyDisplay: "code",
+  });
+  const formatPrice = (price: number | null | undefined) => typeof price === "number" && Number.isFinite(price)
+    ? currency.format(Math.trunc(price)) : display(price);
   const translateActive = (active: boolean | undefined) => active === undefined ? display(active) : t(active ? "business:active_label" : "business:status_inactive");
   const formatOffer = (price: number | null | undefined, enabled: boolean | undefined) => {
-    const amount = price == null ? display(price) : new Intl.NumberFormat(i18n.language, { style: "currency", currency: "CLP" }).format(price);
+    const amount = formatPrice(price);
     if (enabled === undefined) return amount;
     return `${amount} · ${t(enabled ? "business:pos.alternate_applied" : "business:status_inactive")}`;
   };
@@ -47,6 +54,7 @@ export default function InvoiceProductMatch({ businessId, row, disabled, onClose
     if (field === "measurement_unit") return t(`product:units.${source.measurement_unit ?? "unit"}`);
     if (field === "is_active") return translateActive(source.is_active);
     if (field === "offer_price") return formatOffer(source.offer_price, source.is_offer_enabled);
+    if (field === "cost_price" || field === "cost_price_tax" || field === "sale_price") return formatPrice(source[field]);
     if (field === "provider_id") return display(providerName ?? source.provider_id);
     return display(source[field]);
   };
@@ -55,10 +63,10 @@ export default function InvoiceProductMatch({ businessId, row, disabled, onClose
     setFields(checked ? [...new Set([...requestedFields, ...group])] : requestedFields.filter(value => !group.includes(value)));
   };
   const optionsList = options.map(item => ({ value: item.id, label: `${item.alias?.trim() || item.name} (${item.code?.trim() || t("business:invoice_match_no_code")})` }));
-  return <BaseModal open onClose={onClose} title={t("business:invoice_match_title")} subtitle={t("business:invoice_match_help")} size="md" actions={<Stack direction={{ xs: "column-reverse", sm: "row" }} sx={{ gap: 2, width: "100%", justifyContent: "flex-end" }}>
-    <Button variant="outlined" onClick={onClose} sx={{ width: { xs: "100%", sm: "auto" } }}>{t("core:cancel")}</Button>
-    <Button variant="contained" disabled={!canApply} onClick={() => { if (canApply && onApply(product, chosen)) onClose(); }} sx={{ width: { xs: "100%", sm: "auto" } }}>{t("business:invoice_match_apply")}</Button>
-  </Stack>}>
+  return <BaseModal open onClose={onClose} title={t("business:invoice_match_title")} subtitle={t("business:invoice_match_help")} size="md" actions={<ReviewDialogActions>
+    <Button variant="outlined" onClick={onClose}>{t("core:cancel")}</Button>
+    <Button variant="contained" disabled={!canApply} onClick={() => { if (canApply && onApply(product, chosen)) onClose(); }}>{t("business:invoice_match_apply")}</Button>
+  </ReviewDialogActions>}>
     <Stack sx={{ gap: 2, minWidth: 0 }}>
       <SelectSingleInput label={t("business:invoice_match_select")} placeholder={t("business:invoice_match_search")} options={optionsList} value={productId}
         onChange={id => { setProductId(id); setFields(null); }} onSearchChange={setSearch} loadingOptions={products.isFetching}
@@ -71,20 +79,22 @@ export default function InvoiceProductMatch({ businessId, row, disabled, onClose
         {selected.isFetching && !selected.isLoading && <LinearProgress />}
         <Skeleton loading={selected.isLoading}>
           <Box sx={{ minHeight: selected.isLoading ? 120 : undefined }}>
-            {product && <Typography variant="body2" sx={{ fontWeight: 700 }}>{product.name}</Typography>}
+            {product && <Typography variant="subtitle2" component="h3" sx={{ overflowWrap: "anywhere" }}>{product.name}</Typography>}
             {!selected.isError && !selected.isLoading && !product && <Alert severity="warning">{t("business:invoice_match_invalid_product")}</Alert>}
           </Box>
         </Skeleton>
         {product && <Comparison>
           {comparisonFields.map(field => {
             const proposed = !invalid(field);
+            const valuesId = `${comparisonId}-${field}`;
             return <Box className="field" key={field}>
               <FormControlLabel control={<Checkbox checked={chosen.includes(field)} disabled={loading || selected.isError || !proposed}
+                slotProps={{ input: { "aria-describedby": valuesId } }}
                 onChange={(_, checked) => toggleField(field, checked)} />} label={t(labels[field])} />
-              <Box className="values">
+              <Box className="values" id={valuesId}>
                 <Box><Typography variant="caption" color="text.secondary">{t("business:invoice_match_current")}</Typography>
                   <Typography variant="body2">{present(field, product, product.provider?.name)}</Typography></Box>
-                <Typography aria-hidden sx={{ pt: 2 }}>→</Typography>
+                <Typography aria-hidden sx={{ pt: 2, color: "text.secondary" }}>→</Typography>
                 <Box><Typography variant="caption" color="text.secondary">{t("business:invoice_match_invoice")}</Typography>
                   <Typography variant="body2" color={proposed ? "text.primary" : "text.secondary"}>{proposed
                     ? present(field, proposal, proposal.providerName) : t("business:invoice_match_no_proposal")}</Typography></Box>

@@ -38,7 +38,7 @@ export default function RentalPropertySelect({
         disabled={busy}
       />
       <Button
-        variant="contained"
+        variant={value ? "outlined" : "contained"}
         sx={{ alignSelf: "end", minHeight: 44 }}
         disabled={busy}
         onClick={onCreate}

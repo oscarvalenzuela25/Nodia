@@ -17,9 +17,10 @@ export const ConversationRow = styled(ListItem, {
   position: "relative",
   width: "100%",
   minWidth: 0,
-  borderRadius: theme.shape.borderRadius,
-  marginBottom: theme.spacing(0.5),
-  border: `1px solid ${active ? alpha(theme.palette.primary.main, 0.26) : "transparent"}`,
+  borderRadius: theme.editorial ? 0 : theme.shape.borderRadius,
+  marginBottom: theme.editorial ? 0 : theme.spacing(0.5),
+  border: theme.editorial ? undefined : `1px solid ${active ? alpha(theme.palette.primary.main, 0.26) : "transparent"}`,
+  borderBlockEnd: theme.editorial ? `1px solid ${theme.palette.divider}` : undefined,
   backgroundColor: active ? alpha(theme.palette.primary.main, 0.09) : "transparent",
   boxShadow: active ? `inset 2px 0 ${theme.palette.primary.main}` : "none",
   "@media (hover: hover)": {
@@ -31,7 +32,7 @@ export const ConversationRow = styled(ListItem, {
     minHeight: 56,
     alignItems: "flex-start",
     borderRadius: "inherit",
-    paddingRight: theme.spacing(7),
+    paddingInlineEnd: theme.spacing(7),
     "& .MuiListItemText-primary": { fontSize: "0.875rem", fontWeight: active ? 650 : 500, lineHeight: 1.5 },
     "& .MuiListItemText-secondary": { fontSize: "0.75rem", marginTop: theme.spacing(0.5), lineHeight: 1.5 },
     "&.Mui-selected, &.Mui-selected:hover, &:hover": { background: "transparent" },
@@ -45,7 +46,7 @@ export const ConversationRow = styled(ListItem, {
 export const RowActions = styled("div")(({ theme }) => ({
   position: "absolute",
   top: theme.spacing(0.5),
-  right: theme.spacing(0.5),
+  insetInlineEnd: theme.spacing(0.5),
   display: "flex",
   alignItems: "center",
   "& button": {
@@ -61,6 +62,18 @@ export const Heading = styled("div")(({ theme }) => ({
   display: "flex", alignItems: "center", justifyContent: "space-between",
   gap: theme.spacing(0.5), minWidth: 0, marginBottom: theme.spacing(1),
   "& button": { minWidth: 44, minHeight: 44 },
+  ...(theme.editorial && {
+    paddingBlockEnd: theme.spacing(0.5),
+    borderBlockEnd: `1px solid ${theme.palette.divider}`,
+    "& h2": {
+      fontFamily: "var(--nodia-editorial-display)",
+      fontSize: "1.375rem",
+      fontWeight: 600,
+      lineHeight: 1.15,
+      overflowWrap: "anywhere",
+      [theme.breakpoints.up("md")]: { fontSize: "1.25rem" },
+    },
+  }),
 }));
 
 export const AdditionalFilters = styled("div")(({ theme }) => ({

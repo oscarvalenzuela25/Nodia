@@ -1,6 +1,9 @@
 import { alpha, styled, type CSSObject, type Theme } from "@mui/material/styles";
+import { clientEditorialTypography } from "../../../../theme/editorialTypography";
 
 export const Page = styled("section")(({ theme }) => ({
+  ...clientEditorialTypography,
+  "--nodia-ai-reading-width": "56rem",
   display: "flex",
   flexDirection: "column",
   gap: theme.spacing(2),
@@ -17,6 +20,8 @@ export const Header = styled("div")(({ theme }) => ({
   justifyContent: "space-between",
   gap: theme.spacing(2),
   flexShrink: 0,
+  paddingBlockEnd: theme.spacing(1.5),
+  borderBlockEnd: `1px solid ${theme.palette.divider}`,
   [theme.breakpoints.down("md")]: {
     gap: theme.spacing(1),
     flexDirection: "column", alignItems: "stretch",
@@ -79,6 +84,13 @@ const scrollAreaStyles = (theme: Theme): CSSObject => {
   };
 };
 export const ScrollArea = styled("div")(({ theme }) => scrollAreaStyles(theme));
+export const historyFeedbackStyles = {
+  '[data-sileo-toast][data-state="success"]:not(:has([data-sileo-button]))': {
+    pointerEvents: "none",
+    "& [data-sileo-content]": { pointerEvents: "none" },
+  },
+};
+
 export const DrawerHistory = styled(ScrollArea)(({ theme }) => ({
   flex: 1,
   padding: theme.spacing(1, 2, 2),
@@ -87,12 +99,9 @@ export const History = styled(ScrollArea)(({ theme }) => ({
   width: 244,
   boxSizing: "border-box",
   flexShrink: 0,
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: 16,
-  padding: theme.spacing(1.5),
-  backgroundColor: theme.palette.background.paper,
-  backgroundImage: `linear-gradient(${alpha(theme.palette.primary.main, 0.055)}, transparent 112px)`,
-  "&[data-collapsed=true]": { width: 64, padding: "8px 9px" },
+  borderInlineEnd: `1px solid ${theme.palette.divider}`,
+  padding: theme.spacing(0.5, 1.5, 1.5, 0),
+  "&[data-collapsed=true]": { width: 56, padding: theme.spacing(0.5, 1.5, 1.5, 0) },
 }));
 export const Chat = styled("div")(({ theme }) => ({
   position: "relative",
@@ -114,13 +123,13 @@ export const ChatNotices = styled("div")(({ theme }) => ({
   flexShrink: 1,
   minHeight: 0,
   maxHeight: "40%",
-  width: "100%", maxWidth: "56rem", alignSelf: "center", boxSizing: "border-box",
+  width: "100%", maxWidth: "var(--nodia-ai-reading-width)", alignSelf: "center", boxSizing: "border-box",
   ...scrollAreaStyles(theme),
   gap: theme.spacing(1),
 }));
 export const Messages = styled(ScrollArea)(({ theme }) => ({
   flex: 1,
-  width: "100%", maxWidth: "56rem", alignSelf: "center", boxSizing: "border-box",
+  width: "100%", maxWidth: "var(--nodia-ai-reading-width)", alignSelf: "center", boxSizing: "border-box",
   overflowAnchor: "none",
   minHeight: 0,
   padding: theme.spacing(2, 1, 3),
@@ -138,19 +147,34 @@ export const Messages = styled(ScrollArea)(({ theme }) => ({
   [theme.breakpoints.down("sm")]: { padding: theme.spacing(1, 0, 2) },
 }));
 
+export const TranscriptPlaceholder = styled("div")(({ theme }) => ({
+  display: "grid",
+  gap: theme.spacing(2),
+  paddingBlock: theme.spacing(2),
+  "&::before, &::after": {
+    content: '""',
+    width: "min(80%, 28rem)",
+    height: theme.spacing(5),
+    backgroundColor: alpha(theme.palette.text.secondary, 0.12),
+  },
+  "&::before": { justifySelf: "end", width: "min(50%, 18rem)" },
+}));
+
 export const Welcome = styled("div")(({ theme }) => ({
   margin: "auto", width: "100%", maxWidth: "36rem", padding: theme.spacing(2, 0),
-  textAlign: "center", minWidth: 0,
-  "& h2": { fontWeight: 700, letterSpacing: "-0.025em", textWrap: "balance" },
-  "& > p": { maxWidth: "38ch", marginInline: "auto" },
+  textAlign: "start", minWidth: 0,
+  "& h2": {
+    fontFamily: "var(--nodia-editorial-display)",
+    fontSize: "clamp(1.75rem, 1.35rem + 1.15vw, 2.75rem)",
+    lineHeight: 1.1,
+    fontWeight: 600,
+    textWrap: "balance",
+  },
+  "& > p": { maxWidth: "48ch" },
   "& > svg": {
     boxSizing: "border-box",
-    width: 44,
-    height: 44,
-    padding: theme.spacing(1),
-    borderRadius: 12,
-    border: `1px solid ${alpha(theme.palette.primary.main, 0.18)}`,
-    backgroundColor: alpha(theme.palette.primary.main, 0.09),
+    width: 26,
+    height: 26,
     color: theme.palette.primary.main,
     marginBottom: theme.spacing(1.5),
   },

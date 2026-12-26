@@ -883,3 +883,20 @@ sin mutaciones. Tipado/lint/build finales,84focales y global3035/364 correctos;
 limitaciones del build/lint y corrección de espera de transición en el recibo. Los resultados y capturas anteriores con barra móvil son históricos.
 UI autenticada/dispositivo y adopción siguen pendientes. Conserva draft/unregistered/approval:null,
 sin publicación o aprobación nuevas.
+
+## Aplicación editorial del Plan 125 — 2026-12-25
+
+La ruta de chat aplica el preset a historial, compositor, actividad y
+capas, incluida la entrada visitante. La recuperación de una lectura
+devuelve el foco dentro de la conversación vigente. La revisión de
+una ejecución usa sus identificadores existentes y la confirmación
+mantiene la revisión exacta. El canal seguro informa que está cargando
+antes de presentar su estado.
+
+La evaluación de impacto abarca presentación, accesibilidad y consultas
+de recuperación. Las capacidades publicadas, el alcance de datos, los
+permisos, la selección ejecutada, el catálogo y los efectos de las
+herramientas conservan su contrato vigente. La evidencia local usa
+historial sintético y transporte controlado con cero despachos.
+[Plan 125](../../../mvp/125-nodia-client-editorial-ui.md#54-nodiaai) ·
+[Evidencia](../../../evidence/nodia-client-editorial-nodia-ai-20261225.md).

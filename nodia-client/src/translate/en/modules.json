@@ -1,4 +1,9 @@
 {
+  "catalog_title": "Module catalog",
+  "table_region": "Modules table",
+  "catalog_count_one": "{{count}} record",
+  "catalog_count_other": "{{count}} records",
+  "row_actions": "Actions for {{name}}",
   "icons": {
     "school": "Education",
     "calendar": "Monthly calendar",
@@ -70,6 +75,23 @@
     "icon": "Icon",
     "icon_placeholder": "Default (automatic)",
     "icon_helper": "Select a representative Material-UI icon for this item.",
+    "key_required": "Enter an identifier.",
+    "route_loading": "Loading available routes",
+    "route_error": "Could not check which routes are available.",
+    "route_retry": "Retry route catalog",
+    "route_empty": "No routes available.",
+    "route_occupied": "This route now belongs to another module. Select another route.",
+    "route_required": "Select a route.",
+    "group_loading": "Loading groups",
+    "group_error": "Could not load the groups catalog.",
+    "group_retry": "Retry groups catalog",
+    "group_empty": "No groups available.",
+    "group_required": "Select a group.",
+    "group_unavailable": "This group is no longer available. Select another group.",
+    "group_translations_subtitle": "Choose how the group name appears in each language.",
+    "icon_picker": "Icon picker",
+    "icon_results": "Available icons",
+    "icon_historical": "The saved icon is no longer in the catalog.",
     "search_icon": "Search icon...",
     "default_icon": "Use default icon",
     "no_icons_found": "No icons found"
@@ -97,6 +119,8 @@
     "active_only": "Active only"
   },
   "groups": {
+    "table_region": "Module groups table",
+    "load_error": "Could not load module groups",
     "title": "Module Groups",
     "subtitle": "Manage logical groups to categorize and organize system modules.",
     "new_group": "New Group",
@@ -104,7 +128,7 @@
     "edit_modal_title": "Update Module Group",
     "create_button": "Create Group",
     "update_button": "Update Group",
-    "search_placeholder": "Search by group name or identifier...",
+    "search_placeholder": "Search by group key...",
     "table": {
       "id": "Id",
       "icon": "Icon",

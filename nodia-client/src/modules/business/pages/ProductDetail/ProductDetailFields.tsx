@@ -1,6 +1,6 @@
 import { type ReactNode, useId } from "react";
 import { Controller, type UseFormReturn } from "react-hook-form";
-import { Grid, IconButton, Stack, Tooltip, Typography } from "@mui/material";
+import { Grid, IconButton, Stack, Tooltip, Typography, useTheme } from "@mui/material";
 import InfoOutlined from "@mui/icons-material/InfoOutlined";
 import { useTranslation } from "react-i18next";
 import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
@@ -10,6 +10,7 @@ import type { usePagedProviderOptions } from "../../infrastructure/usePagedOptio
 import type { ProductFormInput, ProductFormValues } from "../BusinessDetail/components/ProductsTab/components/ProductModal/productFormSchema";
 import { StyledFormControlLabel, StyledSwitch, SwitchWrapper } from "../BusinessDetail/components/ProductsTab/components/ProductModal/styles";
 import { ProductPanel } from "./ProductDetailPanels";
+import { EditorFields } from "./editorStyles";
 import type { ProductDetailData } from "./infrastructure/services";
 
 type ProductForm = UseFormReturn<ProductFormInput, unknown, ProductFormValues>;
@@ -29,21 +30,23 @@ export function ProductDetailFields({
   priceReview: ReactNode;
 }) {
   const { t } = useTranslation(["business", "core", "product"]);
+  const editorial = Boolean(useTheme().editorial);
   const { control, setValue } = form;
   const prefix = useId();
   const suppliersById = new Map([...suppliers.providers, ...(provider ? [provider] : [])].map(item => [item.id, item]));
   const identityText = (name: "name" | "alias" | "barcode" | "code", label: string, required = false) => (
     <Controller name={name} control={control} render={({ field, fieldState }) => (
-      <TextInput id={`${prefix}-${name}`} name={name} label={label} value={field.value ?? ""}
+      <TextInput id={`${prefix}-${name}`} name={name} inputElementRef={field.ref} label={label} value={field.value ?? ""}
         onChange={event => field.onChange(name === "name" ? event.target.value : event.target.value || null)}
         onBlur={field.onBlur} disabled={busy} required={required}
-        error={Boolean(fieldState.error)} helperText={fieldState.error ? t(`product:detail.invalid_${name}`) : undefined}
+        error={Boolean(fieldState.error)} helperText={fieldState.error ? t(`product:detail.invalid_${name}`)
+          : editorial && name === "code" ? t("product:supplier_code_optional_help") : undefined}
       />
     )} />
   );
   const moneyField = (name: "cost_price" | "cost_price_tax" | "sale_price" | "offer_price", label: string) => (
     <Controller name={name} control={control} render={({ field, fieldState }) => (
-      <TextInput id={`${prefix}-${name}`} name={name} type="number" inputMode="numeric" label={label}
+      <TextInput id={`${prefix}-${name}`} name={name} inputElementRef={field.ref} type="number" inputMode="numeric" label={label}
         value={field.value !== null && Number.isFinite(field.value) ? String(field.value) : ""}
         onChange={event => {
           const raw = event.target.value;
@@ -73,7 +76,7 @@ export function ProductDetailFields({
     )} />
   );
 
-  return <Stack spacing={3} useFlexGap sx={{ minWidth: 0 }}>
+  return <EditorFields>
     <ProductPanel title={t("product:detail.identity")}>
       <Grid container spacing={2}>
         <Grid size={12}>{identityText("name", t("business:product_name"), true)}</Grid>
@@ -118,7 +121,7 @@ export function ProductDetailFields({
       {switchField("track_stock", t("business:stock_tracking.track"))}
       {values.track_stock && <>
         <Controller name="stock" control={control} render={({ field, fieldState }) => <TextInput
-          id={`${prefix}-stock`} name="stock" label={t("business:product_stock")} value={field.value}
+          id={`${prefix}-stock`} name="stock" inputElementRef={field.ref} label={t("business:product_stock")} value={field.value}
           onChange={event => field.onChange(event.target.value)} onBlur={field.onBlur}
           inputMode="decimal" disabled={busy} required
           error={Boolean(fieldState.error)}
@@ -127,6 +130,9 @@ export function ProductDetailFields({
         />} />
         {switchField("allow_zero_stock_sales", t("business:stock_tracking.allow_zero_sales"))}
       </>}
+      {editorial && !values.track_stock && <Typography variant="body2" color="text.secondary">
+        {t("business:stock_tracking.untracked")}
+      </Typography>}
     </ProductPanel>
-  </Stack>;
+  </EditorFields>;
 }

@@ -84,6 +84,7 @@ export const CvSkip = styled("a")(({ theme }) => ({
 }));
 
 export const CvBar = styled("header")({
+  containerType: "inline-size",
   backgroundColor: "var(--cv-toolbar)",
   borderBottom: "1px solid var(--cv-line)",
 });
@@ -108,7 +109,7 @@ export const CvBarInner = styled("div")(({ theme }) => ({
     fontSize: "0.875rem",
     cursor: "pointer",
   },
-  "& .CvPublic-action:disabled": {
+  '& .CvPublic-action:is(:disabled, [aria-disabled="true"])': {
     cursor: "default",
     opacity: 0.58,
   },
@@ -168,7 +169,9 @@ export const CvBarInner = styled("div")(({ theme }) => ({
     backgroundColor: "var(--cv-button)",
     color: "var(--cv-on-button)",
     fontWeight: 725,
-    "& svg": { fontSize: "var(--cv-control-icon-size)" },
+    minWidth: 0,
+    "& span": { minWidth: 0, overflowWrap: "anywhere" },
+    "& svg": { fontSize: "var(--cv-control-icon-size)", flexShrink: 0 },
   },
   [theme.breakpoints.down(720)]: {
     "&[data-controls]": {
@@ -188,8 +191,14 @@ export const CvBarInner = styled("div")(({ theme }) => ({
     "&:not([data-controls])": { paddingInline: theme.spacing(2) },
   },
   [theme.breakpoints.down(360)]: {
-    "&[data-controls]": { gridTemplateColumns: "minmax(0, 1fr) minmax(9.375rem, 1fr)" },
     "& .CvPublic-preset [aria-haspopup=listbox]": { paddingInline: theme.spacing(1) },
+    "& .CvPublic-textSize": { gridTemplateColumns: "44px minmax(0, 1fr) 44px" },
+  },
+  "@container (width < 19rem)": {
+    "&[data-controls]": {
+      gridTemplateColumns: "minmax(0, 1fr)",
+      gridTemplateAreas: '"switches" "background" "template" "textSize" "download"',
+    },
     "& .CvPublic-textSize": { gridTemplateColumns: "44px minmax(0, 1fr) 44px" },
   },
 }));

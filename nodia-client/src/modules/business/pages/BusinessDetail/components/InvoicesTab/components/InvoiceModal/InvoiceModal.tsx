@@ -1,6 +1,6 @@
 import dayjs from "dayjs";
 import DateInput from "../../../../../../../../components/inputs/DateInput";
-import type { FC, ChangeEvent, DragEvent, ReactNode } from "react";
+import type { FC, ReactNode } from "react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { useForm, Controller, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -10,15 +10,11 @@ import {
   Box,
   Button,
   Grid,
-  IconButton,
-  Tooltip,
   Typography,
 } from "@mui/material";
-import CloudUploadOutlinedIcon from "@mui/icons-material/CloudUploadOutlined";
 import PictureAsPdfOutlinedIcon from "@mui/icons-material/PictureAsPdfOutlined";
 import ImageOutlinedIcon from "@mui/icons-material/ImageOutlined";
 import DescriptionOutlinedIcon from "@mui/icons-material/DescriptionOutlined";
-import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 
 import BaseModal from "../../../../../../../../components/BaseModal";
 import TextInput from "../../../../../../../../components/inputs/TextInput";
@@ -27,6 +23,7 @@ import type { SelectSingleInputProps } from "../../../../../../../../components/
 import type { InvoiceEntity, ProviderEntity } from "../../../../../../infrastructure/types";
 import type { CashScope } from "../../../../../../infrastructure/cashTypes";
 import { formatCashAmount, isCashCivilDate } from "../../../../../../infrastructure/cashValues";
+import { isValidInvoiceAttachment } from "../../../../../../infrastructure/invoiceAttachment";
 import {
   CashExpenseCategoryPicker,
   QuickCashCategoryForm,
@@ -40,12 +37,14 @@ import {
   type InvoiceFormSource,
   type InvoiceFormSubmitData,
 } from "./invoiceCommands";
+import InvoiceAttachmentPicker from "./InvoiceAttachmentPicker";
 import {
   FormContainer,
+  InvoiceSection,
+  InvoiceSectionTitle,
   SwitchWrapper,
   StyledFormControlLabel,
   StyledSwitch,
-  FileDropzoneBox,
   ModalActionsContainer,
 } from "./styles";
 
@@ -78,42 +77,19 @@ export const InvoiceModal: FC<Props> = ({
   const formId = useId();
   const pickerId = useId();
   const [file, setFile] = useState<File | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
+  const [validatingAttachment, setValidatingAttachment] = useState(false);
+  const [invalidAttachment, setInvalidAttachment] = useState(false);
+  const attachmentSelection = useRef(0);
   const [cashCategory, setCashCategory] = useState<CashCategoryOption | null>();
   const [quickOpen, setQuickOpen] = useState(false);
   const returnToPicker = useRef(false);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const canUploadAttachment = !initialData;
 
-  const previewUrl = useMemo(() => {
-    if (!file) return null;
-    const isImg =
-      file.type.startsWith("image/") || /\.(png|jpg|jpeg|webp)$/i.test(file.name);
-    if (isImg) {
-      return URL.createObjectURL(file);
-    }
-    return null;
-  }, [file]);
-
-  useEffect(() => {
-    return () => {
-      if (previewUrl) {
-        URL.revokeObjectURL(previewUrl);
-      }
-    };
-  }, [previewUrl]);
-
-  const isImage = Boolean(
-    file &&
-      (file.type.startsWith("image/") || /\.(png|jpg|jpeg|webp)$/i.test(file.name))
-  );
-  const isPdf = Boolean(
-    file && (file.type === "application/pdf" || /\.pdf$/i.test(file.name))
-  );
+  useEffect(() => () => { attachmentSelection.current += 1; }, []);
 
   // Prevent browser default behavior of opening dropped files in tab
   useEffect(() => {
-    if (!canUploadAttachment) return;
+    if (!open || !canUploadAttachment) return;
     const preventBrowserFileDrop = (e: globalThis.DragEvent) => {
       e.preventDefault();
     };
@@ -123,7 +99,7 @@ export const InvoiceModal: FC<Props> = ({
       window.removeEventListener("dragover", preventBrowserFileDrop);
       window.removeEventListener("drop", preventBrowserFileDrop);
     };
-  }, [canUploadAttachment]);
+  }, [open, canUploadAttachment]);
 
   const {
     control,
@@ -186,58 +162,23 @@ export const InvoiceModal: FC<Props> = ({
     }));
   }, [providers, initialData?.provider, keepProviderChoice, providerChoice, providerId]);
 
-  const handleFileChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const selected = e.target.files?.[0];
-    if (selected) {
-      setFile(selected);
-      e.target.value = "";
-    }
-  };
-
-  const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!isSubmitting) {
-      e.dataTransfer.dropEffect = "copy";
-    }
-  };
-
-  const handleDragEnter = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!isSubmitting) {
-      setIsDragging(true);
-    }
-  };
-
-  const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
-  };
-
-  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
+  const handleFileSelection = async (selected: File) => {
     if (isSubmitting) return;
-    const dropped = e.dataTransfer.files?.[0];
-    if (dropped) {
-      setFile(dropped);
-    }
+    const selection = ++attachmentSelection.current;
+    setValidatingAttachment(true);
+    setInvalidAttachment(false);
+    const valid = await isValidInvoiceAttachment(selected).catch(() => false);
+    if (selection !== attachmentSelection.current) return;
+    setValidatingAttachment(false);
+    setInvalidAttachment(!valid);
+    if (valid) setFile(selected);
   };
 
   const handleRemoveFile = () => {
+    attachmentSelection.current += 1;
     setFile(null);
-    if (fileInputRef.current) {
-      fileInputRef.current.value = "";
-    }
-  };
-
-  const formatFileSize = (bytes: number): string => {
-    if (bytes < 1024) return `${bytes} B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+    setInvalidAttachment(false);
+    setValidatingAttachment(false);
   };
 
   const getFileIcon = (fileName: string) => {
@@ -254,11 +195,9 @@ export const InvoiceModal: FC<Props> = ({
   const modalActions = (
     <ModalActionsContainer>
       <Button
-        variant="contained"
-        color="error"
+        variant="outlined"
         onClick={onClose}
         disabled={isSubmitting}
-        sx={{ borderRadius: 2, px: 2.5 }}
       >
         {t("business:cancel")}
       </Button>
@@ -267,9 +206,8 @@ export const InvoiceModal: FC<Props> = ({
         color="primary"
         type="submit"
         form={formId}
-        disabled={locked || invalidAmount || invalidDate || invalidCategory}
+        disabled={locked || validatingAttachment || invalidAmount || invalidDate || invalidCategory}
         data-testid="save-invoice-btn"
-        sx={{ borderRadius: 2, px: 2.5 }}
       >
         {t("business:save")}
       </Button>
@@ -277,7 +215,7 @@ export const InvoiceModal: FC<Props> = ({
   );
 
   const onFormSubmit = async (data: InvoiceFormData) => {
-    if (locked || invalidAmount || invalidDate || invalidCategory) return;
+    if (locked || validatingAttachment || invalidAmount || invalidDate || invalidCategory) return;
     await onSubmit({
       ...data,
       file,
@@ -337,296 +275,190 @@ export const InvoiceModal: FC<Props> = ({
       >
         {cash?.feedback}
 
-        {/* File Upload Section */}
-        {initialData?.path_storage && (
-          <Box data-testid="invoice-existing-file" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-            {getFileIcon(initialData.path_storage)}
-            <Box sx={{ minWidth: 0 }}>
-              <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
-                {initialData.path_storage.split("/").pop() || initialData.path_storage}
-              </Typography>
-              {!dirtyFields.path_storage && (
-                <Typography variant="caption" color="text.secondary">
-                  {t("business:cash.invoice_attachment_edit_hint")}
-                </Typography>
-              )}
-            </Box>
-          </Box>
-        )}
-        {canUploadAttachment && (
-          <Box sx={{ display: "flex", flexDirection: "column", gap: 1 }}>
-            <Typography variant="caption" sx={{ fontWeight: 600, color: "text.secondary" }}>
-              {t("business:invoice_file_section_title")}
-            </Typography>
-
-            <FileDropzoneBox
-              onClick={() => fileInputRef.current?.click()}
-              onDragOver={handleDragOver}
-              onDragEnter={handleDragEnter}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-              sx={{
-                ...(isDragging && {
-                  borderColor: "primary.main",
-                  borderStyle: "solid",
-                  backgroundColor: (theme) =>
-                    theme.palette.mode === "dark"
-                      ? "rgba(33, 150, 243, 0.08)"
-                      : "rgba(25, 118, 210, 0.06)",
-                }),
-              }}
-              data-testid="invoice-dropzone"
-            >
-              <input
-                type="file"
-                ref={fileInputRef}
-                onChange={handleFileChange}
-                onClick={(event) => event.stopPropagation()}
-                disabled={isSubmitting}
-                aria-label={t("business:invoice_file_section_title")}
-                accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/*"
-                style={{ position: "absolute", width: 1, height: 1, clipPath: "inset(50%)" }}
-                data-testid="invoice-file-input"
+        <InvoiceSection>
+          <InvoiceSectionTitle>{t("business:invoice_editor_identity")}</InvoiceSectionTitle>
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <Controller
+                name="code"
+                control={control}
+                render={({ field }) => (
+                  <TextInput
+                    id="invoice-code"
+                    name={field.name}
+                    label={t("business:invoice_code")}
+                    placeholder="FAC-2026-001"
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    error={!!errors.code}
+                    helperText={errors.code?.message ? t(errors.code.message) : t("business:invoice_code_optional_helper")}
+                    disabled={isSubmitting}
+                    data-testid="invoice-code-input"
+                  />
+                )}
               />
-              {file ? (
-                <Box
-                  data-testid="invoice-file-selected"
-                  sx={{
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    gap: 1.5,
-                    width: "100%",
-                    position: "relative",
-                  }}
-                >
-                  <Box sx={{ position: "absolute", top: -8, right: -4 }}>
-                    <Tooltip title={t("business:invoice_remove_file_btn")}>
-                      <IconButton
-                        size="small"
-                        color="error"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleRemoveFile();
-                        }}
-                        disabled={isSubmitting}
-                        data-testid="remove-invoice-file"
-                      >
-                        <DeleteOutlinedIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                  </Box>
-
-                  {isImage && previewUrl ? (
-                    <Box
-                      component="img"
-                      src={previewUrl}
-                      alt={file.name}
-                      sx={{
-                        maxHeight: 160,
-                        maxWidth: "100%",
-                        objectFit: "contain",
-                        borderRadius: 2,
-                        border: (theme) => `1px solid ${theme.palette.divider}`,
-                        boxShadow: "0 2px 8px rgba(0, 0, 0, 0.08)",
-                      }}
-                    />
-                  ) : isPdf ? (
-                    <PictureAsPdfOutlinedIcon
-                      sx={{
-                        fontSize: 54,
-                        color: "error.main",
-                        mb: 0.5,
-                      }}
-                    />
-                  ) : (
-                    <DescriptionOutlinedIcon
-                      sx={{
-                        fontSize: 54,
-                        color: "primary.main",
-                        mb: 0.5,
-                      }}
-                    />
-                  )}
-
-                  <Box sx={{ textAlign: "center", px: 4 }}>
-                    <Typography
-                      variant="body2"
-                      sx={{
-                        fontWeight: 600,
-                        overflow: "hidden",
-                        textOverflow: "ellipsis",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
-                      {file.name}
-                    </Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {formatFileSize(file.size)} • {t("business:dropzone_replace_hint")}
-                    </Typography>
-                  </Box>
-                </Box>
-              ) : (
-                <>
-                  <CloudUploadOutlinedIcon sx={{ fontSize: 36, color: "primary.main", mb: 0.5 }} />
-                  <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                    {t("business:invoice_file_dropzone_prompt")}
-                  </Typography>
-                  <Typography variant="caption" color="text.secondary">
-                    {t("business:invoice_file_dropzone_hint")}
-                  </Typography>
-                </>
-              )}
-            </FileDropzoneBox>
-          </Box>
-        )}
-
-        {/* Form Inputs (filled manually) */}
-        <Grid container spacing={2}>
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <Controller
-              name="code"
-              control={control}
-              render={({ field }) => (
-                <TextInput
-                  id="invoice-code"
-                  name={field.name}
-                  label={t("business:invoice_code")}
-                  placeholder="FAC-2026-001"
-                  value={field.value}
-                  onChange={field.onChange}
-                  onBlur={field.onBlur}
-                  error={!!errors.code}
-                  helperText={errors.code?.message ? t(errors.code.message) : t("business:invoice_code_optional_helper")}
-                  disabled={isSubmitting}
-                  data-testid="invoice-code-input"
-                />
-              )}
-            />
-          </Grid>
-
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <Controller
-              name="provider_id"
-              control={control}
-              render={({ field }) => (
-                <SelectSingleInput
-                  id="invoice-provider"
-                  label={t("business:invoice_provider")}
-                  {...providerSearch}
-                  options={providerOptions}
-                  value={field.value || null}
-                  onChange={(val) => {
-                    const option = providerOptions.find((item) => item.value === val);
-                    setProviderChoice(option ? { id: option.value, name: option.label } : undefined);
-                    field.onChange(val || null);
-                  }}
-                  placeholder={t("business:select_provider_optional")}
-                  disabled={isSubmitting}
-                  clearable
-                  data-testid="invoice-provider-select"
-                />
-              )}
-            />
-          </Grid>
-
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <Controller
-              name="total_amount"
-              control={control}
-              render={({ field }) => (
-                <TextInput
-                  id="invoice-total-amount"
-                  name={field.name}
-                  type="number"
-                  label={t("business:invoice_total")}
-                  value={Number.isNaN(field.value) ? "" : String(field.value)}
-                  onChange={(e) => field.onChange(e.target.value === "" ? Number.NaN : Number(e.target.value))}
-                  onBlur={field.onBlur}
-                  error={!!errors.total_amount || invalidAmount}
-                  helperText={invalidAmount ? t("business:cash_invoice_invalid_amount") : errors.total_amount?.message && t(errors.total_amount.message)}
-                  required
-                  disabled={isSubmitting}
-                  data-testid="invoice-total-amount-input"
-                />
-              )}
-            />
-          </Grid>
-
-          <Grid size={{ xs: 12, sm: 6 }}>
-            <Controller
-              name="issue_date"
-              control={control}
-              render={({ field }) => (
-                <DateInput
-                  id="invoice-issue-date"
-                  name={field.name}
-                  label={t("business:invoice_issue_date")}
-                  value={field.value}
-                  onChange={field.onChange}
-                  onBlur={field.onBlur}
-                  disabled={isSubmitting}
-                  required={Boolean(category)}
-                  error={invalidDate}
-                  helperText={invalidDate ? t("business:cash_invoice_invalid_date") : undefined}
-                  data-testid="invoice-issue-date-input"
-                />
-              )}
-            />
-          </Grid>
-
-          {cash && (
-            <Grid size={{ xs: 12 }}>
-              <CashExpenseCategoryPicker
-                id={pickerId}
-                scope={cash.scope}
-                selected={category}
-                onChange={setCashCategory}
-                onQuickCreate={() => setQuickOpen(true)}
-                disabled={isSubmitting}
-                error={invalidCategory}
-                helperText={invalidCategory ? t("business:cash_category_inactive") : undefined}
-              />
-              {((currentCategory && initialData) || cashEffect) && (
-                <Alert severity="info" role="status" sx={{ mt: 1 }}>
-                  {currentCategory && initialData && (
-                    <Typography variant="body2">
-                      {t("business:cash.invoice_current_effect", {
-                        amount: formatCashAmount(String(initialData.total_amount), i18n.language),
-                        date: defaultValues?.issue_date || "—",
-                        category: currentCategory.name,
-                      })}
-                    </Typography>
-                  )}
-                  {cashEffect && <Typography variant="body2">{cashEffect}</Typography>}
-                </Alert>
-              )}
             </Grid>
-          )}
 
-          {!cash?.scope.local && <Grid size={{ xs: 12 }}>
-            <Controller
-              name="path_storage"
-              control={control}
-              render={({ field }) => (
-                <TextInput
-                  id="invoice-path-storage"
-                  name={field.name}
-                  label={t("business:invoice_path")}
-                  placeholder="https://storage.nodia.app/invoices/fac-001.pdf"
-                  value={field.value}
-                  onChange={field.onChange}
-                  onBlur={field.onBlur}
-                  error={!!errors.path_storage}
-                  helperText={errors.path_storage?.message}
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <Controller
+                name="provider_id"
+                control={control}
+                render={({ field }) => (
+                  <SelectSingleInput
+                    id="invoice-provider"
+                    label={t("business:invoice_provider")}
+                    {...providerSearch}
+                    options={providerOptions}
+                    value={field.value || null}
+                    onChange={(val) => {
+                      const option = providerOptions.find((item) => item.value === val);
+                      setProviderChoice(option ? { id: option.value, name: option.label } : undefined);
+                      field.onChange(val || null);
+                    }}
+                    placeholder={t("business:select_provider_optional")}
+                    disabled={isSubmitting}
+                    clearable
+                    data-testid="invoice-provider-select"
+                  />
+                )}
+              />
+            </Grid>
+          </Grid>
+        </InvoiceSection>
+
+        <InvoiceSection>
+          <InvoiceSectionTitle>{t("business:invoice_editor_amount")}</InvoiceSectionTitle>
+          <Grid container spacing={2}>
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <Controller
+                name="total_amount"
+                control={control}
+                render={({ field }) => (
+                  <TextInput
+                    id="invoice-total-amount"
+                    name={field.name}
+                    type="number"
+                    label={t("business:invoice_total")}
+                    value={Number.isNaN(field.value) ? "" : String(field.value)}
+                    onChange={(e) => field.onChange(e.target.value === "" ? Number.NaN : Number(e.target.value))}
+                    onBlur={field.onBlur}
+                    error={!!errors.total_amount || invalidAmount}
+                    helperText={invalidAmount ? t("business:cash_invoice_invalid_amount") : errors.total_amount?.message && t(errors.total_amount.message)}
+                    required
+                    disabled={isSubmitting}
+                    data-testid="invoice-total-amount-input"
+                  />
+                )}
+              />
+            </Grid>
+
+            <Grid size={{ xs: 12, sm: 6 }}>
+              <Controller
+                name="issue_date"
+                control={control}
+                render={({ field }) => (
+                  <DateInput
+                    id="invoice-issue-date"
+                    name={field.name}
+                    label={t("business:invoice_issue_date")}
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    disabled={isSubmitting}
+                    required={Boolean(category)}
+                    error={invalidDate}
+                    helperText={invalidDate ? t("business:cash_invoice_invalid_date") : undefined}
+                    data-testid="invoice-issue-date-input"
+                  />
+                )}
+              />
+            </Grid>
+
+            {cash && (
+              <Grid size={{ xs: 12 }}>
+                <CashExpenseCategoryPicker
+                  id={pickerId}
+                  scope={cash.scope}
+                  selected={category}
+                  onChange={setCashCategory}
+                  onQuickCreate={() => setQuickOpen(true)}
                   disabled={isSubmitting}
-                  data-testid="invoice-path-input"
+                  error={invalidCategory}
+                  helperText={invalidCategory ? t("business:cash_category_inactive") : undefined}
                 />
-              )}
-            />
-          </Grid>}
+                {((currentCategory && initialData) || cashEffect) && (
+                  <Alert severity="info" role="status" sx={{ mt: 1 }}>
+                    {currentCategory && initialData && (
+                      <Typography variant="body2">
+                        {t("business:cash.invoice_current_effect", {
+                          amount: formatCashAmount(String(initialData.total_amount), i18n.language),
+                          date: defaultValues?.issue_date || "—",
+                          category: currentCategory.name,
+                        })}
+                      </Typography>
+                    )}
+                    {cashEffect && <Typography variant="body2">{cashEffect}</Typography>}
+                  </Alert>
+                )}
+              </Grid>
+            )}
+          </Grid>
+        </InvoiceSection>
 
+        {(initialData?.path_storage || canUploadAttachment || !cash?.scope.local) && (
+          <InvoiceSection>
+            <InvoiceSectionTitle>{t("business:invoice_file_label")}</InvoiceSectionTitle>
+            {initialData?.path_storage && (
+              <Box data-testid="invoice-existing-file" sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                {getFileIcon(initialData.path_storage)}
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="body2" sx={{ overflowWrap: "anywhere" }}>
+                    {initialData.path_storage.split("/").pop() || initialData.path_storage}
+                  </Typography>
+                  {!dirtyFields.path_storage && (
+                    <Typography variant="caption" color="text.secondary">
+                      {t("business:cash.invoice_attachment_edit_hint")}
+                    </Typography>
+                  )}
+                </Box>
+              </Box>
+            )}
+            {canUploadAttachment && (
+              <InvoiceAttachmentPicker
+                file={file}
+                onSelect={(selected) => { void handleFileSelection(selected); }}
+                onRemove={handleRemoveFile}
+                disabled={isSubmitting}
+                validating={validatingAttachment}
+                invalid={invalidAttachment}
+              />
+            )}
+            {!cash?.scope.local && <Box>
+              <Controller
+                name="path_storage"
+                control={control}
+                render={({ field }) => (
+                  <TextInput
+                    id="invoice-path-storage"
+                    name={field.name}
+                    label={t("business:invoice_path")}
+                    placeholder="https://storage.nodia.app/invoices/fac-001.pdf"
+                    value={field.value}
+                    onChange={field.onChange}
+                    onBlur={field.onBlur}
+                    error={!!errors.path_storage}
+                    helperText={errors.path_storage?.message}
+                    disabled={isSubmitting}
+                    data-testid="invoice-path-input"
+                  />
+                )}
+              />
+            </Box>}
+          </InvoiceSection>
+        )}
 
+        <Grid container spacing={2}>
           <Grid size={{ xs: 12 }}>
             <Controller
               name="notes"
@@ -671,7 +503,6 @@ export const InvoiceModal: FC<Props> = ({
               />
             </SwitchWrapper>
           </Grid>
-
         </Grid>
       </FormContainer>
     </BaseModal>

@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import { Alert, Box, Button, Checkbox, Chip, FormControlLabel, Stack, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, Button, Checkbox, Chip, FormControlLabel, Stack, Tooltip, Typography, useTheme } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import BaseModal from "../../../../../../../../../components/BaseModal";
 import TextInput from "../../../../../../../../../components/inputs/TextInput";
@@ -10,7 +10,9 @@ import type { ProductEntity, ProductPriceUpdateField, UpdateProductPayload } fro
 import { applyInvoicePriceDivision, invoicePriceDivisionFields, invoiceStockUnitChanged, type InvoiceProvisionalRow } from "../helpers";
 import { InvoiceStockField } from "../InvoiceStockCell";
 import { evaluateInvoiceStock, invoiceStockMultiplier, multiplyInvoiceStockQuantity, stageInvoiceStockMultiplier, type InvoiceStockReview } from "../invoiceStock";
+import { ReviewDialogActions } from "../invoiceReviewDialogStyles";
 import { Actions, Fieldset, Preview } from "./styles";
+import { useProductCommandFocus } from "../../ProductModal/hooks/useProductCommandFocus";
 
 export type InvoiceAdjustments = {
   price?: { divisor: number; fields: readonly ProductPriceUpdateField[]; remember: boolean };
@@ -43,6 +45,10 @@ export default function InvoicePriceDivision(props: Props) {
   const { disabled, onClose } = props;
   const catalog = props.mode === "catalog" ? props.product : undefined;
   const row = props.mode === "catalog" ? undefined : props.row;
+  const { editorial } = useTheme();
+  const editorialCatalog = Boolean(editorial && catalog);
+  const editorialInvoice = Boolean(editorial && row);
+  const DialogActions = editorialInvoice ? ReviewDialogActions : Actions;
   const { t, i18n } = useTranslation(["business", "core"]);
   const formId = useId();
   const rememberHelpId = `${formId}-remember-help`;
@@ -68,6 +74,7 @@ export default function InvoicePriceDivision(props: Props) {
   const [saving, setSaving] = useState(false);
   const submitting = useRef(false);
   const busy = disabled || saving;
+  const rememberFocus = useProductCommandFocus(busy, editorialCatalog);
   const divisor = parseDivisionInput(text);
   const validDivisor = divisor !== null && divisor > 0;
   const proposed = row && validDivisor ? applyInvoicePriceDivision(row, divisor, fields) : null;
@@ -111,6 +118,7 @@ export default function InvoicePriceDivision(props: Props) {
       return;
     }
     submitting.current = true;
+    rememberFocus();
     setSaving(true);
     try {
       await props.onSave({
@@ -133,14 +141,19 @@ export default function InvoicePriceDivision(props: Props) {
   return <BaseModal open size="md" title={t(catalog ? "business:invoice_price_division.catalog_action" : "business:invoice_price_division.action")}
     subtitle={catalog?.name || row?.name || undefined} onClose={() => { if (!submitting.current) onClose(); }}
     disableEscapeKeyDown={saving} showCloseButton={!saving}
-    actions={<Actions>
+    actions={<DialogActions>
       <Button variant="outlined" type="button" disabled={saving} onClick={onClose}>{t("core:cancel")}</Button>
       <Button variant="contained" type="submit" form={formId} loading={saving} disabled={!canSave}>{t("core:save")}</Button>
-    </Actions>}>
+    </DialogActions>}>
     <Box component="form" id={formId} sx={{
       display: "grid", gap: 2, gridTemplateColumns: {
         xs: "minmax(0, 1fr)", sm: stockAvailable ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)",
       },
+      ...((editorialCatalog || editorialInvoice) && {
+        columnGap: 3,
+        "& > *": { minWidth: 0, borderBlockStart: "1px solid", borderColor: "divider", pt: 1.5 },
+        "& input": { fontVariantNumeric: "tabular-nums" },
+      }),
     }} onSubmit={event => {
       event.preventDefault();
       void submit();
@@ -157,6 +170,7 @@ export default function InvoicePriceDivision(props: Props) {
         <Fieldset disabled={busy}>
           <Typography component="legend" variant="body2" sx={{ fontWeight: 600 }}>{t("business:invoice_price_division.fields")}</Typography>
           {priceUpdateFields.map(({ key, label }) => <FormControlLabel key={key} label={t(label)}
+            sx={editorialCatalog || editorialInvoice ? { minHeight: 44, mx: 0 } : undefined}
             control={<Checkbox checked={fields.includes(key)} disabled={busy || !available.includes(key)}
               onChange={(_, checked) => setFields(previous => checked ? [...previous, key] : previous.filter(field => field !== key))}
             />} />)}
@@ -175,7 +189,7 @@ export default function InvoicePriceDivision(props: Props) {
           </Box>)}
         </Preview>}
         {row && <Box>
-          <FormControlLabel label={t("business:invoice_price_division.remember")} sx={{ minHeight: 44 }}
+          <FormControlLabel label={t("business:invoice_price_division.remember")} sx={{ minHeight: 44, ...(editorialInvoice && { mx: 0 }) }}
             control={<Checkbox checked={remember} disabled={busy} onChange={(_, checked) => setRemember(checked)}
               slotProps={{ input: { "aria-describedby": rememberHelpId } }} />} />
           <Typography id={rememberHelpId} variant="body2" color="text.secondary">
@@ -207,7 +221,7 @@ export default function InvoicePriceDivision(props: Props) {
           </Typography>}
         </Box>}
         {row && <Box>
-          <FormControlLabel label={t("business:invoice_stock_multiplier.remember")} sx={{ minHeight: 44 }}
+          <FormControlLabel label={t("business:invoice_stock_multiplier.remember")} sx={{ minHeight: 44, ...(editorialInvoice && { mx: 0 }) }}
             control={<Checkbox checked={rememberStock} disabled={busy}
               onChange={(_, checked) => setRememberStock(checked)}
               slotProps={{ input: { "aria-describedby": stockHelpId } }} />} />

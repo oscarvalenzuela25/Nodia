@@ -35,6 +35,19 @@ Para calificar el candidato Gemini Agentic con el SDK, usar también la
 
 ## Evidencia de ejecución y herramientas
 
+**AI-EDITORIAL-01 · Conversación y recuperación del Plan 125.** Entra por
+`/tools/nodia-ai` como visitante y comprueba el enlace a Login y el fondo
+inerte. Repite con una cuenta sintética `super_admin` y transporte HTTP
+controlado. Prueba carga inicial, historial vacío, vínculo inválido,
+acceso de solo lectura, lectura fallida y reintento. Carga mensajes
+anteriores con teclado y conserva el fragmento visible. Abre el selector
+y Preferencias con un borrador, vuelve al chat y comprueba foco, texto y
+selección. Inspecciona una consulta, un informe, un artefacto, una propuesta
+y un recibo. Reabre un resultado incierto y consulta el mismo turno.
+Registra estado, acceso y despachos. El esperado es cero despachos.
+Ejecuta en móvil y escritorio, en claro y oscuro, con ES y EN.
+[Evidencia](../evidence/nodia-client-editorial-nodia-ai-20261225.md).
+
 **AI-16 · Consultas entre productos con `super_admin`.** Pedir los datos
 desde el chat por nombre o período, repetir las variantes con cada
 selección Agentic disponible y contrastar el recibo con el módulo de origen.

@@ -191,7 +191,7 @@ export default function ReviewEvidenceDialog({
               name="included"
               render={({ field }) => (
                 <Stack spacing={0.5}>
-                  {facts.map((fact) => (
+                  {facts.map((fact, index) => (
                     <FormControlLabel
                       key={fact.id}
                       disabled={saving}
@@ -205,6 +205,7 @@ export default function ReviewEvidenceDialog({
                       label={fact.text}
                       control={
                         <Checkbox
+                          autoFocus={index === 0}
                           checked={field.value.includes(fact.id)}
                           onChange={(_, checked) =>
                             field.onChange(

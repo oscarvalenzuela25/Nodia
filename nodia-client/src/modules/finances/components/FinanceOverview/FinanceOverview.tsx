@@ -1,5 +1,5 @@
-import { useId } from "react";
-import { Alert, Button, Chip, LinearProgress, Typography } from "@mui/material";
+import { useEffect, useId, useRef } from "react";
+import { Alert, Button, LinearProgress, Typography } from "@mui/material";
 import ArrowForwardOutlinedIcon from "@mui/icons-material/ArrowForwardOutlined";
 import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
@@ -19,6 +19,7 @@ import {
   MetricHighlight,
   MetricLabel,
   MetricList,
+  MetricLoading,
   MetricPair,
   MetricPanel,
   MetricValue,
@@ -40,21 +41,98 @@ const FinanceOverview = ({ query, onQueryChange, onViewMovements }: Props) => {
   const financeBusy = useFinanceBusy();
   const disabled = financeBusy || overview.isLoading || overview.isFetching;
   const data = overview.data;
+  const heading = useRef<HTMLHeadingElement>(null);
+  const retryOrigin = useRef<HTMLButtonElement | null>(null);
+  useEffect(() => {
+    const origin = retryOrigin.current;
+    if (!origin || overview.isFetching || overview.isError || !data) return;
+    retryOrigin.current = null;
+    const doc = origin.ownerDocument;
+    if (doc.activeElement === origin || doc.activeElement === doc.body) heading.current?.focus();
+  }, [data, overview.isError, overview.isFetching]);
   const money = (value?: string) =>
     value === undefined ? "—" : formatFinanceAmount(value, i18n.language);
   const renderCounts = (counts: Record<string, number | undefined>) => (
     <CountsRow>
       {Object.entries(counts).map(([key, value]) => (
-        <Chip
-          key={key}
-          size="small"
-          label={t("finance:overview.count_item", {
+        <li key={key}>
+          {t("finance:overview.count_item", {
             label: t(`finance:overview.${key}`),
             value: value ?? "—",
           })}
-        />
+        </li>
       ))}
     </CountsRow>
+  );
+
+  const metrics = (
+    <MetricGrid>
+      {overview.isFetching && !overview.isLoading && (
+        <LinearProgress
+          aria-label={t("finance:overview.refreshing")}
+          sx={{ position: "absolute", insetInline: 0, top: -5, height: 2 }}
+        />
+      )}
+      <MetricPanel aria-labelledby={movementsHeadingId}>
+        <PanelHeading ref={data ? heading : undefined} id={movementsHeadingId} variant="h2" tabIndex={-1}>
+          {t("finance:overview.filtered_movements")}
+        </PanelHeading>
+        <Typography variant="body2" color="text.secondary">
+          {t("finance:overview.scope")}
+        </Typography>
+        <MetricList>
+          <MetricHighlight>
+            <MetricLabel>{t("finance:overview.net")}</MetricLabel>
+            <MetricValue data-testid="finance-metric-net">
+              {money(data?.totals.net_amount)}
+            </MetricValue>
+          </MetricHighlight>
+          <MetricPair>
+            <MetricLabel>{t("finance:overview.income")}</MetricLabel>
+            <MetricValue data-testid="finance-metric-income">
+              {money(data?.totals.income_amount)}
+            </MetricValue>
+          </MetricPair>
+          <MetricPair>
+            <MetricLabel>{t("finance:overview.expense")}</MetricLabel>
+            <MetricValue data-testid="finance-metric-expense">
+              {money(data?.totals.expense_amount)}
+            </MetricValue>
+          </MetricPair>
+        </MetricList>
+        {renderCounts({
+          movement_count: data?.totals.movement_count,
+          pending_count: data?.totals.pending_count,
+          cancelled_count: data?.totals.cancelled_count,
+        })}
+      </MetricPanel>
+      <MetricPanel aria-labelledby={balancesHeadingId}>
+        <PanelHeading id={balancesHeadingId} variant="h2">
+          {t("finance:overview.obligation_balances")}
+        </PanelHeading>
+        <Typography variant="body2" color="text.secondary">
+          {t("finance:overview.balance_scope")}
+        </Typography>
+        <MetricList>
+          <MetricPair>
+            <MetricLabel>{t("finance:overview.loan_remaining")}</MetricLabel>
+            <MetricValue data-testid="finance-metric-loan_remaining">
+              {money(data?.obligations.loan_remaining_amount)}
+            </MetricValue>
+          </MetricPair>
+          <MetricPair>
+            <MetricLabel>{t("finance:overview.debt_remaining")}</MetricLabel>
+            <MetricValue data-testid="finance-metric-debt_remaining">
+              {money(data?.obligations.debt_remaining_amount)}
+            </MetricValue>
+          </MetricPair>
+        </MetricList>
+        {renderCounts({
+          loans_count: data?.counts.loans,
+          debts_count: data?.counts.debts,
+        })}
+      </MetricPanel>
+    </MetricGrid>
   );
 
   return (
@@ -71,7 +149,10 @@ const FinanceOverview = ({ query, onQueryChange, onViewMovements }: Props) => {
           action={
             <Button
               color="inherit"
-              onClick={() => void overview.refetch()}
+              onClick={(event) => {
+                retryOrigin.current = event.currentTarget;
+                void overview.refetch();
+              }}
               disabled={disabled}
             >
               {t("finance:retry")}
@@ -82,74 +163,11 @@ const FinanceOverview = ({ query, onQueryChange, onViewMovements }: Props) => {
         </Alert>
       )}
       {(data || overview.isLoading) && (
-        <Skeleton loading={overview.isLoading && !data}>
-          <MetricGrid>
-            {overview.isFetching && !overview.isLoading && (
-              <LinearProgress
-                aria-label={t("finance:overview.refreshing")}
-                sx={{ position: "absolute", insetInline: 0, top: -5, height: 2 }}
-              />
-            )}
-            <MetricPanel aria-labelledby={movementsHeadingId}>
-              <PanelHeading id={movementsHeadingId} variant="h2">
-                {t("finance:overview.filtered_movements")}
-              </PanelHeading>
-              <Typography variant="body2" color="text.secondary">
-                {t("finance:overview.scope")}
-              </Typography>
-              <MetricList>
-                <MetricHighlight>
-                  <MetricLabel>{t("finance:overview.net")}</MetricLabel>
-                  <MetricValue data-testid="finance-metric-net">
-                    {money(data?.totals.net_amount)}
-                  </MetricValue>
-                </MetricHighlight>
-                <MetricPair>
-                  <MetricLabel>{t("finance:overview.income")}</MetricLabel>
-                  <MetricValue data-testid="finance-metric-income">
-                    {money(data?.totals.income_amount)}
-                  </MetricValue>
-                </MetricPair>
-                <MetricPair>
-                  <MetricLabel>{t("finance:overview.expense")}</MetricLabel>
-                  <MetricValue data-testid="finance-metric-expense">
-                    {money(data?.totals.expense_amount)}
-                  </MetricValue>
-                </MetricPair>
-              </MetricList>
-              {renderCounts({
-                movement_count: data?.totals.movement_count,
-                pending_count: data?.totals.pending_count,
-                cancelled_count: data?.totals.cancelled_count,
-              })}
-            </MetricPanel>
-            <MetricPanel aria-labelledby={balancesHeadingId}>
-              <PanelHeading id={balancesHeadingId} variant="h2">
-                {t("finance:overview.obligation_balances")}
-              </PanelHeading>
-              <Typography variant="body2" color="text.secondary">
-                {t("finance:overview.balance_scope")}
-              </Typography>
-              <MetricList>
-                <MetricPair>
-                  <MetricLabel>{t("finance:overview.loan_remaining")}</MetricLabel>
-                  <MetricValue data-testid="finance-metric-loan_remaining">
-                    {money(data?.obligations.loan_remaining_amount)}
-                  </MetricValue>
-                </MetricPair>
-                <MetricPair>
-                  <MetricLabel>{t("finance:overview.debt_remaining")}</MetricLabel>
-                  <MetricValue data-testid="finance-metric-debt_remaining">
-                    {money(data?.obligations.debt_remaining_amount)}
-                  </MetricValue>
-                </MetricPair>
-              </MetricList>
-              {renderCounts({
-                loans_count: data?.counts.loans,
-                debts_count: data?.counts.debts,
-              })}
-            </MetricPanel>
-          </MetricGrid>
+        <Skeleton
+          loading={overview.isLoading && !data}
+          fallback={<MetricLoading aria-hidden="true">{metrics}</MetricLoading>}
+        >
+          {metrics}
         </Skeleton>
       )}
       <FinanceResourceTab

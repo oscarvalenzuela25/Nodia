@@ -22,11 +22,19 @@ const response = (value = sale, total = 51, page = 1, totalAmount?: string): Sal
 });
 const t = (key: string) => i18n.t(key);
 const saleDetails = () => screen.findByRole("button", { name: t("business:pos.open_sale") });
+const triggerId = (entry: Sale) => `sales-records-${entry.business_id}-open-${entry.record_payment?.id ?? entry.id}`;
+const closeViews = new Set<() => Promise<void>>();
 function setup(businessId = "business-a") {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false, gcTime: 0 } } });
   const wrapper = ({ children }: PropsWithChildren) => <QueryClientProvider client={client}><LocalizationProvider dateAdapter={AdapterDayjs}>{children}</LocalizationProvider></QueryClientProvider>;
   const onOpen = vi.fn();
-  return { ...render(<SalesRecords businessId={businessId} onOpen={onOpen} />, { wrapper }), onOpen };
+  const view = render(<SalesRecords businessId={businessId} onOpen={onOpen} />, { wrapper });
+  closeViews.add(async () => {
+    view.unmount();
+    await client.cancelQueries();
+    client.clear();
+  });
+  return { ...view, onOpen };
 }
 const openFilter = async (user: ReturnType<typeof userEvent.setup>) => {
   await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -42,7 +50,11 @@ const chooseStatus = async (user: ReturnType<typeof userEvent.setup>, dialog: HT
 };
 
 describe("SalesRecords applied filters and scoped reads", () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(async () => {
+    for (const close of closeViews) await close();
+    closeViews.clear();
+    vi.restoreAllMocks();
+  });
   beforeEach(() => {
     vi.clearAllMocks();
     useAuthStore.setState({ user: { id: "actor-a", name: "Synthetic actor" }, token: "synthetic-session", expiresAt: Date.now() + 60000, sessionStatus: "authenticated" });
@@ -50,7 +62,7 @@ describe("SalesRecords applied filters and scoped reads", () => {
   });
   it("preserves mobile filters, the server page and the exact detail identity while resizing across599/600", async () => {
     const viewport = mobileViewport(390), view = setup(), user = userEvent.setup();
-    await screen.findByRole("article", { name: sale.id });
+    expect(await screen.findByRole("article")).toHaveAccessibleName(new RegExp(t("business:pos.payment_other")));
     const dialog = await openFilter(user); await chooseStatus(user, dialog, "completed");
     await filterAction(user, dialog, "core:filter_action");
     await waitFor(() => expect(vi.mocked(getSales).mock.lastCall?.[1].status).toBe("completed"));
@@ -61,10 +73,12 @@ describe("SalesRecords applied filters and scoped reads", () => {
     for (const width of [320, 430, 599, 600, 390]) {
       act(() => viewport.resize(width));
       expect(Boolean(screen.queryByRole("table"))).toBe(width >= 600);
+      expect(screen.getByRole("button", { name: t("business:pos.open_sale") })).toHaveAttribute("id", triggerId(sale));
       expect(screen.getByText(i18n.t("business:filter_chips_status", { value: t("business:pos.status_completed") }))).toBeInTheDocument();
     }
     expect(getSales).toHaveBeenCalledTimes(reads);
-    await user.click(screen.getByRole("button", { name: t("business:pos.open_sale") })); expect(view.onOpen).toHaveBeenCalledExactlyOnceWith(sale);
+    await user.click(await saleDetails());
+    expect(view.onOpen).toHaveBeenCalledExactlyOnceWith(sale, triggerId(sale));
     const reopened = await openFilter(user);
     expect(within(reopened).getByRole("button", { name: t("business:pos.sale_status") })).toHaveTextContent(t("business:pos.status_completed"));
     expect(vi.mocked(getSales).mock.lastCall?.[1]).toMatchObject({ page: 2, limit: 25, status: "completed" });
@@ -110,6 +124,7 @@ describe("SalesRecords applied filters and scoped reads", () => {
     await waitFor(() => expect(vi.mocked(getSales).mock.lastCall?.[1].status).toBe("completed"));
     await user.click(screen.getAllByTestId("filter-chip-action")[0]);
     await waitFor(() => expect(vi.mocked(getSales).mock.lastCall?.[1]).toEqual({ page: 1, limit: 25, search: undefined, from: "2026-10-01T03:00:00Z", to_exclusive: "2026-10-02T03:00:00Z" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: t("core:open_filters") })).toHaveFocus());
   });
   it("never exposes a late previous-business result as the new business's rows", async () => {
     let resolveA!: (value: SalesResponse) => void;
@@ -121,7 +136,7 @@ describe("SalesRecords applied filters and scoped reads", () => {
     await act(async () => { resolveA(response()); });
     expect(screen.queryByText(t("business:pos.payment_other"))).not.toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: t("business:pos.open_sale") }));
-    expect(view.onOpen).toHaveBeenCalledWith(b);
+    expect(view.onOpen).toHaveBeenCalledWith(b, triggerId(b));
   });
   it("does not reuse the previous actor's rows or filters across a session change", async () => {
     const view = setup(); await screen.findByText(t("business:pos.payment_other"));
@@ -133,18 +148,21 @@ describe("SalesRecords applied filters and scoped reads", () => {
     await act(async () => { resolveB(response(other)); });
     expect(await screen.findByText(t("business:pos.payment_bank_transfer"))).toBeInTheDocument();
     await userEvent.setup().click(await saleDetails());
-    expect(view.onOpen).toHaveBeenCalledWith(other);
+    expect(view.onOpen).toHaveBeenCalledWith(other, triggerId(other));
   });
   it("keeps historical detail actions and can retry a failed list read without changing its parameters", async () => {
     vi.mocked(getSales).mockRejectedValueOnce(new Error("Synthetic failure")).mockResolvedValueOnce(response());
     const view = setup(); expect(await screen.findByText(t("core:server_error_alert"))).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole("button", { name: t("core:retry") }));
+    const retry = screen.getByRole("button", { name: t("core:retry") });
+    retry.focus();
+    await userEvent.setup().keyboard("{Enter}");
     await saleDetails();
+    await waitFor(() => expect(screen.getByRole("textbox", { name: t("business:pos.sales_search_label") })).toHaveFocus());
     expect(screen.queryByText(t("business:pos.filtered_total"))).not.toBeInTheDocument();
     expect(vi.mocked(getSales).mock.calls[1]).toEqual(vi.mocked(getSales).mock.calls[0]);
     expect(screen.getByText(t("business:pos.payment_other"))).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole("button", { name: t("business:pos.open_sale") }));
-    expect(view.onOpen).toHaveBeenCalledWith(sale);
+    expect(view.onOpen).toHaveBeenCalledWith(sale, triggerId(sale));
   });
   it("does not request a list without both actor and business identity", () => {
     const view = setup("");
@@ -164,6 +182,62 @@ describe("SalesRecords applied filters and scoped reads", () => {
     await screen.findByText(t("business:pos.sales_empty"));
     await waitFor(() => expect(vi.mocked(getSales).mock.calls.map(([, params]) => params.page)).toEqual([1, 2, 1]));
     expect(screen.getByRole("button", { name: t("core:pagination.page_previous") })).toBeDisabled();
+  });
+
+  it.each([390, 1440])("retains keyboard pagination focus on the available arrow at %i px", async (width) => {
+    mobileViewport(width);
+    const user = userEvent.setup();
+    let resolveLastPage!: (value: SalesResponse) => void;
+    vi.mocked(getSales).mockImplementation(async (_businessId, { page }) =>
+      page === 2 ? new Promise(resolve => { resolveLastPage = resolve; }) : response(sale, 26, page));
+    setup();
+    await saleDetails();
+    if (width === 1440) {
+      expect(screen.getByRole("region", { name: t("business:pos.sales_results") })).toHaveAttribute("tabindex", "0");
+    }
+    const next = screen.getByRole("button", { name: t("core:pagination.page_next") });
+    const previous = screen.getByRole("button", { name: t("core:pagination.page_previous") });
+    const pagination = screen.getByRole("group", { name: t("business:pos.sales_pagination") });
+    next.focus();
+    await user.keyboard("{Enter>}");
+    await waitFor(() => expect(vi.mocked(getSales).mock.lastCall?.[1].page).toBe(2));
+    expect(next).toBeDisabled();
+    expect(previous).toBeDisabled();
+    expect(pagination).toHaveFocus();
+    expect(pagination).toHaveAttribute("aria-busy", "true");
+    await act(async () => { resolveLastPage(response(sale, 26, 2)); });
+    await user.keyboard("{/Enter}");
+    await waitFor(() => expect(previous).toHaveFocus());
+
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(next).toHaveFocus());
+    expect(previous).toBeDisabled();
+  });
+
+  it("does not take back pagination focus when the user moves on during the read", async () => {
+    let resolveLastPage!: (value: SalesResponse) => void;
+    vi.mocked(getSales).mockImplementation(async (_businessId, { page }) =>
+      page === 2 ? new Promise(resolve => { resolveLastPage = resolve; }) : response(sale, 26, page));
+    const user = userEvent.setup();
+    setup();
+    await saleDetails();
+    const next = screen.getByRole("button", { name: t("core:pagination.page_next") });
+    const previous = screen.getByRole("button", { name: t("core:pagination.page_previous") });
+    const outside = document.createElement("button");
+    outside.textContent = "Outside history";
+    document.body.append(outside);
+    try {
+      next.focus();
+      await user.keyboard("{Enter}");
+      await waitFor(() => expect(next).toBeDisabled());
+      await user.tab();
+      expect(outside).toHaveFocus();
+      await act(async () => { resolveLastPage(response(sale, 26, 2)); });
+      await waitFor(() => expect(previous).toBeEnabled());
+      expect(outside).toHaveFocus();
+    } finally {
+      outside.remove();
+    }
   });
   it("applies the payment predicate from Filter and scopes the server aggregate to the applied criteria", async () => {
     const historical = { ...sale, payment_method: "debit_card" } satisfies Sale;
@@ -204,7 +278,7 @@ describe("SalesRecords applied filters and scoped reads", () => {
     expect(table.getByRole("cell", { name: formatClp("13900", i18n.language) })).toBeInTheDocument();
     expect(table.queryByText(formatClp("18900", i18n.language))).not.toBeInTheDocument();
     await user.click(await saleDetails());
-    expect(view.onOpen).toHaveBeenCalledWith(split);
+    expect(view.onOpen).toHaveBeenCalledWith(split, triggerId(split));
     await user.click(screen.getByRole("button", { name: i18n.t("core:remove_filter", { label: chipLabel }) }));
     await waitFor(() => expect(vi.mocked(getSales).mock.lastCall?.[1]).toEqual({ page: 1, limit: 25, search: undefined }));
   });

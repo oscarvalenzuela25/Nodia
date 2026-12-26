@@ -127,7 +127,10 @@ export function useNodiaAiConversation(id: string | null) {
       return run?.state === "unknown" && run.selection.mode === "agentic" ? 5000 : false;
     },
   });
-  const completedRead = useSyncExternalStore(listener => client.getQueryCache().subscribe(listener), () => {
+  // An authorized GET updates the detail query. Ignore unrelated cache registrations during render.
+  const completedRead = useSyncExternalStore(listener => client.getQueryCache().subscribe(event => {
+    if (event.type === "updated" && event.query.queryHash === scopeKey) listener();
+  }), () => {
     const current = client.getQueryCache().get(scopeKey);
     return current ? completedDetailReads.get(current) ?? 0 : 0;
   }, () => 0);

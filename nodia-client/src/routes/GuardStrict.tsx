@@ -3,7 +3,7 @@ import { Box, Button, LinearProgress } from "@mui/material";
 import { Navigate, useLocation } from "react-router";
 import { useTranslation } from "react-i18next";
 import useRetainedSessionView from "../providers/hooks/useRetainedSessionView";
-import { useAuthorizationContext } from "../services/authorizationService";
+import { InvalidAuthorizationContextError, useAuthorizationContext } from "../services/authorizationService";
 import { canAccessModule } from "../store/generalSettings/helpers";
 import RouteLoader from "../components/RouteLoader";
 import { GuardNotice } from "./styles";
@@ -60,6 +60,7 @@ export default function GuardStrict({ children, modulePath }: Props) {
   );
 
   if (!context.data) {
+    if (context.error instanceof InvalidAuthorizationContextError) return <Navigate to="/" replace />;
     if (hasContextError) return error;
     return <RouteLoader appearance="access" messageKey="auth:checking_module" />;
   }

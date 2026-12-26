@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { Chip } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import BlockOutlinedIcon from "@mui/icons-material/BlockOutlined";
@@ -63,16 +62,17 @@ export default function FinanceRecordCard({
   return (
     <MobileRecordCard
       title={record.name}
-      status={
-        <Chip
-          size="small"
-          color={record.is_active ? "success" : "default"}
-          label={t(record.is_active ? "finance:active" : "finance:inactive")}
-        />
-      }
-      fields={fields}
+      status={<>{t(record.is_active ? "finance:active" : "finance:inactive")}</>}
+      fields={fields.map((field) => field.key === "remaining" && actions.paymentAction ? {
+        ...field,
+        value: <>{field.value}{actions.paymentAction}</>,
+      } : field)}
       actions={items}
+      actionsTrigger={actions.trigger}
       disabled={actions.disabled}
+      sx={{
+        "& dl > :first-of-type dd": { fontWeight: 650 },
+      }}
     />
   );
 }

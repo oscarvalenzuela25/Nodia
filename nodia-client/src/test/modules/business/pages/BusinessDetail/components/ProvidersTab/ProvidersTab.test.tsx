@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -10,6 +10,7 @@ import { sileo } from "sileo";
 import useAuthStore from "../../../../../../../store/authStore";
 import i18n from "../../../../../../../translate";
 import * as contactsLoader from "../../../../../../../modules/business/pages/BusinessDetail/components/ProvidersTab/loadProviderContacts";
+import * as contactsModule from "../../../../../../../modules/business/pages/BusinessDetail/components/ProvidersTab/components/ProviderContacts";
 import * as contactServices from "../../../../../../../modules/business/pages/BusinessDetail/components/ProvidersTab/components/ProviderContacts/infrastructure/services";
 
 vi.mock("../../../../../../../modules/business/pages/BusinessDetail/components/ProvidersTab/components/ProviderContacts/infrastructure/services", () => ({
@@ -86,8 +87,10 @@ const createTestQueryClient = () =>
     },
   });
 
+let currentClient: QueryClient | undefined;
 const renderWithClient = (ui: ReactElement) => {
   const queryClient = createTestQueryClient();
+  currentClient = queryClient;
   return render(
     <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
   );
@@ -98,13 +101,20 @@ const mockMobile = () => vi.spyOn(window, "matchMedia").mockImplementation((quer
   matches: query.includes("599.95"), media: query, onchange: null,
   addListener: vi.fn(), removeListener: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn(), dispatchEvent: vi.fn(),
 }));
-afterEach(() => vi.restoreAllMocks());
+afterEach(async () => {
+  cleanup();
+  await currentClient?.cancelQueries();
+  currentClient?.clear();
+  currentClient = undefined;
+  vi.restoreAllMocks();
+});
 
 describe("ProvidersTab Component", () => {
   const user = userEvent.setup();
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(contactsLoader, "loadProviderContacts").mockResolvedValue(contactsModule);
     useAuthStore.setState({ token: "test-jwt", user: { id: "42", name: "Oscar Valenzuela" },
       sessionVersion: 0, sessionStatus: "authenticated", isRefreshing: false, expiresAt: Date.now() + 3600000 });
     vi.mocked(contactServices.getContacts).mockResolvedValue({ data: [], meta: { page: 1, limit: 25, total_items: 0, total_pages: 0 } });
@@ -140,16 +150,23 @@ describe("ProvidersTab Component", () => {
   });
 
   it("opens only the selected provider's contacts on demand and returns to the provider list", async () => {
+    let resolveContacts!: (module: typeof contactsModule) => void;
+    const load = vi.mocked(contactsLoader.loadProviderContacts);
+    load.mockImplementationOnce(() => new Promise((resolve) => { resolveContacts = resolve; }));
     renderWithClient(<ProvidersTab businessId="biz-123" />);
     await screen.findByText("Lácteos del Sur");
+    expect(load).not.toHaveBeenCalled();
     expect(contactServices.getContacts).not.toHaveBeenCalled();
     await user.click(screen.getByTestId("provider-contacts-prov-102"));
-    // The first intent loads and transforms the real lazy contacts module;
-    // allow its cold import under parallel suite load without preloading it.
-    await screen.findByText("Contactos de Envases Modernos", {}, { timeout: 5000 });
+    expect(load).toHaveBeenCalledOnce();
+    expect(contactServices.getContacts).not.toHaveBeenCalled();
+    // Keep the actual chunk download and retry in browser QA.
+    resolveContacts(contactsModule);
+    await screen.findByRole("heading", { name: "Contactos de Envases Modernos" });
     expect(contactServices.getContacts).toHaveBeenCalledWith("prov-102", expect.objectContaining({ page: 1, limit: 25 }), expect.any(AbortSignal));
     await user.click(screen.getByRole("button", { name: "Volver a proveedores" }));
     expect(screen.getByText("Lácteos del Sur")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId("provider-contacts-prov-102")).toHaveFocus());
   });
 
   // Deliberately keep the server-shaped numeric ID: this regression protects
@@ -187,7 +204,7 @@ describe("ProvidersTab Component", () => {
     await createProviderThroughForm();
     expect(contactServices.getContacts).not.toHaveBeenCalled();
     await user.click(screen.getByTestId("provider-contacts-101"));
-    await screen.findByText("Contactos de Proveedor Nuevo", {}, { timeout: 5000 });
+    await screen.findByRole("heading", { name: "Contactos de Proveedor Nuevo" });
     expect(await screen.findByText("Este proveedor aún no tiene contactos")).toBeInTheDocument();
     expect(contactServices.getContacts).toHaveBeenCalledWith(101, expect.objectContaining({ page: 1, limit: 25 }), expect.any(AbortSignal));
     expect(businessServices.createProvider).toHaveBeenCalledOnce();
@@ -195,12 +212,14 @@ describe("ProvidersTab Component", () => {
 
   it("keeps the provider list and search after a contacts chunk failure, then retries without recreating the supplier", async () => {
     await createProviderThroughForm();
+    await waitFor(() => expect(screen.getByTestId("manage-providers-btn")).toHaveFocus());
     const search = screen.getByPlaceholderText("Buscar proveedores por nombre o ID...");
-    await user.type(search, "Proveedor");
+    await user.click(search);
+    await user.paste("Proveedor");
     await waitFor(() => expect(businessServices.getProviders).toHaveBeenLastCalledWith(expect.objectContaining({
       q: expect.objectContaining({ search: "Proveedor" }),
     })));
-    const opening = vi.spyOn(contactsLoader, "loadProviderContacts").mockRejectedValueOnce(new Error("synthetic chunk 404"));
+    const opening = vi.mocked(contactsLoader.loadProviderContacts).mockRejectedValueOnce(new Error("synthetic chunk 404"));
     await user.click(screen.getByTestId("provider-contacts-101"));
     expect(await screen.findByRole("alert")).toHaveTextContent(i18n.t("provider_contacts:load_error"));
     expect(screen.getByRole("table")).toBeInTheDocument();
@@ -210,7 +229,7 @@ describe("ProvidersTab Component", () => {
     expect(screen.queryByText("Contactos de Proveedor Nuevo")).not.toBeInTheDocument();
     expect(sileo.error).toHaveBeenCalledExactlyOnceWith({ title: i18n.t("provider_contacts:load_error") });
     await user.click(screen.getByRole("button", { name: "Reintentar" }));
-    await screen.findByText("Contactos de Proveedor Nuevo", {}, { timeout: 5000 });
+    await screen.findByRole("heading", { name: "Contactos de Proveedor Nuevo" });
     expect(await screen.findByText("Este proveedor aún no tiene contactos")).toBeInTheDocument();
     expect(contactServices.getContacts).toHaveBeenCalledWith(101, expect.objectContaining({ page: 1, limit: 25 }), expect.any(AbortSignal));
     expect(opening).toHaveBeenCalledTimes(2);
@@ -218,7 +237,7 @@ describe("ProvidersTab Component", () => {
     expect(sileo.error).toHaveBeenCalledOnce();
   });
 
-  it("renders table with ID, Name, Tax, Fields, Status, and Actions columns", async () => {
+  it("puts activity beside the provider name and preserves tax and invoice mappings", async () => {
     renderWithClient(<ProvidersTab businessId="biz-123" />);
 
     await waitFor(() => {
@@ -230,8 +249,9 @@ describe("ProvidersTab Component", () => {
     expect(screen.getByText("Nombre de Empresa / Proveedor")).toBeInTheDocument();
     expect(screen.getByText("Impuesto (%)")).toBeInTheDocument();
     expect(screen.getByText("Campos / Información")).toBeInTheDocument();
-    expect(screen.getByText("Estado")).toBeInTheDocument();
     expect(screen.getByText("Acciones")).toBeInTheDocument();
+    const identity = within(screen.getByTestId("provider-row-prov-101")).getByRole("heading", { name: "Lácteos del Sur" }).closest("td");
+    expect(identity).toHaveTextContent("Activo");
 
     // Provider 1: has ID, tax chip, and 5 structured lines
     expect(screen.getByText("prov-101")).toBeInTheDocument();
@@ -321,6 +341,20 @@ describe("ProvidersTab Component", () => {
         is_active: false,
       });
     });
+  });
+
+  it("returns focus to the provider actions after cancelling activity with Escape", async () => {
+    renderWithClient(<ProvidersTab businessId="biz-123" />);
+    const actions = await screen.findByTestId("provider-actions-btn-prov-101");
+    await user.click(actions);
+    await user.click(screen.getByTestId("menu-item-toggle-provider"));
+    expect(await screen.findByRole("dialog")).toBeVisible();
+
+    await user.keyboard("{Escape}");
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(actions).toHaveFocus();
+    expect(businessServices.updateProvider).not.toHaveBeenCalled();
   });
 
   it("loads the current alarm and retries clearing it without losing the draft after a failed edit", async () => {

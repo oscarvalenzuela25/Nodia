@@ -1,5 +1,6 @@
-import { type MouseEvent, useEffect, useId, useRef, useState } from "react";
+import { type MouseEvent, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { Alert, Box, Button, IconButton, LinearProgress, ListItemIcon, ListItemText, Menu, MenuItem, Stack, Typography } from "@mui/material";
+import { ThemeProvider, useTheme, type Theme } from "@mui/material/styles";
 import ArrowBackOutlined from "@mui/icons-material/ArrowBackOutlined";
 import CalculateOutlined from "@mui/icons-material/CalculateOutlined";
 import CategoryOutlined from "@mui/icons-material/CategoryOutlined";
@@ -14,6 +15,8 @@ import { Link, useParams } from "react-router";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
 import { HeaderCardSkeleton, KpiCardSkeleton } from "../../../../components/skeletons";
 import useAuth from "../../../../hooks/useAuth";
+import EditorialThemeProvider from "../../../../providers/EditorialThemeProvider";
+import { clientEditorialTypography } from "../../../../theme/editorialTypography";
 import { useProductDetailReturn } from "../../infrastructure/productDetailNavigation";
 import type { UpdateProductPayload } from "../../infrastructure/types";
 import { useUpdateProduct } from "../../infrastructure/useServices";
@@ -21,23 +24,25 @@ import PriceRuleEditor from "../BusinessDetail/components/ProductsTab/components
 import ProductHistoryDrawer from "../BusinessDetail/components/ProductsTab/components/ProductHistoryDrawer";
 import InvoicePriceDivision from "../BusinessDetail/components/ProductsTab/components/ProductInvoiceImport/InvoicePriceDivision";
 import CategoryAssignmentEntry from "./CategoryAssignmentEntry";
-import { ProductDetailPanels } from "./ProductDetailPanels";
+import { ProductDetailPanels, ProductDetailStatus } from "./ProductDetailPanels";
 import { ProductDetailEditor } from "./ProductDetailEditor";
 import { ProductDetailRecovery } from "./ProductDetailRecovery";
 import { ProductGallery, ProductGalleryDialog } from "./ProductGallery";
 import { useProductDetailSave } from "./infrastructure/detailSave";
 import { productDetailTarget, type ProductDetailData } from "./infrastructure/services";
 import { type ProductDetailScope, useProductDetail } from "./infrastructure/useServices";
-import { DetailLayout, Header, HeaderActions, SummaryGrid } from "./styles";
+import { detailErrorAlertSx, DetailLayout, DetailTitle, Header, HeaderActions, SummaryGrid } from "./styles";
 
 type Action = "history" | "division" | "priceRule" | "activity" | "cover" | "categories";
 type Overlay = { action: Action; snapshot: ProductDetailData };
 
-function ProductDetailWorkspace({ data, scope, busy, onReload }: {
+function ProductDetailWorkspace({ data, scope, busy, onReload, title, legacyTheme }: {
   data: ProductDetailData;
   scope: ProductDetailScope;
   busy: boolean;
   onReload: () => Promise<ProductDetailData | null>;
+  title: RefObject<HTMLHeadingElement | null>;
+  legacyTheme: Theme;
 }) {
   const { t } = useTranslation(["business", "product"]);
   const update = useUpdateProduct();
@@ -47,8 +52,11 @@ function ProductDetailWorkspace({ data, scope, busy, onReload }: {
   const [selection, setSelection] = useState<string | null>(null);
   const selectedIndex = Math.max(0, images.findIndex(image => image.id === selection));
   const selected = images[selectedIndex];
+  const workspace = useRef<HTMLDivElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
-  const restoreEditFocus = useRef(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const overlayTrigger = useRef<HTMLButtonElement | null>(null);
+  const restoreFocus = useRef<"edit" | "overlay" | null>(null);
   const [overlay, setOverlay] = useState<Overlay | null>(null);
   const [anchor, setAnchor] = useState<HTMLButtonElement | null>(null);
   const menuAction = useRef<Overlay | null>(null);
@@ -56,17 +64,34 @@ function ProductDetailWorkspace({ data, scope, busy, onReload }: {
   const triggerId = useId();
   const isBusy = busy || update.isPending || save.isPending;
   const onRefresh = async () => Boolean(await onReload());
-  useEffect(() => {
-    if (!editing && !isBusy && restoreEditFocus.current) {
-      restoreEditFocus.current = false;
-      editButton.current?.focus();
-    }
-  }, [editing, isBusy]);
 
-  const openAction = (action: Action) => setOverlay({ action, snapshot: data });
-  const closeAction = () => setOverlay(null);
+  useEffect(() => {
+    if (editing || overlay || isBusy || !restoreFocus.current) return;
+    const frame = requestAnimationFrame(() => {
+      const origin = restoreFocus.current === "edit" ? editButton.current : overlayTrigger.current;
+      restoreFocus.current = null;
+      overlayTrigger.current = null;
+      const doc = workspace.current?.ownerDocument;
+      const focused = doc?.activeElement;
+      if (focused && focused !== doc?.body && !workspace.current?.contains(focused) &&
+          !focused.closest('[role="dialog"]')) return;
+      if (origin?.isConnected && !origin.disabled) origin.focus({ preventScroll: true });
+      else title.current?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [editing, overlay, isBusy, title]);
+
+  const openCover = (event: MouseEvent<HTMLButtonElement>) => {
+    overlayTrigger.current = event.currentTarget;
+    setOverlay({ action: "cover", snapshot: data });
+  };
+  const closeAction = () => {
+    restoreFocus.current = "overlay";
+    setOverlay(null);
+  };
   const openMenu = (event: MouseEvent<HTMLButtonElement>) => setAnchor(event.currentTarget);
   const selectAction = (action: Action) => {
+    overlayTrigger.current = menuButton.current;
     menuAction.current = { action, snapshot: data };
     setAnchor(null);
   };
@@ -84,14 +109,14 @@ function ProductDetailWorkspace({ data, scope, busy, onReload }: {
   if (save.issue === "denied") return <Alert severity="info">{t("product:detail.unavailable")}</Alert>;
   if (editing) return <ProductDetailEditor
     data={data} scope={scope} busy={busy} save={save} onReload={onReload}
-    onExit={() => { restoreEditFocus.current = true; setEditing(false); }}
+    onExit={() => { restoreFocus.current = "edit"; setEditing(false); }}
   />;
 
-  return <Stack spacing={3} useFlexGap sx={{ position: "relative", minWidth: 0 }}>
+  return <Stack ref={workspace} spacing={3} useFlexGap sx={{ position: "relative", minWidth: 0 }}>
     {busy && <LinearProgress aria-label={t("product:detail.refreshing")} sx={{ position: "absolute", insetInline: 0, top: -12 }} />}
     <Header>
       <Box sx={{ minWidth: 0 }}>
-        <Typography component="h1" variant="h4" sx={{ fontWeight: 700, overflowWrap: "anywhere" }}>{product.name}</Typography>
+        <DetailTitle ref={title} tabIndex={-1}>{product.name}</DetailTitle>
         <Stack direction="row" spacing={1} useFlexGap sx={{ mt: 0.5, alignItems: "baseline", flexWrap: "wrap" }}>
           <Typography color="text.secondary" sx={{ overflowWrap: "anywhere" }}>{business.name}</Typography>
           {product.code && <>
@@ -99,6 +124,7 @@ function ProductDetailWorkspace({ data, scope, busy, onReload }: {
             <Typography color="text.secondary" sx={{ overflowWrap: "anywhere", fontVariantNumeric: "tabular-nums" }}>{product.code}</Typography>
           </>}
         </Stack>
+        <ProductDetailStatus product={product} />
       </Box>
       <HeaderActions>
         <Button ref={editButton} variant="contained" startIcon={<EditOutlined />} disabled={isBusy || save.pendingRecovery}
@@ -107,6 +133,7 @@ function ProductDetailWorkspace({ data, scope, busy, onReload }: {
           {t("product:detail.edit")}
         </Button>
         <IconButton
+          ref={menuButton}
           id={triggerId}
           aria-label={t("product:detail.actions")}
           aria-haspopup="menu"
@@ -114,7 +141,7 @@ function ProductDetailWorkspace({ data, scope, busy, onReload }: {
           aria-controls={anchor ? menuId : undefined}
           disabled={isBusy || save.pendingRecovery}
           onClick={openMenu}
-          sx={{ border: 1, borderColor: "divider", width: 44, height: 44, borderRadius: 2 }}
+          sx={{ border: 1, borderColor: "divider", width: 44, height: 44, borderRadius: 0 }}
         >
           <MoreHorizOutlined />
         </IconButton>
@@ -122,12 +149,16 @@ function ProductDetailWorkspace({ data, scope, busy, onReload }: {
     </Header>
 
     {save.pendingRecovery && <ProductDetailRecovery save={save} busy={isBusy} />}
-    <ProductDetailPanels data={data} gallery={<ProductGallery images={images} productName={product.name}
-      selectedId={selection} onSelect={setSelection} onRefresh={onRefresh} onEnlarge={() => openAction("cover")} busy={isBusy}
+    <ProductDetailPanels data={data} identityInHeader gallery={<ProductGallery images={images} productName={product.name}
+      selectedId={selection} onSelect={setSelection} onRefresh={onRefresh} onEnlarge={openCover} busy={isBusy}
     />} />
     <Menu
       open={Boolean(anchor)} anchorEl={anchor} onClose={() => setAnchor(null)}
-      slotProps={{ list: { id: menuId, "aria-labelledby": triggerId }, transition: { onExited: finishMenuClose } }}
+      slotProps={{
+        list: { id: menuId, "aria-labelledby": triggerId },
+        paper: { sx: clientEditorialTypography },
+        transition: { onExited: finishMenuClose },
+      }}
     >
       <MenuItem onClick={() => selectAction("history")} disabled={isBusy}>
         <ListItemIcon><HistoryOutlined fontSize="small" /></ListItemIcon>
@@ -168,6 +199,7 @@ function ProductDetailWorkspace({ data, scope, busy, onReload }: {
       confirmDisabled={isBusy}
       isLoading={update.isPending}
       autoFocusCancel
+      closeOnEscape
       onClose={closeAction}
       onConfirm={async () => {
         try {
@@ -178,7 +210,11 @@ function ProductDetailWorkspace({ data, scope, busy, onReload }: {
         }
       }}
     />}
-    {overlay?.action === "categories" && <CategoryAssignmentEntry scope={scope} onClose={closeAction} />}
+    {overlay?.action === "categories" && (
+      <ThemeProvider theme={() => legacyTheme}>
+        <CategoryAssignmentEntry scope={scope} onClose={closeAction} />
+      </ThemeProvider>
+    )}
     {overlay?.action === "cover" && <ProductGalleryDialog
       image={selected} name={selectedIndex === 0 ? t("product:detail.cover_alt", { name: product.name })
         : t("product:detail.image_alt", { name: product.name, number: selectedIndex + 1 })} busy={isBusy}
@@ -187,8 +223,9 @@ function ProductDetailWorkspace({ data, scope, busy, onReload }: {
   </Stack>;
 }
 
-export default function ProductDetail() {
+export default function ProductDetail({ focusOnMount = false }: { focusOnMount?: boolean }) {
   const { t } = useTranslation(["core", "product"]);
+  const legacyTheme = useTheme();
   const { businessId, productId } = useParams();
   const returnLink = useProductDetailReturn(businessId, productId);
   const { user, isSessionActive, isSessionValid, isRefreshing, sessionVersion } = useAuth();
@@ -198,15 +235,36 @@ export default function ProductDetail() {
   const { data, unavailable, isError, isPending, isFetching, refetch } = query;
   const busy = isFetching || isRefreshing;
   const loading = Boolean(scope) && !unavailable && (isSessionValid ? isPending : isRefreshing);
+  const title = useRef<HTMLHeadingElement>(null);
+  const back = useRef<HTMLAnchorElement>(null);
+  const retry = useRef<HTMLButtonElement>(null);
+  const focusOnRecovery = useRef(focusOnMount);
 
-  return <DetailLayout>
-    <Button component={Link} {...returnLink} startIcon={<ArrowBackOutlined />} sx={{ justifySelf: "start", minHeight: 44 }}>
+  useEffect(() => {
+    if (!focusOnRecovery.current || busy || loading) return;
+    const frame = requestAnimationFrame(() => {
+      focusOnRecovery.current = false;
+      const doc = back.current?.ownerDocument;
+      if (doc && (doc.activeElement === doc.body || doc.activeElement === retry.current)) {
+        const destination = isError && !unavailable ? retry.current : title.current ?? back.current;
+        destination?.focus();
+      }
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [busy, loading, isError, unavailable]);
+
+  return <EditorialThemeProvider><DetailLayout>
+    <Button ref={back} component={Link} {...returnLink} startIcon={<ArrowBackOutlined />} sx={{ justifySelf: "start", minHeight: 44 }}>
       {t("product:detail.back")}
     </Button>
     {(!scope || unavailable || (!isSessionValid && !loading)) && <Alert severity="info">{t("product:detail.unavailable")}</Alert>}
     {scope && isSessionValid && !unavailable && isError && <Alert
       severity="error"
-      action={<Button disabled={busy} onClick={() => void refetch()}>{t("core:retry")}</Button>}
+      sx={detailErrorAlertSx}
+      action={<Button ref={retry} disabled={busy} onClick={() => {
+        focusOnRecovery.current = true;
+        void refetch();
+      }}>{t("core:retry")}</Button>}
     >
       {t("product:detail.error")}
     </Alert>}
@@ -222,11 +280,13 @@ export default function ProductDetail() {
         scope={scope}
         data={data}
         busy={busy}
+        title={title}
+        legacyTheme={legacyTheme}
         onReload={async () => {
           const fresh = await refetch();
           return fresh.isSuccess && fresh.data.kind === "available" ? fresh.data.detail : null;
         }}
       />}
     </Skeleton>
-  </DetailLayout>;
+  </DetailLayout></EditorialThemeProvider>;
 }

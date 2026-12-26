@@ -220,7 +220,9 @@ export class SaleWorkspaceEngine {
     if (!this.commit(next)) throw new Error(i18n.t("business:pos.storage_error"));
     await this.invalidate();
     if (!this.current(lease)) return false;
-    sileo.success({ title: closesCart ? i18n.t("business:pos.sale_saved_tab", { number }) : i18n.t("business:pos.saved") });
+    const successKey = closesCart ? "business:pos.sale_saved_tab" :
+      mutation.operation === "cancel" && value.status === "cancelled" ? "business:pos.sale_cancelled" : "business:pos.saved";
+    sileo.success({ title: i18n.t(successKey, { number }) });
     return true;
   }
   private async dispatch(id: string, mutation: SaleMutation): Promise<Sale | null> {
