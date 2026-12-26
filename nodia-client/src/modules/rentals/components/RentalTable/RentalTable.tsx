@@ -191,7 +191,7 @@ export default function RentalTable<T extends { id: string }>({
   );
   const colspan = columns.length + (actions ? 1 : 0);
   return (
-    <Box>
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
       {title && !hideTitle && (
         <TableHeading>{title}</TableHeading>
       )}
@@ -224,7 +224,6 @@ export default function RentalTable<T extends { id: string }>({
       {query.isError && (
         <Alert
           severity="error"
-          sx={{ mb: 2 }}
           action={
             <Button
               color="inherit"

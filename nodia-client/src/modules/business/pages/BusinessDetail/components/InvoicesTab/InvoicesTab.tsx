@@ -18,6 +18,7 @@ import { canUseDemoMarketData, demoStorageErrorKey } from "../../../../../../dem
 import EditorialThemeProvider from "../../../../../../providers/EditorialThemeProvider";
 import useAuthStore from "../../../../../../store/authStore";
 import { clientEditorialTypography } from "../../../../../../theme/editorialTypography";
+import { compactTableFrame } from "@nodia/ui-preferences/theme";
 import { CatalogResults, CatalogSurface } from "../../../../../generalSettings/catalogStyles";
 import BusinessPagination from "../../../../components/BusinessPagination";
 import { getDemoInvoices } from "../../../../infrastructure/demoBusinessAccountingReads";
@@ -263,7 +264,8 @@ function InvoiceCatalog({
       </Box>
       </>}
     </Box>}
-    <CatalogResults aria-busy={isLoading || isFetching}>
+    <CatalogResults aria-busy={isLoading || isFetching}
+      sx={(theme) => ({ [theme.breakpoints.up("sm")]: compactTableFrame(theme) })}>
       {isFetching && !isLoading && <LinearProgress sx={{ position: "absolute", insetInline: 0, top: 0, zIndex: 2 }} />}
       <Skeleton loading={isLoading} fallback={mobile ? <Stack spacing={1.5} sx={{ py: 1.5 }}>
         <BusinessCardSkeleton /><BusinessCardSkeleton />

@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Checkbox, Chip, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
+import { Alert, Box, Button, Checkbox, Chip, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   Typography, useMediaQuery, useTheme } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import MobileRecordCard from "../../../../../../components/MobileRecordCard";
@@ -8,7 +8,7 @@ import type { CatalogGroupState, CatalogTransferGroup, CatalogTransferIssue, Cat
 import { isEcommerceAccessError } from "./infrastructure/services";
 import type { useCatalogImportGroups } from "./infrastructure/useCatalogTransferServices";
 import { StoreReadFeedback } from "./StoreReadFeedback";
-import { CardActions, SectionPanel } from "./styles";
+import { CardActions, TableResults } from "./styles";
 
 export function CatalogImportIssues({ issues }: { issues: readonly CatalogTransferIssue[] }) {
   const { t } = useTranslation("business");
@@ -102,7 +102,7 @@ export function CatalogImportGroups({
   };
 
   return (
-    <SectionPanel variant="outlined" aria-busy={query.isFetching}>
+    <Stack spacing={2} aria-busy={query.isFetching} sx={{ minWidth: 0 }}>
       <Typography component="h4" variant="subtitle1" sx={{ fontWeight: 600 }}>{t("business:ecommerce.transfer_groups")}</Typography>
       <Box sx={{ maxWidth: { sm: 320 } }}>
         <SelectSingleInput label={t("business:ecommerce.transfer_group_filter")} searchable={false} clearable={false}
@@ -116,60 +116,62 @@ export function CatalogImportGroups({
       </Box>
       <StoreReadFeedback error={query.error} loading={query.isLoading} fetching={query.isFetching} retry={query.refetch} />
       {data?.items.length === 0 && <Alert severity="info">{t("business:ecommerce.transfer_groups_empty")}</Alert>}
-      {data && data.items.length > 0 && (mobile ? (
-        <Stack spacing={1.5}>
-          {data.items.map(group => (
-            <MobileRecordCard key={group.key} title={title(group)} status={status(group)} leadingAction={checkbox(group)}
-              disabled={blocked} fields={[
-                { key: "rows", label: t("business:ecommerce.transfer_rows"), value: lines(group), fullWidth: true },
-                { key: "skus", label: t("business:ecommerce.transfer_linked_skus"), value: skus(group), fullWidth: true },
-                ...(group.issues.length || group.warnings.length ? [{
-                  key: "issues", label: t("business:ecommerce.transfer_observations"),
-                  value: <GroupNotes group={group} />, fullWidth: true,
-                }] : []),
-              ]} />
-          ))}
-        </Stack>
-      ) : (
-        <TableContainer component={Paper} variant="outlined">
-          <Table size="small" aria-label={t("business:ecommerce.transfer_groups")}>
-            <TableHead>
-              <TableRow>
-                {canConfirm && <TableCell padding="checkbox" sx={{ minWidth: 96, whiteSpace: "nowrap" }}>
-                  {t("business:ecommerce.transfer_select")}
-                </TableCell>}
-                <TableCell>{t("business:ecommerce.transfer_listing")}</TableCell>
-                <TableCell>{t("business:ecommerce.transfer_rows")}</TableCell>
-                <TableCell>{t("business:ecommerce.transfer_linked_skus")}</TableCell>
-                <TableCell>{t("business:ecommerce.transfer_status")}</TableCell>
-                <TableCell>{t("business:ecommerce.transfer_observations")}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {data.items.map(group => (
-                <TableRow key={group.key} sx={{ "& td, & th": { verticalAlign: "top", overflowWrap: "anywhere" } }}>
-                  {canConfirm && <TableCell padding="checkbox">{checkbox(group)}</TableCell>}
-                  <TableCell component="th" scope="row">{title(group)}</TableCell>
-                  <TableCell>{lines(group)}</TableCell>
-                  <TableCell>{skus(group)}</TableCell>
-                  <TableCell>{status(group)}</TableCell>
-                  <TableCell><GroupNotes group={group} /></TableCell>
+      <TableResults>
+        {data && data.items.length > 0 && (mobile ? (
+          <Stack spacing={1.5}>
+            {data.items.map(group => (
+              <MobileRecordCard key={group.key} title={title(group)} status={status(group)} leadingAction={checkbox(group)}
+                disabled={blocked} fields={[
+                  { key: "rows", label: t("business:ecommerce.transfer_rows"), value: lines(group), fullWidth: true },
+                  { key: "skus", label: t("business:ecommerce.transfer_linked_skus"), value: skus(group), fullWidth: true },
+                  ...(group.issues.length || group.warnings.length ? [{
+                    key: "issues", label: t("business:ecommerce.transfer_observations"),
+                    value: <GroupNotes group={group} />, fullWidth: true,
+                  }] : []),
+                ]} />
+            ))}
+          </Stack>
+        ) : (
+          <TableContainer>
+            <Table size="small" aria-label={t("business:ecommerce.transfer_groups")}>
+              <TableHead>
+                <TableRow>
+                  {canConfirm && <TableCell padding="checkbox" sx={{ minWidth: 96, whiteSpace: "nowrap" }}>
+                    {t("business:ecommerce.transfer_select")}
+                  </TableCell>}
+                  <TableCell>{t("business:ecommerce.transfer_listing")}</TableCell>
+                  <TableCell>{t("business:ecommerce.transfer_rows")}</TableCell>
+                  <TableCell>{t("business:ecommerce.transfer_linked_skus")}</TableCell>
+                  <TableCell>{t("business:ecommerce.transfer_status")}</TableCell>
+                  <TableCell>{t("business:ecommerce.transfer_observations")}</TableCell>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      ))}
-      {!denied && (cursors.length > 0 || data?.nextCursor) && (
-        <CardActions sx={{ justifyContent: "flex-end" }}>
-          <Button variant="outlined" disabled={blocked || !cursors.length}
-            onClick={() => onPage(previous => previous.slice(0, -1))}>{t("business:ecommerce.previous")}</Button>
-          <Button variant="outlined" disabled={blocked || !data?.nextCursor} onClick={() => {
-            const next = data?.nextCursor;
-            if (next) onPage(previous => [...previous, next]);
-          }}>{t("business:ecommerce.next")}</Button>
-        </CardActions>
-      )}
-    </SectionPanel>
+              </TableHead>
+              <TableBody>
+                {data.items.map(group => (
+                  <TableRow key={group.key} sx={{ "& td, & th": { verticalAlign: "top", overflowWrap: "anywhere" } }}>
+                    {canConfirm && <TableCell padding="checkbox">{checkbox(group)}</TableCell>}
+                    <TableCell component="th" scope="row">{title(group)}</TableCell>
+                    <TableCell>{lines(group)}</TableCell>
+                    <TableCell>{skus(group)}</TableCell>
+                    <TableCell>{status(group)}</TableCell>
+                    <TableCell><GroupNotes group={group} /></TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        ))}
+        {!denied && (cursors.length > 0 || data?.nextCursor) && (
+          <CardActions sx={{ justifyContent: "flex-end" }}>
+            <Button variant="outlined" disabled={blocked || !cursors.length}
+              onClick={() => onPage(previous => previous.slice(0, -1))}>{t("business:ecommerce.previous")}</Button>
+            <Button variant="outlined" disabled={blocked || !data?.nextCursor} onClick={() => {
+              const next = data?.nextCursor;
+              if (next) onPage(previous => [...previous, next]);
+            }}>{t("business:ecommerce.next")}</Button>
+          </CardActions>
+        )}
+      </TableResults>
+    </Stack>
   );
 }

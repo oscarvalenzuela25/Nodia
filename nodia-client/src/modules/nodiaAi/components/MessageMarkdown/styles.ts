@@ -1,4 +1,5 @@
 import { alpha, styled, type Theme } from "@mui/material/styles";
+import { compactTableColors, compactTableFrame } from "@nodia/ui-preferences/theme";
 
 const localScroll = (theme: Theme) => {
   const base = theme.palette.mode === "dark" ? theme.palette.common.white : theme.palette.common.black;
@@ -41,16 +42,28 @@ export const MarkdownContent = styled("div")(({ theme }) => ({
   "& hr": { border: 0, borderTop: `1px solid ${theme.palette.divider}`, margin: theme.spacing(2, 0) },
 }));
 
-export const TableScroll = styled("div")(({ theme }) => ({
-  ...localScroll(theme), minWidth: 0, maxWidth: "100%", margin: theme.spacing(2, 0), borderRadius: theme.editorial ? 0 : theme.shape.borderRadius,
-  border: `1px solid ${theme.palette.divider}`,
-  "& table": { borderCollapse: "separate", borderSpacing: 0, width: "max-content", minWidth: theme.editorial ? "max(100%, 650px)" : 650 },
-  "& th, & td": { padding: theme.spacing(1, 1.5), maxWidth: "24rem", textAlign: "left", verticalAlign: "top", lineHeight: 1.6,
-    borderBottom: `1px solid ${theme.palette.divider}`, overflowWrap: "anywhere" },
-  "& th": { fontWeight: 700, background: alpha(theme.palette.primary.main, theme.palette.mode === "dark" ? 0.12 : 0.065) },
-  "& tbody tr:nth-of-type(even)": { background: alpha(theme.palette.text.primary, 0.025) },
-  "& tbody tr:last-child td": { borderBottom: 0 },
-}));
+export const TableScroll = styled("div")(({ theme }) => {
+  const { header, divider } = compactTableColors(theme);
+  return {
+    ...compactTableFrame(theme),
+    ...localScroll(theme),
+    minWidth: 0,
+    maxWidth: "100%",
+    margin: theme.spacing(2, 0),
+    "& table": { borderCollapse: "separate", borderSpacing: 0, width: "max-content", minWidth: "max(100%, 650px)" },
+    "& th, & td": {
+      padding: theme.spacing(1, 1.5),
+      maxWidth: "24rem",
+      textAlign: "start",
+      verticalAlign: "top",
+      lineHeight: 1.6,
+      borderBottom: `1px solid ${divider}`,
+      overflowWrap: "anywhere",
+    },
+    "& thead th": { fontWeight: 600, backgroundColor: header, color: theme.palette.text.primary },
+    "& tbody:last-of-type tr:last-of-type > :is(th, td)": { borderBottom: 0 },
+  };
+});
 
 export const CodeBlock = styled("pre")(({ theme }) => ({
   ...localScroll(theme), minWidth: 0, maxWidth: "100%", boxSizing: "border-box", margin: theme.spacing(2, 0), padding: theme.spacing(2),

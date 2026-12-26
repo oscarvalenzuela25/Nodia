@@ -10,14 +10,6 @@ export const PageHeader = styled("header")(({ theme }) => ({
 export const RoleTable = styled(Table)(({ theme }) => ({
   minWidth: 940,
   tableLayout: "fixed",
-  "& thead .MuiTableCell-root": {
-    backgroundColor: theme.palette.background.default,
-    color: theme.palette.text.secondary,
-    fontSize: theme.typography.pxToRem(13),
-    fontWeight: 600,
-    verticalAlign: "middle",
-    borderBlockEnd: "1px solid " + theme.palette.divider,
-  },
   "& th[scope='row']": {
     fontWeight: 600,
     color: theme.palette.text.primary,

@@ -12,6 +12,7 @@ import { FinanceLedger, FinanceAmount, FinanceFacts, FinanceIssue, FinanceSectio
 import type { SettlementImport, SettlementReceipt, StatementRow } from "./schemas";
 import { listImports, readImport } from "./services";
 import { FinanceActions } from "./styles";
+import { TableResults } from "../styles";
 import type { FinanceProps } from "./FinanceReportsView";
 import { FinanceUploadDialog } from "./FinanceUploadDialog";
 
@@ -126,10 +127,12 @@ export function FinanceImports({ scope, capabilities, busy, timeZone, openCases 
                 control={<Switch checked={issuesOnly} disabled={busy || read.isFetching}
                   onChange={event => { setIssuesOnly(event.target.checked); setRowPages([]); }} />}
                 label={t("business:ecommerce.finance_only_issues")} />
-              <ImportRows rows={detail.items} timeZone={timeZone} />
-              <CursorControls page={rowPages.length + 1} next={Boolean(detail.nextCursor)} busy={busy || read.isFetching}
-                onPrevious={() => setRowPages(previous => previous.slice(0, -1))}
-                onNext={() => { if (detail.nextCursor) setRowPages(previous => [...previous, detail.nextCursor!]); }} />
+              <TableResults>
+                <ImportRows rows={detail.items} timeZone={timeZone} />
+                <CursorControls page={rowPages.length + 1} next={Boolean(detail.nextCursor)} busy={busy || read.isFetching}
+                  onPrevious={() => setRowPages(previous => previous.slice(0, -1))}
+                  onNext={() => { if (detail.nextCursor) setRowPages(previous => [...previous, detail.nextCursor!]); }} />
+              </TableResults>
             </FinanceSection>
           )}
         </>
@@ -138,7 +141,7 @@ export function FinanceImports({ scope, capabilities, busy, timeZone, openCases 
   );
 
   return (
-    <Stack spacing={2.5}>
+    <Stack spacing={2}>
       {canImport && (
         <FinanceActions>
           <Button variant="contained" disabled={busy || list.isFetching} onClick={() => setOpenUpload(true)}>
@@ -154,26 +157,28 @@ export function FinanceImports({ scope, capabilities, busy, timeZone, openCases 
         <>
           <StoreReadFeedback error={list.error} loading={list.isLoading} fetching={list.isFetching} retry={list.refetch} />
           {items?.items.length === 0 && <Alert severity="info">{t("business:ecommerce.finance_no_imports")}</Alert>}
-          {items && items.items.length > 0 && (
-            <FinanceLedger rows={items.items} rowId={item => item.importId} title={t("business:ecommerce.finance_imports")}
-              columns={[
-                { label: t("business:ecommerce.finance_import"), value: item => item.importId },
-                { label: t("business:ecommerce.finance_status"), value: item => <ImportStatus status={item.status} /> },
-                { label: t("business:ecommerce.finance_opened"), value: item => local(item.createdAt) },
-                { label: t("business:ecommerce.finance_count_issues"), value: item => item.counts?.issues ?? unknown, numeric: true },
-              ]}
-              action={item => (
-                <Button id={"import-" + item.importId} variant="outlined" size="small" disabled={busy || list.isFetching}
-                  onClick={() => { returnFocus.current = "import-" + item.importId; open(item.importId); }}>
-                  {t("business:ecommerce.finance_view_import")}
-                </Button>
-              )} />
-          )}
-          {items && (
-            <CursorControls page={pages.length + 1} next={Boolean(items.nextCursor)} busy={busy || list.isFetching}
-              onPrevious={() => setPages(previous => previous.slice(0, -1))}
-              onNext={() => { if (items.nextCursor) setPages(previous => [...previous, items.nextCursor!]); }} />
-          )}
+          <TableResults>
+            {items && items.items.length > 0 && (
+              <FinanceLedger rows={items.items} rowId={item => item.importId} title={t("business:ecommerce.finance_imports")}
+                columns={[
+                  { label: t("business:ecommerce.finance_import"), value: item => item.importId },
+                  { label: t("business:ecommerce.finance_status"), value: item => <ImportStatus status={item.status} /> },
+                  { label: t("business:ecommerce.finance_opened"), value: item => local(item.createdAt) },
+                  { label: t("business:ecommerce.finance_count_issues"), value: item => item.counts?.issues ?? unknown, numeric: true },
+                ]}
+                action={item => (
+                  <Button id={"import-" + item.importId} variant="outlined" size="small" disabled={busy || list.isFetching}
+                    onClick={() => { returnFocus.current = "import-" + item.importId; open(item.importId); }}>
+                    {t("business:ecommerce.finance_view_import")}
+                  </Button>
+                )} />
+            )}
+            {items && (
+              <CursorControls page={pages.length + 1} next={Boolean(items.nextCursor)} busy={busy || list.isFetching}
+                onPrevious={() => setPages(previous => previous.slice(0, -1))}
+                onNext={() => { if (items.nextCursor) setPages(previous => [...previous, items.nextCursor!]); }} />
+            )}
+          </TableResults>
         </>
       )}
       {openUpload && <FinanceUploadDialog scope={scope} disabled={busy || !canImport}

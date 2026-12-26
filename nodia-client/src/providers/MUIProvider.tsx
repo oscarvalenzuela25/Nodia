@@ -21,7 +21,7 @@ const MUIProvider: FC<Props> = ({ children }) => {
   const { themeType } = useThemeType();
   const themeId = useThemeStore((state) => state.themeId);
   const theme = useMemo(
-    () => createNodiaTheme(themeId, themeType),
+    () => createNodiaTheme(themeId, themeType, "ltr", { compactTables: true }),
     [themeId, themeType],
   );
   useEffect(() => observeSharedAppearance(restoreSharedAppearance), []);

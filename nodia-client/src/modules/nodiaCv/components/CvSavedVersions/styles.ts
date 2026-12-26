@@ -36,17 +36,7 @@ export const scrollSurface = (theme: Theme) => {
   };
 };
 
-export const VersionTableScroll = styled(TableContainer)(({ theme }) => ({
-  ...scrollSurface(theme),
-  borderBlock: `1px solid ${theme.palette.divider}`,
-  ...(theme.editorial && {
-    "& .MuiTableHead-root, & .MuiTableHead-root .MuiTableCell-head": {
-      backgroundColor: theme.palette.background.default, color: theme.palette.text.primary,
-      borderColor: theme.palette.divider, fontWeight: 600,
-    },
-  }),
-  "& .MuiTableBody-root > :last-child > .MuiTableCell-root": { borderBottom: 0 },
-}));
+export const VersionTableScroll = styled(TableContainer)(({ theme }) => scrollSurface(theme));
 
 export const CvVersionDetailModal = styled(BaseModal)(({ theme }) => ({
   [theme.breakpoints.down("sm")]: {

@@ -12,7 +12,6 @@ import {
   Button,
   Grid,
   IconButton,
-  Paper,
   Table,
   TableBody,
   TableCell,
@@ -419,10 +418,8 @@ const ProductBulkImportEditor: FC<Props> = ({
             </Box>
           </Box>
 
-          <TableScroll {...(editorial ? {
+          <TableScroll {...(editorial && {
             tabIndex: 0, role: "region", "aria-labelledby": tableHeading,
-          } : {
-            component: Paper, sx: { borderRadius: 2, border: 1, borderColor: "divider" },
           })}>
             <Table size="small" aria-labelledby={editorial ? tableHeading : undefined}>
               <TableHead>

@@ -1,5 +1,6 @@
 import { Box, Paper } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
+import { compactTableColors, compactTableFrame } from "@nodia/ui-preferences/theme";
 
 export const StorePanel = styled(Paper)(({ theme }) => ({
   position: "relative",
@@ -7,6 +8,7 @@ export const StorePanel = styled(Paper)(({ theme }) => ({
   gap: theme.spacing(2),
   minWidth: 0,
   gridTemplateColumns: "minmax(0, 1fr)",
+  backgroundColor: "transparent",
   padding: theme.spacing(2),
   [theme.breakpoints.up("sm")]: { padding: theme.spacing(3) },
 }));
@@ -45,6 +47,24 @@ export const CardActions = styled("div")(({ theme }) => ({
   gap: theme.spacing(1),
   "& .MuiButton-root": { minHeight: 44 },
   [theme.breakpoints.up("sm")]: { flexDirection: "row" },
+}));
+
+export const TableResults = styled(Box)(({ theme }) => ({
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
+  gap: theme.spacing(2),
+  "&:empty": { display: "none" },
+  "&:has(> .MuiTableContainer-root)": {
+    ...compactTableFrame(theme),
+    gap: 0,
+    "& > .MuiTableContainer-root :where(.MuiTable-root > tbody:last-of-type > tr:last-of-type > .MuiTableCell-root)": {
+      borderBottomWidth: 0,
+    },
+    "& > .MuiTableContainer-root + *": {
+      borderBlockStart: `1px solid ${compactTableColors(theme).divider}`,
+      padding: theme.spacing(1, 2),
+    },
+  },
 }));
 
 export const ActivityControl = styled(Box)(({ theme }) => ({

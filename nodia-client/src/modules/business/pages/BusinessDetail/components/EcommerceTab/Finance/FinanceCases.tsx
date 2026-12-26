@@ -19,6 +19,7 @@ import type { ReconciliationCase } from "./schemas";
 import { listCases, readCase } from "./services";
 import type { CaseQuery } from "./services";
 import { FinanceActions, FinanceFilters } from "./styles";
+import { TableResults } from "../styles";
 import type { FinanceProps } from "./FinanceReportsView";
 
 const blank = { from: "", through: "", order: "", entry: "", status: "", kind: "" };
@@ -189,7 +190,7 @@ export function FinanceCases({ scope, busy, capabilities, timeZone, importId, cl
     { label: t("business:ecommerce.finance_opened"), value: (item: ReconciliationCase) => dateTime(item.createdAt, i18n.language, timeZone) },
   ];
   return (
-    <Stack spacing={2.5}>
+    <Stack spacing={2}>
       <Stack component="form" spacing={2} noValidate onSubmit={event => { event.preventDefault(); if (!blocked) apply(); }}>
         <FinanceFilters>
           <TextInput label={t("business:ecommerce.finance_order_number")} value={draft.order} inputMode="numeric"
@@ -223,18 +224,20 @@ export function FinanceCases({ scope, busy, capabilities, timeZone, importId, cl
         sx={{ alignSelf: "flex-start", maxWidth: "100%" }} />}
       <StoreReadFeedback error={cases.error} loading={cases.isLoading} fetching={cases.isFetching} retry={cases.refetch} />
       {rows?.items.length === 0 && <Alert severity="info">{t("business:ecommerce.finance_no_cases")}</Alert>}
-      {rows && rows.items.length > 0 && (
-        <FinanceLedger rows={rows.items} rowId={item => item.caseId} columns={columns} title={t("business:ecommerce.finance_cases")}
-          action={item => (
-            <Button id={"case-" + item.caseId} variant="outlined" size="small" disabled={blocked}
-              onClick={() => { returnFocus.current = "case-" + item.caseId; setSelected(item.caseId); }}>
-              {t("business:ecommerce.finance_view_case")}
-            </Button>
-          )} />
-      )}
-      {rows && <CursorControls page={pages.length + 1} next={Boolean(rows.nextCursor)} busy={blocked}
-        onPrevious={() => setPages(previous => previous.slice(0, -1))}
-        onNext={() => { if (rows.nextCursor) setPages(previous => [...previous, rows.nextCursor!]); }} />}
+      <TableResults>
+        {rows && rows.items.length > 0 && (
+          <FinanceLedger rows={rows.items} rowId={item => item.caseId} columns={columns} title={t("business:ecommerce.finance_cases")}
+            action={item => (
+              <Button id={"case-" + item.caseId} variant="outlined" size="small" disabled={blocked}
+                onClick={() => { returnFocus.current = "case-" + item.caseId; setSelected(item.caseId); }}>
+                {t("business:ecommerce.finance_view_case")}
+              </Button>
+            )} />
+        )}
+        {rows && <CursorControls page={pages.length + 1} next={Boolean(rows.nextCursor)} busy={blocked}
+          onPrevious={() => setPages(previous => previous.slice(0, -1))}
+          onNext={() => { if (rows.nextCursor) setPages(previous => [...previous, rows.nextCursor!]); }} />}
+      </TableResults>
     </Stack>
   );
 }

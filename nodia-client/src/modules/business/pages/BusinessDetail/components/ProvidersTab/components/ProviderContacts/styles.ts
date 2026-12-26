@@ -1,5 +1,6 @@
 import { Box, IconButton, TableContainer } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
+import { compactTableFrame } from "@nodia/ui-preferences/theme";
 import { clientEditorialTypography } from "../../../../../../../../theme/editorialTypography";
 
 export const ContactWorkspace = styled("section")(({ theme }) => ({
@@ -7,6 +8,7 @@ export const ContactWorkspace = styled("section")(({ theme }) => ({
   display: "grid",
   minWidth: 0,
   gap: theme.spacing(3),
+  [theme.breakpoints.up("sm")]: { gap: theme.spacing(2) },
   fontFamily: "var(--nodia-editorial-body)",
 }));
 
@@ -31,7 +33,10 @@ export const ContactHeading = styled("h2")(({ theme }) => ({
   "&:focus-visible": { outline: `2px solid ${theme.palette.primary.main}`, outlineOffset: 4 },
 }));
 
-export const ContactPanel = styled(Box)({ minWidth: 0 });
+export const ContactPanel = styled(Box)(({ theme }) => ({
+  minWidth: 0,
+  [theme.breakpoints.up("sm")]: compactTableFrame(theme),
+}));
 
 export const ContactChannel = styled("div")(({ theme }) => ({
   display: "flex",
@@ -78,7 +83,6 @@ export const ContactTableContainer = styled(TableContainer)(({ theme }) => {
     overflowX: "auto",
     "& .MuiTableCell-root": { verticalAlign: "top" },
     "& .MuiTableCell-root:last-child": { textAlign: "right" },
-    "& .MuiTableRow-root:last-child .MuiTableCell-body": { borderBottom: `1px solid ${theme.palette.divider}` },
     scrollbarWidth: "thin",
     scrollbarColor: `${thumb} transparent`,
     "&::-webkit-scrollbar": { width: 6, height: 6 },

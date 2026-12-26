@@ -3,7 +3,7 @@ import { Alert, AlertTitle, Box, Button, LinearProgress, Typography } from "@mui
 import AddCircleOutlinedIcon from "@mui/icons-material/AddCircleOutlined";
 import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
-import { CatalogPagination, CatalogResults } from "../../../catalogStyles";
+import { CatalogPagination, CatalogTablePanel } from "../../../catalogStyles";
 
 type Props = {
   scope: "module" | "group";
@@ -31,7 +31,7 @@ export default function ModuleCatalogResults({
   const { t } = useTranslation(["modules", "core"]);
   const empty = scope === "group" ? "modules:groups.empty_state" : "modules:empty_state";
   return (
-    <CatalogResults aria-busy={fetching || undefined}>
+    <CatalogTablePanel aria-busy={fetching || undefined}>
       {fetching && !loading && (
         <LinearProgress sx={{ height: 2, position: "absolute", top: 0, insetInline: 0, zIndex: 4 }} />
       )}
@@ -47,7 +47,7 @@ export default function ModuleCatalogResults({
       )}
       <Skeleton loading={loading} name={`${scope}-catalog`}>
         {count > 0 ? children : error === undefined && (
-          <Box sx={{ py: 3, minHeight: 144 }}>
+          <Box sx={{ px: { sm: 2 }, py: 3, minHeight: 144 }}>
             <Typography component="p" variant="h6">{t(`${empty}.title`)}</Typography>
             <Typography color="text.secondary" sx={{ mb: 2 }}>{t(`${empty}.description`)}</Typography>
             {!ordering && (
@@ -79,6 +79,6 @@ export default function ModuleCatalogResults({
           labelDisplayedRows={({ from, to, count }) => `${from}–${to} ${t("core:pagination.of")} ${count}`}
         />
       )}
-    </CatalogResults>
+    </CatalogTablePanel>
   );
 }

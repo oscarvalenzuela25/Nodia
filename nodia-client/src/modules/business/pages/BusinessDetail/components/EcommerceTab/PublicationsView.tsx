@@ -1,6 +1,6 @@
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import {
-  Alert, Box, Button, Chip, Paper, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
+  Alert, Box, Button, Chip, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   Typography, useMediaQuery,
 } from "@mui/material";
 import type { Theme } from "@mui/material";
@@ -21,7 +21,7 @@ import { useEcommerceListings } from "./infrastructure/useListingServices";
 import type { ListingScope } from "./infrastructure/editorialServices";
 import { isEcommerceAccessError } from "./infrastructure/services";
 import { ecommerceKeys } from "./infrastructure/useServices";
-import { CardActions } from "./styles";
+import { CardActions, TableResults } from "./styles";
 import type { StoreScope } from "./types";
 
 type ListingTarget = { kind: "new" } | { kind: "existing"; id: string };
@@ -122,67 +122,69 @@ function ListingWorkspace({ scope, busy, writable, publishWritable, publicUrl }:
       {items?.length === 0 && <Alert severity="info">
         {t(search.trim() || status === "archived" ? "business:ecommerce.no_matching_listings" : "business:ecommerce.no_listings")}
       </Alert>}
-      {Boolean(items?.length) && (mobile ? items?.map(item => (
-        <MobileRecordCard key={item.id} title={item.title} status={<Chip size="small" label={statusLabel(item.state)} />}
-          fields={[
-            { key: "slug", label: t("business:ecommerce.listing_slug"), value: item.slug, fullWidth: true },
-            { key: "variants", label: t("business:ecommerce.listing_variants"), value: item.variantCount },
-            ...(item.reasonCodes.length ? [{
-              key: "eligibility", label: t("business:ecommerce.catalog_eligibility"), fullWidth: true,
-              value: <CatalogReasons codes={item.reasonCodes} />,
-            }] : []),
-          ]}
-          primaryAction={{ key: "read", label: actionLabel(item), onClick: () => openListing(item) }}
-          actions={[{ key: "editorial", label: editorialLabel, onClick: () => openEditorial(item) }]}
-          disabled={disabled} />
-      )) : (
-        <TableContainer component={Paper} variant="outlined">
-          <Table size="small" aria-label={t("business:ecommerce.web_listings")}>
-            <TableHead><TableRow>
-              <TableCell>{t("business:ecommerce.listing_title")}</TableCell>
-              <TableCell>{t("business:ecommerce.listing_state")}</TableCell>
-              <TableCell align="right">{t("business:ecommerce.listing_variants")}</TableCell>
-              <TableCell>{t("business:ecommerce.catalog_eligibility")}</TableCell>
-              <TableCell align="right">{t("business:market_lists.actions")}</TableCell>
-            </TableRow></TableHead>
-            <TableBody>
-              {items?.map(item => (
-                <TableRow key={item.id}>
-                  <TableCell component="th" scope="row" sx={{ overflowWrap: "anywhere" }}>
-                    <Typography variant="body2" sx={{ fontWeight: 600 }}>{item.title}</Typography>
-                    <Typography variant="body2" color="text.secondary">{item.slug}</Typography>
-                  </TableCell>
-                  <TableCell><Chip size="small" label={statusLabel(item.state)} /></TableCell>
-                  <TableCell align="right">{item.variantCount}</TableCell>
-                  <TableCell><CatalogReasons codes={item.reasonCodes} /></TableCell>
-                  <TableCell align="right">
-                    <Stack direction="row" useFlexGap spacing={0.75} sx={{ flexWrap: "wrap", justifyContent: "flex-end" }}>
-                      <Button variant="outlined" disabled={disabled} onClick={() => openListing(item)}
-                        aria-label={t("business:ecommerce.named_action", { action: actionLabel(item), name: item.title })}>
-                        {actionLabel(item)}
-                      </Button>
-                      <Button variant="outlined" disabled={disabled} onClick={() => openEditorial(item)}
-                        aria-label={t("business:ecommerce.named_action", { action: editorialLabel, name: item.title })}>
-                        {editorialLabel}
-                      </Button>
-                    </Stack>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </TableContainer>
-      ))}
-      {!denied && (cursors.length > 0 || listings.data?.nextCursor) && (
-        <CardActions sx={{ justifyContent: "flex-end" }}>
-          <Button variant="outlined" disabled={disabled || !cursors.length}
-            onClick={() => setCursors(previous => previous.slice(0, -1))}>{t("business:ecommerce.previous")}</Button>
-          <Button variant="outlined" disabled={disabled || !listings.data?.nextCursor} onClick={() => {
-            const next = listings.data?.nextCursor;
-            if (next) setCursors(previous => [...previous, next]);
-          }}>{t("business:ecommerce.next")}</Button>
-        </CardActions>
-      )}
+      <TableResults>
+        {Boolean(items?.length) && (mobile ? items?.map(item => (
+          <MobileRecordCard key={item.id} title={item.title} status={<Chip size="small" label={statusLabel(item.state)} />}
+            fields={[
+              { key: "slug", label: t("business:ecommerce.listing_slug"), value: item.slug, fullWidth: true },
+              { key: "variants", label: t("business:ecommerce.listing_variants"), value: item.variantCount },
+              ...(item.reasonCodes.length ? [{
+                key: "eligibility", label: t("business:ecommerce.catalog_eligibility"), fullWidth: true,
+                value: <CatalogReasons codes={item.reasonCodes} />,
+              }] : []),
+            ]}
+            primaryAction={{ key: "read", label: actionLabel(item), onClick: () => openListing(item) }}
+            actions={[{ key: "editorial", label: editorialLabel, onClick: () => openEditorial(item) }]}
+            disabled={disabled} />
+        )) : (
+          <TableContainer>
+            <Table size="small" aria-label={t("business:ecommerce.web_listings")}>
+              <TableHead><TableRow>
+                <TableCell>{t("business:ecommerce.listing_title")}</TableCell>
+                <TableCell>{t("business:ecommerce.listing_state")}</TableCell>
+                <TableCell align="right">{t("business:ecommerce.listing_variants")}</TableCell>
+                <TableCell>{t("business:ecommerce.catalog_eligibility")}</TableCell>
+                <TableCell align="right">{t("business:market_lists.actions")}</TableCell>
+              </TableRow></TableHead>
+              <TableBody>
+                {items?.map(item => (
+                  <TableRow key={item.id}>
+                    <TableCell component="th" scope="row" sx={{ overflowWrap: "anywhere" }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>{item.title}</Typography>
+                      <Typography variant="body2" color="text.secondary">{item.slug}</Typography>
+                    </TableCell>
+                    <TableCell><Chip size="small" label={statusLabel(item.state)} /></TableCell>
+                    <TableCell align="right">{item.variantCount}</TableCell>
+                    <TableCell><CatalogReasons codes={item.reasonCodes} /></TableCell>
+                    <TableCell align="right">
+                      <Stack direction="row" useFlexGap spacing={0.75} sx={{ flexWrap: "wrap", justifyContent: "flex-end" }}>
+                        <Button variant="outlined" disabled={disabled} onClick={() => openListing(item)}
+                          aria-label={t("business:ecommerce.named_action", { action: actionLabel(item), name: item.title })}>
+                          {actionLabel(item)}
+                        </Button>
+                        <Button variant="outlined" disabled={disabled} onClick={() => openEditorial(item)}
+                          aria-label={t("business:ecommerce.named_action", { action: editorialLabel, name: item.title })}>
+                          {editorialLabel}
+                        </Button>
+                      </Stack>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        ))}
+        {!denied && (cursors.length > 0 || listings.data?.nextCursor) && (
+          <CardActions sx={{ justifyContent: "flex-end" }}>
+            <Button variant="outlined" disabled={disabled || !cursors.length}
+              onClick={() => setCursors(previous => previous.slice(0, -1))}>{t("business:ecommerce.previous")}</Button>
+            <Button variant="outlined" disabled={disabled || !listings.data?.nextCursor} onClick={() => {
+              const next = listings.data?.nextCursor;
+              if (next) setCursors(previous => [...previous, next]);
+            }}>{t("business:ecommerce.next")}</Button>
+          </CardActions>
+        )}
+      </TableResults>
       {!denied && target && (target.kind === "editorial"
         ? <EditorialDialogEntry scope={{ ...scope, listingId: target.id }} busy={busy} mediaWritable={writable}
           publishWritable={publishWritable} publicUrl={publicUrl} onClose={close} />

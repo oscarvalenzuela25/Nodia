@@ -1,5 +1,6 @@
 import type { Theme, ThemeOptions } from "@mui/material/styles";
 import { alpha } from "@mui/material/styles";
+import { compactTableColors } from "./compactTables";
 
 type Components = ThemeOptions["components"];
 
@@ -14,6 +15,10 @@ const menuPaperStyle = ({ theme }: { theme: Theme }) => ({
 });
 const menuListStyle = ({ theme }: { theme: Theme }) => ({ paddingInline: theme.spacing(0.5) });
 const menuItemFocus = { "&.Mui-focusVisible": { outlineOffset: -2 } };
+const tablePaginationRoot = ({ theme }: { theme: Theme }) => ({
+  color: theme.palette.text.secondary,
+  [theme.breakpoints.down("sm")]: { overflow: "visible" as const },
+});
 
 const components: Components = {
   MuiCssBaseline: {
@@ -122,10 +127,7 @@ const components: Components = {
   },
   MuiTablePagination: {
     styleOverrides: {
-      root: ({ theme }) => ({
-        color: theme.palette.text.secondary,
-        [theme.breakpoints.down("sm")]: { overflow: "visible" },
-      }),
+      root: tablePaginationRoot,
       toolbar: ({ theme, ownerState }) => ({
         [theme.breakpoints.down("sm")]: {
           display: "flex",
@@ -208,6 +210,96 @@ const components: Components = {
       },
       icon: {
         color: "inherit !important",
+      },
+    },
+  },
+};
+
+export const compactTableComponents: Components = {
+  MuiTable: {
+    styleOverrides: {
+      root: ({ theme }) => {
+        const { surface, divider, group } = compactTableColors(theme);
+        return {
+          minWidth: 650,
+          backgroundColor: surface,
+          border: `var(--nodia-table-frame-border, 1px solid ${divider})`,
+          "& > tbody > tr > [scope='rowgroup']": {
+            backgroundColor: group,
+            color: theme.palette.text.primary,
+            fontWeight: 600,
+          },
+        };
+      },
+    },
+  },
+  MuiTableHead: {
+    styleOverrides: {
+      root: ({ theme }) => ({
+        backgroundColor: compactTableColors(theme).header,
+      }),
+    },
+  },
+  MuiTableCell: {
+    styleOverrides: {
+      root: ({ theme, ownerState }) => ({
+        borderBottomColor: compactTableColors(theme).divider,
+        verticalAlign: "middle",
+        ...(ownerState.padding === "normal" && {
+          paddingBlock: theme.spacing(ownerState.size === "small" ? 0.75 : 1.25),
+        }),
+      }),
+      alignRight: { fontVariantNumeric: "tabular-nums" },
+      head: ({ theme }) => ({
+        backgroundColor: compactTableColors(theme).header,
+        color: theme.palette.text.primary,
+        fontSize: "0.8125rem",
+        fontWeight: 600,
+        lineHeight: 1.35,
+      }),
+      stickyHeader: ({ theme }) => ({
+        backgroundColor: compactTableColors(theme).header,
+      }),
+    },
+  },
+  MuiTableContainer: {
+    styleOverrides: {
+      root: ({ theme }) => {
+        const { surface, divider } = compactTableColors(theme);
+        return {
+          maxWidth: "100%",
+          overflowX: "auto",
+          boxSizing: "border-box",
+          backgroundColor: surface,
+          backgroundImage: "none",
+          border: `var(--nodia-table-frame-border, 1px solid ${divider})`,
+          borderRadius: 0,
+          "& > .MuiTable-root": { border: 0 },
+          "&:has(+ .MuiTablePagination-root)": {
+            borderBlockEnd: 0,
+            "& :where(.MuiTable-root > tbody:last-of-type > tr:last-of-type > .MuiTableCell-root)": {
+              borderBottomWidth: 0,
+            },
+          },
+        };
+      },
+    },
+  },
+  MuiTablePagination: {
+    styleOverrides: {
+      ...components?.MuiTablePagination?.styleOverrides,
+      root: ({ theme }) => {
+        const { surface, divider } = compactTableColors(theme);
+        const frameBorder = `var(--nodia-table-frame-border, 1px solid ${divider})`;
+        return {
+          ...tablePaginationRoot({ theme }),
+          ".MuiTableContainer-root + &": {
+            backgroundColor: surface,
+            borderInline: frameBorder,
+            borderBlockStart: `1px solid ${divider}`,
+            borderBlockEnd: frameBorder,
+          },
+        };
       },
     },
   },

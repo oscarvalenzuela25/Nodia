@@ -248,11 +248,10 @@ export default function DemoCvSavedVersions({ onGoToGeneration, onEdit, returnTa
       }} onRename={requestRename} onDelete={version => {
         remove.reset();
         setRemoving(version);
-      }} />
-      {pages > 1 && (
+      }} pagination={pages > 1 && (
         <CvPageNavigation label={t("versions_pagination")} page={currentPage} pageCount={pages}
           disabled={busy} onPageChange={setPage} />
-      )}
+      )} />
       {openedVersion && active && language && (
         <CvVersionDetailModal open size="lg" title={cvVersionLabel(openedVersion, t)}
           onClose={closeDetail}

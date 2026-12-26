@@ -132,6 +132,13 @@ duradera de esta entrega se conserva en
 
 ## Evolución y compatibilidad
 
+Las [tablas compactas de Client](../../../../../nodia-client/StyleDesign.md#tablas-compactas)
+aplican el mismo fondo a las filas y al paginador. La búsqueda, los filtros
+y las acciones superiores se presentan antes del marco. Esta evaluación
+visual abarca también las tablas Markdown de NodiaAI. Los controles conservan
+sus operaciones y significado, por lo que el contexto funcional mantiene su
+alcance.
+
 | Revisión | Cambio y fuentes | Impacto |
 | --- | --- | --- |
 | 20 | [Listas de Market y Checklist](../../../../evidence/nodia-client-editorial-market-lists-20261225.md) | Presentación del catálogo, editor, Checklist, estados y copiado, con recuperación de foco. Persistencia, marcas compartidas, revisiones y alcance autenticado de las consultas de NodiaAI conservan sus contratos. |

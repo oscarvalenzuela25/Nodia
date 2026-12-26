@@ -2,7 +2,7 @@ import { Box, Paper, TableContainer, TableRow } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
 import type { Theme } from "@mui/material/styles";
 import { clientEditorialTypography } from "../../../../../../theme/editorialTypography";
-import { TABLE_PANEL_RADIUS } from "../../../../../../theme/tablePanel";
+import { compactTableFrame } from "@nodia/ui-preferences/theme";
 import type { CashMovementType } from "../../../../infrastructure/cashTypes";
 
 export const CashLayout = styled(Box)(({ theme }) => ({
@@ -78,17 +78,8 @@ export const TotalCard = styled(Paper)(({ theme }) => ({
 
 export const CashRecordsPanel = styled(Paper)(({ theme }) => ({
   position: "relative",
-  ...(theme.editorial ? {
-    background: "transparent",
-    border: 0,
-    borderBlockEnd: `1px solid ${theme.palette.divider}`,
-    borderRadius: 0,
-    overflow: "visible",
-  } : {
-    borderRadius: TABLE_PANEL_RADIUS,
-    border: `1px solid ${theme.palette.divider}`,
-    overflow: "hidden",
-  }),
+  [theme.breakpoints.up("sm")]: compactTableFrame(theme),
+  overflow: theme.editorial ? "visible" : "hidden",
   boxShadow: "none",
   minWidth: 0,
   [theme.breakpoints.down("sm")]: {
@@ -111,6 +102,7 @@ export const CashLedgerHeader = styled(Box)(({ theme }) => ({
   justifyContent: "space-between",
   gap: theme.spacing(1.5, 2),
   paddingBlock: theme.spacing(1.5),
+  [theme.breakpoints.up("sm")]: { paddingBlockEnd: theme.spacing(2) },
   ...(theme.editorial && { borderBlockStart: `1px solid ${theme.palette.divider}` }),
 }));
 
@@ -151,13 +143,6 @@ export const CashTableScroll = styled(TableContainer)(({ theme }) => {
       outline: `2px solid ${theme.palette.primary.main}`,
       outlineOffset: -2,
     },
-    ...(theme.editorial && {
-      "& .MuiTableCell-head": {
-        color: theme.palette.text.primary,
-        backgroundColor: theme.palette.background.default,
-        fontWeight: 600,
-      },
-    }),
     scrollbarWidth: "thin",
     scrollbarColor: `${thumb} transparent`,
     "&::-webkit-scrollbar": { width: 6, height: 6 },

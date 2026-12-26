@@ -1,5 +1,4 @@
 import BusinessStatusFilter from "../../../../components/BusinessStatusFilter/BusinessStatusFilter";
-import { TABLE_PANEL_RADIUS } from "../../../../../../theme/tablePanel";
 import InputSearch from "../../../../../../components/inputs/InputSearch";
 import MobileRecordCard from "../../../../../../components/MobileRecordCard";
 import { useMediaQuery, useTheme } from "@mui/material";
@@ -16,7 +15,6 @@ import {
   ListItemText,
   Menu,
   MenuItem,
-  Paper,
   Table,
   TableBody,
   TableCell,
@@ -131,7 +129,7 @@ export const CollaboratorsTab: FC<Props> = ({
   };
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
+    <Box sx={{ display: "flex", flexDirection: "column", gap: { xs: 3, sm: 2 } }}>
       <BusinessStatusFilter
         layout="stacked"
         value={status}
@@ -200,11 +198,8 @@ mobile ? <Box sx={{ display: "grid", gap: 2 }}>
                 { key: "edit", label: t("business:action_update"), icon: <EditOutlinedIcon />, onClick: () => setEditingCollab(collab) },
                 { key: "remove", label: t("business:remove_collaborator"), icon: <DeleteOutlinedIcon />, color: "error", onClick: () => setConfirmRemoveCollab(collab) },
               ]} />)}
-          </Box> : (          <TableContainer
-            component={Paper}
-            variant="outlined"
-            sx={{ borderRadius: TABLE_PANEL_RADIUS, overflowX: "auto" }}
-          >
+          </Box> : (
+          <TableContainer>
             <Table>
               <TableHead>
                 <TableRow>

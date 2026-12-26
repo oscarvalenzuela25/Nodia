@@ -193,11 +193,11 @@ export default function CvSavedVersions({ onDenial, onGoToGeneration, onEdit, re
         </Stack>
       )}
       <CvVersionRecordList versions={data?.items ?? []} busy={busy} showPublic={active && !versions.isError}
-        onOpen={setOpened} onRename={requestRename} onDelete={requestRemoval} />
-      {pages > 1 && (
-        <CvPageNavigation label={t("versions_pagination")} page={page} pageCount={pages}
-          disabled={busy} onPageChange={setPage} />
-      )}
+        onOpen={setOpened} onRename={requestRename} onDelete={requestRemoval}
+        pagination={pages > 1 && (
+          <CvPageNavigation label={t("versions_pagination")} page={page} pageCount={pages}
+            disabled={busy} onPageChange={setPage} />
+        )} />
       {opened && <CvSavedVersionDetail key={opened.id} target={opened} onClose={closeDetail}
         onMissing={onDetailMissing} onDuplicate={onDuplicate}
         onDelete={() => requestRemoval(opened)} onRename={requestRename} onDenial={onDenial}

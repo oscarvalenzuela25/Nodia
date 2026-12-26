@@ -1,11 +1,13 @@
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import OpenInNewOutlined from "@mui/icons-material/OpenInNewOutlined";
 import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
+import type { ReactNode } from "react";
 import { Box, IconButton, Stack, Table, TableBody, TableCell, TableHead, TableRow, Tooltip, Typography, useMediaQuery } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import { useTranslation } from "react-i18next";
 import MobileRecordCard from "../../../../components/MobileRecordCard";
 import { cvVersionLanguages, type CvVersionSummary } from "../../infrastructure/pdfVersions";
+import { cvTableFrame } from "../CvPageNavigation/styles";
 import CvVersionRenameButton from "./CvVersionRenameButton";
 import { versionRecordCard, VersionTableScroll, versionTouchTarget } from "./styles";
 import { cvPublishedVersionPath, cvVersionLabel, versionOpenId } from "./versionPresentation";
@@ -14,6 +16,7 @@ type Props<Version extends CvVersionSummary> = {
   versions: Version[];
   busy: boolean;
   showPublic?: boolean;
+  pagination?: ReactNode;
   onOpen: (version: Version) => void;
   onRename: (version: Version) => void;
   onDelete: (version: Version) => void;
@@ -22,7 +25,7 @@ type Props<Version extends CvVersionSummary> = {
 const wrap = { overflowWrap: "anywhere" };
 
 export default function CvVersionRecordList<Version extends CvVersionSummary>({
-  versions, busy, showPublic, onOpen, onRename, onDelete,
+  versions, busy, showPublic, pagination, onOpen, onRename, onDelete,
 }: Props<Version>) {
   const { t, i18n } = useTranslation("nodiaCv");
   const theme = useTheme();
@@ -37,9 +40,7 @@ export default function CvVersionRecordList<Version extends CvVersionSummary>({
     template: t(`pdf_templates.${version.template}`),
     created: date.format(new Date(version.created_at)),
   }));
-  if (!rows.length) return null;
-
-  return mobile ? (
+  const records = !rows.length ? null : mobile ? (
     <Stack component="ul" sx={{ m: 0, p: 0, listStyle: "none" }}>
       {rows.map(({ version, label, publicPath, language, template, created }) => (
         <Box component="li" key={version.id} data-cv-version={version.id}>
@@ -116,5 +117,12 @@ export default function CvVersionRecordList<Version extends CvVersionSummary>({
         </TableBody>
       </Table>
     </VersionTableScroll>
+  );
+  if (!records && !pagination) return null;
+  return (
+    <Stack spacing={mobile ? 2 : 0} sx={mobile || !records ? { minWidth: 0 } : cvTableFrame}>
+      {records}
+      {pagination}
+    </Stack>
   );
 }

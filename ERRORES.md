@@ -744,6 +744,26 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
   móviles siguen en seguimiento. [Recibo](docs/evidence/web-performance/home-session-admission-2026-12-26.md).
   [Recibo](docs/evidence/nodia-client-editorial-closure-20261225.md#lighthouse-en-inicio).
 
+## CLIENT-UI-29 · El paginador de Productos tenía un fondo más claro que la tabla
+
+- **Detectado en QA local del 2026-12-26, rama `codex/compact-tables`.**
+  En Productos a 1440 y 768 px con el preset Nodia oscuro, la tabla y
+  el marco reportaban `rgb(26, 33, 43)`. El marco también reportaba
+  `linear-gradient(rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.05))`
+  en `background-image`. El degradado aclaraba el pie transparente.
+- **Causa verificada.** El `Paper` de la tabla hereda la capa de elevación
+  de MUI. Definir el color de fondo y quitar la sombra exterior deja
+  activa la capa `--Paper-overlay`.
+- **Corrección.** Fijar `background-image: none` en el marco compacto
+  y en el contenedor de tabla para que ambos usen el fondo del preset.
+- **Verificación.** Chromium comprobó en Productos que el marco y la
+  tabla usan `rgb(26, 33, 43)` a 1440 y 768 px. El pie toma ese fondo
+  del marco y la capa computada es `none`. En claro a 1440 px
+  se conserva el fondo blanco del preset.
+- **Prevención.** Verificar color y capa de fondo con el marco o el
+  contenedor renderizados como `Paper` en `MUIProvider.test.tsx`.
+  [CORE-09](docs/QA/Core.md#casos) coteja el paginador con las filas.
+
 ## REL-012 · La prueba de LinkedIn asumía un prefijo de API fijo
 
 - **Detectado el 2026-12-18.** La CI de producción V1 en `3f55e6d7f`

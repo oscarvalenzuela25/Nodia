@@ -28,7 +28,7 @@ import { getHttpErrorMessage } from "../../../../config/httpFeedback";
 import EditorialThemeProvider from "../../../../providers/EditorialThemeProvider";
 import {
   CatalogSurface, CatalogTitleContainer, CatalogTitle, CatalogToolbar, CatalogFilters,
-  CatalogResults, CatalogTableScroll, CatalogPagination,
+  CatalogTablePanel, CatalogTableScroll, CatalogPagination,
 } from "../../catalogStyles";
 import { PageSubtitle } from "../../styles";
 import { useActions } from "../Actions";
@@ -384,7 +384,7 @@ function RolesCatalogue() {
         </CatalogFilters>
       )}
 
-      <CatalogResults aria-busy={isBusy}>
+      <CatalogTablePanel aria-busy={isBusy}>
         {rolesQuery.isFetching && !rolesQuery.isLoading && (
           <LinearProgress
             aria-label={t("roles:refreshing")}
@@ -537,7 +537,7 @@ function RolesCatalogue() {
             labelDisplayedRows={({ from, to, count }) => from + "–" + to + " " + t("core:pagination.of") + " " + count}
           />
         )}
-      </CatalogResults>
+      </CatalogTablePanel>
 
       <Menu
         anchorEl={menu?.anchor}

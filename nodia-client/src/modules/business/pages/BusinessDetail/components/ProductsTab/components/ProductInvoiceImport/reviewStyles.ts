@@ -18,13 +18,8 @@ export const ReviewSection = styled("section")(({ theme }) => ({
 export const ReviewTableRegion = styled(ProductCatalogTableScroll)(({ theme }) => ({
   minWidth: 0,
   scrollPaddingInlineEnd: theme.spacing(16),
-  borderBlock: `1px solid ${theme.palette.divider}`,
   "&:focus-visible": {
     outlineOffset: 2,
-  },
-  "& .MuiTableHead-root, & .MuiTableHead-root .MuiTableCell-head": {
-    backgroundColor: theme.palette.background.default,
-    color: theme.palette.text.primary,
   },
   "& .MuiTableCell-head": {
     lineHeight: 1.35,

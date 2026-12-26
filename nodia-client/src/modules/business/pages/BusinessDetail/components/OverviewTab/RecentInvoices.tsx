@@ -112,7 +112,7 @@ export default function RecentInvoices({ businessId, onOpenInvoices, onOpenNewIn
   ] as const;
 
   return (
-    <OverviewPanel aria-labelledby={`${id}-heading`} aria-busy={busy}>
+    <OverviewPanel aria-labelledby={`${id}-heading`} aria-busy={busy} sx={{ rowGap: { sm: 2 } }}>
       <OverviewHeader>
         <OverviewHeading id={`${id}-heading`} ref={heading} tabIndex={-1}>
           {t("business:recent_invoices_title")}
