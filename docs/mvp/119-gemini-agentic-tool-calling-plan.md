@@ -378,6 +378,10 @@ cero despachos por esa orden en el candidato. Los módulos nativos de
 OCR, imagen y contexto ya importan validadores separados del puente.
 Para GTC-04 sigue pendiente demostrar la paridad funcional por selección
 y conciliar los recibos de ambos transportes durante el corte.
+[GTC-QA-12](../QA/gemini-agentic-tool-calling.md#casos-desde-el-producto) exige contrastar
+lecturas, inventario y preparaciones permitidas de Arriendos, Finanzas
+personales y Negocios frente al carril CLI con MCP. El perfil SDK vigente
+ofrece un subconjunto de Negocios y la propuesta acotada de Productos.
 [Evidencia de modalidades](../evidence/nodia-ai-gemini-sdk-modalities-20261208.md) ·
 [Matriz de QA](../QA/gemini-agentic-tool-calling.md).
 
