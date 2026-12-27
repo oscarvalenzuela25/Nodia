@@ -15,8 +15,11 @@ actualiza `docs/features/<producto>/<feature>/`.
 2. Añade un `AGENTS.md` corto con las reglas propias de la feature. Enlaza
    las instrucciones de producto y proyecto que ya existan.
 3. Divide el trabajo en tareas verificables. Crea un Markdown por tarea en
-   `tickets/` con la [plantilla](../templates/ticket.md). Especifica el
-   trabajo, los criterios de éxito, el plan de QA y el relevo.
+   `tickets/` con la [plantilla](../templates/ticket.md). Incluye contexto,
+   propuesta de solución por proyecto, criterios de éxito y casos de QA.
+   Aplica el [detalle mínimo](../guides/documentacion-y-tickets.md#detalle-mínimo-para-tomar-un-ticket)
+   para que otro agente pueda encontrar el flujo, aplicar las reglas de
+   cada proyecto e implementar y verificar el ticket.
 4. Registra o actualiza la iniciativa y su primer pendiente real en el
    [TODO del MVP](../mvp/TODO.md). El estado de cada tarjeta se actualiza en
    su archivo.
