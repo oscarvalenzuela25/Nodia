@@ -8,6 +8,8 @@
     "typecheck": "tsc -b",
     "build": "tsc -b && vite build",
     "lint": "eslint .",
+    "lint:changed-tests": "node scripts/lint-changed-tests.mjs",
+    "test:lint-rules": "node --test scripts/eslint/*.test.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
