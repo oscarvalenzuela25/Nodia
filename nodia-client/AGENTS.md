@@ -110,6 +110,18 @@ Al especificar o ampliar funciones de producto, aplicar el [estándar de context
 ## Manejo de Estados: Carga (Loading), Vacío (Empty) y Error
 
 ### 1. Estados de Carga con TanStack Query (`isLoading`, `isFetching` e `isMutating`)
+
+- Los skeletons conservan el fondo, marco, espaciado y retícula de la vista
+  cargada en cada ancho. Aplicar [Paneles y carga inicial](StyleDesign.md#paneles-y-carga-inicial)
+  y [Tablas compactas](StyleDesign.md#tablas-compactas) a cada fallback.
+  La búsqueda, los filtros y las acciones superiores quedan fuera del
+  panel de tabla también durante la carga inicial.
+- Al entrar o volver a una ruta, revalidar sus consultas principales en
+  el montaje con los datos en caché visibles. Usar el comportamiento
+  predeterminado de TanStack Query o `refetchOnMount: "always"` si esa
+  consulta conserva un `staleTime` extendido. Mantener esta política en el
+  observador de la sección y respetar el ámbito de sesión. Los cambios de
+  búsqueda o fragmento conservan el montaje de la ruta.
 - **`isLoading` (primer fetch / datos ausentes en caché):**
   - **Tablas, Paneles Informativos y Métodos de Visualización de Datos (NO accionables):** Usar `<Skeleton loading={isLoading}>` de `boneyard-js/react`.
   - **Botones, Accionables e Inputs:** `disabled={isLoading}` o `loading={isLoading}`. Inhabilitados para interacción; sin skeletons.

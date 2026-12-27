@@ -22,6 +22,7 @@ import MoreVertOutlined from "@mui/icons-material/MoreVertOutlined";
 import AddCircleOutlined from "@mui/icons-material/AddCircleOutlined";
 import { Skeleton } from "boneyard-js/react";
 import InputSearch from "../../../../components/inputs/InputSearch";
+import { RecordCardSkeleton, TableSkeleton } from "../../../../components/skeletons";
 import type { RentalPageMeta } from "../../types";
 import {
   CreateButton,
@@ -77,25 +78,6 @@ export type RentalTableProps<T extends { id: string }> = {
     trigger?: ReactNode,
   ) => ReactNode;
   renderCardRow?: (row: T, busy: boolean) => ReactNode;
-};
-// Informative placeholders only: controls remain outside the loading surface.
-const mobileRecordBones = {
-  name: "rental-mobile-record",
-  viewportWidth: 390,
-  width: 358,
-  height: 220,
-  bones: [
-    { x: 4.5, y: 16, w: 58, h: 20, r: 4 },
-    { x: 4.5, y: 46, w: 25, h: 18, r: 8 },
-    { x: 4.5, y: 90, w: 34, h: 12, r: 3 },
-    { x: 54, y: 90, w: 34, h: 12, r: 3 },
-    { x: 4.5, y: 112, w: 40, h: 18, r: 4 },
-    { x: 54, y: 112, w: 40, h: 18, r: 4 },
-    { x: 4.5, y: 156, w: 28, h: 12, r: 3 },
-    { x: 54, y: 156, w: 28, h: 12, r: 3 },
-    { x: 4.5, y: 178, w: 20, h: 18, r: 4 },
-    { x: 54, y: 178, w: 30, h: 18, r: 4 },
-  ],
 };
 export default function RentalTable<T extends { id: string }>({
   rows,
@@ -238,6 +220,7 @@ export default function RentalTable<T extends { id: string }>({
         </Alert>
       )}
       <TablePanel
+        aria-busy={query.isFetching || query.isLoading || undefined}
         sx={
           showCards
             ? { border: 0, boxShadow: "none", bgcolor: "transparent" }
@@ -251,13 +234,17 @@ export default function RentalTable<T extends { id: string }>({
         )}
         <Skeleton
           loading={query.isLoading}
-          initialBones={showCards ? mobileRecordBones : undefined}
-          fallback={!showCards ? (
-            <Box aria-hidden sx={{ minHeight: 144, bgcolor: "action.hover" }} />
-          ) : undefined}
-          color={
-            showCards ? theme.palette.action.disabledBackground : undefined
-          }
+          fallback={showCards ? <RecordCardSkeleton twoColumnsOnDesktop={Boolean(renderCardRow)} /> : (
+            <Box aria-hidden="true">
+              <TableSkeleton
+                columns={[
+                  ...columns.map(({ label, align }) => ({ header: label, align })),
+                  ...(actions ? [{ header: t("rental:actions"), align: "right" as const, width: 80 }] : []),
+                ]}
+                rows={4}
+              />
+            </Box>
+          )}
         >
           {showCards ? (
             <Box
@@ -272,7 +259,6 @@ export default function RentalTable<T extends { id: string }>({
                 gridTemplateColumns: renderCardRow
                   ? { xs: "minmax(0, 1fr)", md: "repeat(2, minmax(0, 1fr))" }
                   : undefined,
-                minHeight: query.isLoading ? 220 : undefined,
               }}
             >
               {rows.map((item) => (

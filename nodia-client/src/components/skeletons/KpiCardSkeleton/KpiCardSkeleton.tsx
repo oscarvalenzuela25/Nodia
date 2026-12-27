@@ -1,25 +1,21 @@
 import type { FC } from "react";
 import { Box, Card, Grid, Skeleton } from "@mui/material";
 import { styled } from "@mui/material/styles";
+import { contentPanel } from "../../../theme/contentPanel";
 
-const StyledKpiSkeletonCard = styled(Card)(({ theme }) => {
-  const isDark = theme.palette.mode === "dark";
-  return {
-    padding: theme.spacing(2.5),
-    borderRadius: 14,
-    border: `1px solid ${theme.palette.divider}`,
-    boxShadow: "none",
-    backgroundColor: isDark ? "#1a212b" : "#ffffff",
-    display: "flex",
-    flexDirection: "column",
-    justifyContent: "space-between",
-    height: "100%",
-  };
-});
+const StyledKpiSkeletonCard = styled(Card)(({ theme }) => ({
+  ...contentPanel(theme),
+  padding: theme.spacing(2),
+  display: "flex",
+  flexDirection: "column",
+  gap: theme.spacing(1),
+  minHeight: 112,
+  height: "100%",
+}));
 
 export const KpiCardSkeleton: FC = () => {
   return (
-    <StyledKpiSkeletonCard data-testid="kpi-card-skeleton">
+    <StyledKpiSkeletonCard data-testid="kpi-card-skeleton" aria-hidden>
       <Box>
         {/* Top: Label + Icon */}
         <Box

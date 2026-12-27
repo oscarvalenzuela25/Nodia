@@ -2,6 +2,7 @@ import { Box, Paper, TableContainer, TableRow } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
 import type { Theme } from "@mui/material/styles";
 import { clientEditorialTypography } from "../../../../../../theme/editorialTypography";
+import { contentPanel } from "../../../../../../theme/contentPanel";
 import { compactTableFrame } from "@nodia/ui-preferences/theme";
 import type { CashMovementType } from "../../../../infrastructure/cashTypes";
 
@@ -62,11 +63,8 @@ export const TotalCard = styled(Paper)(({ theme }) => ({
   alignContent: "start",
   gap: theme.spacing(0.75),
   ...(theme.editorial ? {
-    background: "transparent",
-    padding: theme.spacing(1.5, 0, 0),
-    border: 0,
-    borderBlockStart: `1px solid ${theme.palette.divider}`,
-    borderRadius: 0,
+    ...contentPanel(theme),
+    padding: theme.spacing(1.5, 2),
   } : {
     padding: theme.spacing(2),
     border: `1px solid ${theme.palette.divider}`,

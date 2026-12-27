@@ -1,5 +1,6 @@
 import { Box, Typography } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
+import { contentPanel } from "../../../../theme/contentPanel";
 
 export const OverviewStack = styled(Box)(({ theme }) => ({
   display: "flex",
@@ -25,14 +26,14 @@ export const MetricGrid = styled("div")(({ theme }) => ({
 }));
 
 export const MetricPanel = styled("section")(({ theme }) => ({
+  ...contentPanel(theme),
   containerName: "finance-metrics",
   containerType: "inline-size",
   display: "flex",
   flexDirection: "column",
   gap: theme.spacing(1.25),
   minWidth: 0,
-  paddingBlock: theme.spacing(2, 0),
-  borderBlockStart: `1px solid ${theme.palette.divider}`,
+  padding: theme.spacing(2),
 }));
 
 export const MetricLoading = styled("div")(({ theme }) => ({

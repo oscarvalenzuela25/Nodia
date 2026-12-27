@@ -2131,6 +2131,7 @@
   "provider_name_min": "El nombre debe tener al menos 2 caracteres",
   "provider_id": "ID",
   "provider_tax": "Impuesto (%)",
+  "provider_tax_help_label": "Ayuda sobre el impuesto",
   "provider_tax_helper": "Porcentaje de impuesto o IVA aplicable a este proveedor (por defecto 19%).",
   "provider_visit_alarm_time_label": "Hora de alarma de visitas",
   "provider_visit_alarm_time_help": "Opcional. Hora de Santiago para todos los contactos del proveedor. En blanco, el aviso se programa 30 minutos antes de la visita o a las 09:00 si solo hay día. Si la hora fija coincide con el inicio o es posterior, se programa 30 minutos antes de esa visita.",

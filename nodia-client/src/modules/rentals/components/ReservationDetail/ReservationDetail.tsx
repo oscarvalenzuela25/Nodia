@@ -1,4 +1,4 @@
-import { Alert, Button, Chip, GlobalStyles, LinearProgress, Typography } from "@mui/material";
+import { Alert, Button, Chip, GlobalStyles, LinearProgress, Skeleton as MuiSkeleton, Typography } from "@mui/material";
 import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
 import BaseModal from "../../../../components/BaseModal";
@@ -16,8 +16,6 @@ import {
   DetailList,
   DetailPanel,
   DetailPanels,
-  DetailSkeleton,
-  DetailSummary,
   SummaryFacts,
   SummaryTags,
   detailFeedbackStyles,
@@ -87,13 +85,29 @@ export default function ReservationDetail({
         )}
         <Skeleton
           loading={query.isLoading && !row}
-          fallback={<DetailSkeleton aria-hidden />}
+          fallback={(
+            <DetailPanel aria-hidden="true">
+              <SummaryTags>
+                <MuiSkeleton animation={false} width={84} height={30} />
+                <MuiSkeleton animation={false} width={70} height={30} />
+              </SummaryTags>
+              <SummaryFacts as="div">
+                {[0, 1, 2].map((field) => (
+                  <div key={field}>
+                    <MuiSkeleton animation={false} width="54%" height={18} />
+                    <MuiSkeleton animation={false} width="72%" height={22} />
+                  </div>
+                ))}
+              </SummaryFacts>
+              <MuiSkeleton animation={false} width="40%" height={20} />
+            </DetailPanel>
+          )}
         >
           {!row && !query.isLoading && !query.isError && (
             <Typography color="text.secondary">{t("rental:empty")}</Typography>
           )}
           {row && (
-            <DetailSummary>
+            <DetailPanel>
               <SummaryTags>
                 <Chip label={t(`rental:status_${row.status}`)} />
                 <Chip variant="outlined" label={t(`rental:channel_${row.channel}`)} />
@@ -122,7 +136,7 @@ export default function ReservationDetail({
               <Typography variant="body2" color="text.secondary">
                 {t("rental:nights_count", { count: row.nights })} · {property.timezone}
               </Typography>
-            </DetailSummary>
+            </DetailPanel>
           )}
         </Skeleton>
         {row && (

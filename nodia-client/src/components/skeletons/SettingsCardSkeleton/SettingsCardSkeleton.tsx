@@ -1,10 +1,11 @@
 import type { FC } from "react";
 import { Grid, Skeleton } from "@mui/material";
 import { styled } from "@mui/material/styles";
+import { contentPanel } from "../../../theme/contentPanel";
 
 const StyledSettingsSkeleton = styled("div")(({ theme }) => ({
-  padding: theme.spacing(1.5, 0.5, 2, 0),
-  borderBlockEnd: `1px solid ${theme.palette.divider}`,
+  ...contentPanel(theme),
+  padding: theme.spacing(1.5),
   display: "grid",
   gridTemplateColumns: "24px minmax(0, 1fr)",
   alignContent: "start",
@@ -16,7 +17,7 @@ const StyledSettingsSkeleton = styled("div")(({ theme }) => ({
 
 export const SettingsCardSkeleton: FC = () => {
   return (
-    <StyledSettingsSkeleton data-testid="settings-card-skeleton">
+    <StyledSettingsSkeleton data-testid="settings-card-skeleton" aria-hidden>
       <Skeleton
         variant="rectangular"
         width={23}

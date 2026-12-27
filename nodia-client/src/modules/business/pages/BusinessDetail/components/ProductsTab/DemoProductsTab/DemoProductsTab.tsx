@@ -22,6 +22,7 @@ import TextInput from "../../../../../../../components/inputs/TextInput";
 import MenuItemWithHelp, { MenuWithHelp } from "../../../../../../../components/MenuItemWithHelp";
 import MobileRecordCard, { type MobileCardAction } from "../../../../../../../components/MobileRecordCard";
 import QueryErrorAlert from "../../../../../../../components/QueryErrorAlert";
+import { RecordCardSkeleton, TableSkeleton } from "../../../../../../../components/skeletons";
 import BusinessPagination from "../../../../../components/BusinessPagination";
 import { productAliasUsesName } from "../../../../../infrastructure/productAliases";
 import { formatStock, parseStockQuantity } from "../../../../../infrastructure/productStock";
@@ -210,6 +211,16 @@ export default function DemoProductsTab({ businessId, invoiceGate }: { businessI
   const Root = editorial ? ProductCatalog : Stack;
   const TableScroll = editorial ? ProductCatalogTableScroll : TableContainer;
   const align = editorial ? "right" : "inherit";
+  const tableColumns: { header: string; align?: typeof align }[] = [
+    { header: t("business:product_name") },
+    { header: t("business:product_code_presence") },
+    { header: t("business:product_barcode_presence") },
+    ...(editorial ? [{ header: t("business:product_cost_tax"), align: "right" as const }] : []),
+    { header: t("business:product_sale_price"), align },
+    { header: t("business:product_stock"), align },
+    { header: t("business:product_status") },
+    { header: t("core:actions"), align },
+  ];
   const resultLabel = t("business:tab_products");
   const renderLegacyActions = (product: ProductEntity) => <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
     <Button size="small" disabled={busy} onClick={() => open({ kind: "edit", product }, actionId(product))}>{t("business:pos.edit_product")}</Button>
@@ -258,9 +269,10 @@ export default function DemoProductsTab({ businessId, invoiceGate }: { businessI
       {invoiceGate}
       <QueryErrorAlert isError={products.isError} isFetching={products.isFetching} onRetry={products.refetch} />
       {products.isFetching && !products.isPending && <LinearProgress />}
-      <Skeleton loading={products.isPending} name="demo-business-products">
-        <ProductCatalogResults sx={!editorial ? { display: "grid", rowGap: { xs: 1, sm: 0 } } : undefined}>
-          {products.isPending && <Paper variant="outlined" sx={{ minHeight: 164 }} />}
+      <ProductCatalogResults sx={!editorial ? { display: "grid", rowGap: { xs: 1, sm: 0 } } : undefined}>
+        <Skeleton loading={products.isLoading} name="demo-business-products"
+          fallback={editorial ? mobile ? <RecordCardSkeleton /> : <TableSkeleton columns={tableColumns.map(({ header, align }) => ({ header, align: align === "right" ? align : undefined }))} rows={5} /> : undefined}>
+          {products.isLoading && !editorial && <Paper variant="outlined" sx={{ minHeight: 164 }} />}
           {!products.isPending && !products.isError && rows.length === 0 && (
             <Alert severity="info">{t("business:products_empty_title")}</Alert>
           )}
@@ -284,14 +296,7 @@ export default function DemoProductsTab({ businessId, invoiceGate }: { businessI
             <TableScroll {...(editorial && { tabIndex: 0, role: "region", "aria-label": resultLabel })}>
               <Table size="small" aria-label={t("business:manage_products")} sx={{ minWidth: 650 }}>
                 <TableHead><TableRow>
-                  <TableCell scope="col">{t("business:product_name")}</TableCell>
-                  <TableCell scope="col">{t("business:product_code_presence")}</TableCell>
-                  <TableCell scope="col">{t("business:product_barcode_presence")}</TableCell>
-                  {editorial && <TableCell scope="col" align="right">{t("business:product_cost_tax")}</TableCell>}
-                  <TableCell scope="col" align={align}>{t("business:product_sale_price")}</TableCell>
-                  <TableCell scope="col" align={align}>{t("business:product_stock")}</TableCell>
-                  <TableCell scope="col">{t("business:product_status")}</TableCell>
-                  <TableCell scope="col" align={align}>{t("core:actions")}</TableCell>
+                  {tableColumns.map(({ header, align }) => <TableCell key={header} scope="col" align={align}>{header}</TableCell>)}
                 </TableRow></TableHead>
                 <TableBody>{rows.map(product => (
                   <TableRow key={product.id}>
@@ -323,8 +328,8 @@ export default function DemoProductsTab({ businessId, invoiceGate }: { businessI
               labelDisplayedRows: ({ from, to, count }: { from: number; to: number; count: number }) => t("core:displayed_rows", { from, to, count }),
               getItemAriaLabel: (kind: "first" | "last" | "next" | "previous") => t("core:pagination.page_" + kind),
             })} />}
-        </ProductCatalogResults>
-      </Skeleton>
+        </Skeleton>
+      </ProductCatalogResults>
       {editor?.kind === "history" && editor.product.business_id === businessId && (
         <ProductHistoryDrawer key={editor.product.id} product={editor.product} onClose={close} />
       )}

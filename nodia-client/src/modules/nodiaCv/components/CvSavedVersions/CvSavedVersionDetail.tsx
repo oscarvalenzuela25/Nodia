@@ -1,6 +1,6 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Alert, Box, Button, LinearProgress, Stack, Typography } from "@mui/material";
+import { Alert, Button, LinearProgress, Stack, Typography } from "@mui/material";
 import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
@@ -10,7 +10,7 @@ import PublicOutlined from "@mui/icons-material/PublicOutlined";
 import SyncOutlined from "@mui/icons-material/SyncOutlined";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Skeleton } from "boneyard-js/react";
+import CvDocumentLoading from "../CvDocumentLoading";
 import { Link } from "react-router";
 import { sileo } from "sileo";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
@@ -163,7 +163,7 @@ export default function CvSavedVersionDetail({ target, onClose, onMissing, onDup
             {t("version_actions.edit")}
           </Button>
         }>
-        {detail.isLoading && <Skeleton loading name="nodia-cv-version-details"><Box sx={{ height: 144 }} /></Skeleton>}
+        {detail.isLoading && <CvDocumentLoading minHeight={144} />}
         {detail.error && <Alert severity="error" action={!unavailable && (
           <Button color="inherit" disabled={pending} onClick={() => void detail.refetch()}>{t("core:retry")}</Button>
         )}>{cvPdfErrorMessage(detail.error)}</Alert>}

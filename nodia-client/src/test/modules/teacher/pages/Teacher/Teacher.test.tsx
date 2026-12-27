@@ -15,6 +15,44 @@ vi.mock("../../../../../modules/teacher/infrastructure/services", () => ({
   readTeacherData: vi.fn(), readTeacher: vi.fn(), readTeacherReceipt: vi.fn(), sendTeacher: vi.fn(),
 }));
 
+it("shows the plan cards while the first list read is pending", async () => {
+  const auth = useAuthStore.getState();
+  auth.login({ token: "synthetic-never-sent", expiresAt: Date.now() + 900_000, user: { id: "1", name: "Synthetic QA" } });
+  const client = new QueryClient();
+  let release = () => {};
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  vi.mocked(readTeacherData).mockImplementationOnce(async () => {
+    await pending;
+    return {
+      data: [{ id: "fixture-plan", title: "Redes", topic: "DNS", objective: "Comprender DNS", state: "draft", revision: 1, updated_at: "2026-11-18T00:00:00.000Z" }],
+      meta: { page: 1, limit: 10, total_items: 1, total_pages: 1 },
+    };
+  });
+  const router = createMemoryRouter([{ path: "/nodia-teacher", element: <Teacher /> }], { initialEntries: ["/nodia-teacher"] });
+  const view = render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
+  try {
+    const loading = await screen.findByRole("status", { name: "Cargando página..." });
+    const cards = loading.querySelectorAll("ul > li");
+    expect(cards).toHaveLength(3);
+    const loadingCardStyle = cards[0].className;
+    expect(getComputedStyle(cards[0]).borderBottomWidth).toBe("1px");
+    expect(loading.querySelector("a, button, input")).toBeNull();
+
+    release();
+    const panel = (await screen.findByRole("heading", { name: "Redes" })).closest("li");
+    expect(panel).not.toBeNull();
+    expect(panel!.className).toBe(loadingCardStyle);
+    expect(loading).not.toHaveAttribute("aria-busy", "true");
+  } finally {
+    view.unmount();
+    router.dispose();
+    release();
+    await client.cancelQueries();
+    client.clear();
+    auth.logout();
+  }
+});
+
 it("keeps the study search focused while results for a typed term are in flight", async () => {
   const auth = useAuthStore.getState();
   auth.login({ token: "synthetic-never-sent", expiresAt: Date.now() + 900_000, user: { id: "1", name: "Synthetic QA" } });

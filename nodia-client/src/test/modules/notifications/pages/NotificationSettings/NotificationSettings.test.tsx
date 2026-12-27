@@ -51,6 +51,28 @@ describe("notification settings device status", () => {
     vi.unstubAllGlobals();
   });
 
+  it("keeps the device panel mounted from the initial placeholder to the loaded status", async () => {
+    let release = () => {};
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    vi.mocked(readPushConfig).mockImplementationOnce(async () => {
+      await pending;
+      return disabledConfig;
+    });
+    renderSettings();
+    const panel = screen.getByRole("region", { name: "Este dispositivo" });
+    try {
+      expect(panel).toHaveAttribute("aria-busy", "true");
+      expect(getComputedStyle(panel).borderInlineEndWidth || getComputedStyle(panel).borderRightWidth).toBe("1px");
+      expect(screen.getByRole("status").querySelectorAll(".MuiSkeleton-root")).toHaveLength(2);
+      release();
+      expect(await screen.findByText("Servicio deshabilitado")).toBeVisible();
+      expect(screen.getByRole("region", { name: "Este dispositivo" })).toBe(panel);
+      expect(screen.getByRole("status").querySelector(".MuiSkeleton-root")).toBeNull();
+    } finally {
+      release();
+    }
+  });
+
   it.each([
     ["es", "Servicio deshabilitado", "Los avisos push están deshabilitados en este entorno.", "Volver a comprobar"],
     ["en", "Service disabled", "Push notifications are disabled in this environment.", "Check again"],

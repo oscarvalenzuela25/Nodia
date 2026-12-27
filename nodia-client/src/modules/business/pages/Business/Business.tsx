@@ -17,11 +17,10 @@ import { useIsMutating } from "@tanstack/react-query";
 import { Skeleton } from "boneyard-js/react";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
 import InputSearch from "../../../../components/inputs/InputSearch";
-import { CardsGridSkeleton } from "../../../../components/skeletons";
 import useAuthStore from "../../../../store/authStore";
 import { useHasRole } from "../../../../store/generalSettings";
 import {
-  BusinessDirectoryCard, BusinessDirectorySurface, DirectoryCards, DirectoryEmpty, DirectoryFilters, DirectoryPagination,
+  BusinessDirectoryCard, BusinessDirectorySkeleton, BusinessDirectorySurface, DirectoryCards, DirectoryEmpty, DirectoryFilters, DirectoryPagination,
 } from "../../components/BusinessDirectory";
 import { BUSINESS_ROUTE } from "../../constants/routes";
 import { getBusinessDescription } from "../../infrastructure/businessDescription";
@@ -224,7 +223,7 @@ export default function Business() {
       <Box sx={{ position: "relative", minWidth: 0 }} aria-busy={busy}>
         {busy && !query.isLoading && <LinearProgress aria-label={t("core:loading_route")}
           sx={{ position: "absolute", insetInline: 0, top: 0, zIndex: 2 }} />}
-        <Skeleton loading={query.isLoading} fallback={<CardsGridSkeleton count={6} />}>
+        <Skeleton loading={query.isLoading} fallback={<BusinessDirectorySkeleton />}>
           {businesses.length > 0 ? <DirectoryCards>
             {businesses.map((business) => {
               const isOwner = business.user_role === "owner" ||

@@ -1,4 +1,5 @@
 import { styled } from "@mui/material/styles";
+import { contentPanel } from "../../../../theme/contentPanel";
 import { clientEditorialTypography } from "../../../../theme/editorialTypography";
 
 export const DetailLayout = styled("div")(({ theme }) => ({
@@ -57,9 +58,8 @@ export const SummaryGrid = styled("div")(({ theme }) => ({
 export const Panel = styled("section")(({ theme }) => ({
   display: "grid",
   gap: theme.spacing(1.5),
-  minWidth: 0,
-  paddingBlockStart: theme.spacing(1.5),
-  borderBlockStart: `1px solid ${theme.palette.divider}`,
+  ...contentPanel(theme),
+  padding: theme.spacing(1.5, 2),
 }));
 
 export const DetailSectionTitle = styled("h2")({

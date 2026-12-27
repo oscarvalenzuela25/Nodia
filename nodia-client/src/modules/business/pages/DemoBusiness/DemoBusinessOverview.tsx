@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { Alert, Box, Button, Grid, IconButton, LinearProgress, ListItemIcon, Menu, MenuItem, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Grid, IconButton, LinearProgress, ListItemIcon, Menu, MenuItem, Skeleton as MuiSkeleton, Stack, Typography } from "@mui/material";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import ArrowForwardOutlined from "@mui/icons-material/ArrowForwardOutlined";
 import MoreVertOutlined from "@mui/icons-material/MoreVertOutlined";
@@ -82,7 +82,27 @@ export default function DemoBusinessOverview({ businessId, onOpenInvoices, onCre
           }}>{t("core:retry")}</Button>}>{t(error)}</Alert>}
         {overview.isFetching && data && <LinearProgress sx={{ height: 2 }} />}
         {overview.isLoading && (
-          <Skeleton loading fallback={<KpiCardSkeleton />}>
+          <Skeleton loading fallback={
+            <Stack spacing={3} aria-hidden="true">
+              <DemoOverviewStats data-summary-counts>
+                {metrics.slice(0, 3).map(({ title }) => (
+                  <div key={title}>
+                    <MuiSkeleton animation={false} component="dt" width="65%" height={22} />
+                    <MuiSkeleton animation={false} component="dd" width={24} height={22} />
+                  </div>
+                ))}
+              </DemoOverviewStats>
+              <DemoOverviewColumns>
+                {[0, 1].map((index) => (
+                  <DemoOverviewSection key={index}>
+                    <MuiSkeleton animation={false} width="60%" height={28} />
+                    <MuiSkeleton animation={false} width="45%" height={24} />
+                    <MuiSkeleton animation={false} width="32%" height={36} />
+                  </DemoOverviewSection>
+                ))}
+              </DemoOverviewColumns>
+            </Stack>
+          }>
             <Box sx={{ minHeight: 120 }} />
           </Skeleton>
         )}

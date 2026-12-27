@@ -1,4 +1,5 @@
-import { alpha, styled, type Theme } from "@mui/material/styles";
+import { styled, type Theme } from "@mui/material/styles";
+import { contentPanel } from "../../../../theme/contentPanel";
 
 export const DetailList = styled("div")(({ theme }) => ({
   display: "grid",
@@ -8,18 +9,14 @@ export const DetailList = styled("div")(({ theme }) => ({
 }));
 
 export const DetailPanel = styled("section")(({ theme }) => ({
+  ...contentPanel(theme),
   display: "grid",
   alignContent: "start",
   minWidth: 0,
   gap: theme.spacing(1),
-  borderBlockStart: `1px solid ${theme.palette.divider}`,
-  paddingBlockStart: theme.spacing(1.5),
+  padding: theme.spacing(2),
 }));
 
-export const DetailSummary = styled(DetailPanel)({
-  borderBlockStart: 0,
-  paddingBlockStart: 0,
-});
 
 export const DetailPanels = styled("div")(({ theme }) => ({
   display: "grid",
@@ -87,10 +84,6 @@ export const DetailActions = styled("div")(({ theme }) => ({
   },
 }));
 
-export const DetailSkeleton = styled("div")(({ theme }) => ({
-  minHeight: 150,
-  backgroundColor: alpha(theme.palette.text.primary, 0.08),
-}));
 
 export const detailFeedbackStyles = (theme: Theme) => ({
   [theme.breakpoints.down("sm")]: {

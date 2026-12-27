@@ -1,4 +1,4 @@
-import { Alert, Button, Typography } from "@mui/material";
+import { Alert, Button, Skeleton as MuiSkeleton, Typography } from "@mui/material";
 import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
 import { useRentalList } from "../../infrastructure/useServices";
@@ -58,7 +58,10 @@ export default function RentalPropertySelect({
         </Alert>
       )}
       {!value && !query.isError && (
-        <Skeleton loading={query.isLoading}>
+        <Skeleton
+          loading={query.isLoading}
+          fallback={<MuiSkeleton aria-hidden="true" animation={false} variant="text" width="48%" />}
+        >
           <Typography color="text.secondary">
             {query.data?.meta.total_items === 0
               ? t("rental:property_empty")

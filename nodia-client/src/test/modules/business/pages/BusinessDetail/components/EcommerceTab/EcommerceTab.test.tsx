@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
@@ -28,6 +28,50 @@ const draft = {
     faq: { enabled: false, title: "", items: [] },
   },
 };
+
+it("refreshes the store and categories on returning to Ecommerce with recent data", async () => {
+  useAuthStore.getState().login({
+    token: "synthetic-token", expiresAt: Date.now() + 60_000, user: { id: actorId, name: "QA" },
+  });
+  const scope = { businessId, actorId, sessionVersion: useAuthStore.getState().sessionVersion };
+  let displayName = store.displayName;
+  let categoryName = "Bebidas";
+  vi.spyOn(mainInstance, "get").mockImplementation(async url => {
+    if (url.endsWith("/stores")) return { data: { store: { ...store, displayName } } };
+    if (url.endsWith("/categories")) return { data: {
+      items: [{
+        id: "35f49738-ac1c-434d-9114-b8f60c3f2a53", businessId, storeId, name: categoryName,
+        slug: "bebidas", isActive: true, version: "1", hasAssignments: false,
+      }],
+      nextCursor: null,
+    } };
+    throw new Error(`Unexpected Ecommerce read: ${url}`);
+  });
+  const route = `/business/${businessId}?section=ecommerce&ecommerceView=categories`;
+  const client = new QueryClient();
+  const router = createMemoryRouter([
+    { path: "/business/:id", element: <EcommerceTab {...scope} businessName={store.displayName} ownerControls /> },
+    { path: "/", element: <h1>Inicio</h1> },
+  ], { initialEntries: [route] });
+  const view = render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
+
+  try {
+    expect(await screen.findByRole("heading", { name: "Bebidas" })).toBeVisible();
+    expect(screen.getByText(store.displayName)).toBeVisible();
+    await act(() => router.navigate("/"));
+    displayName = "Almacén actualizado";
+    categoryName = "Bebidas actualizadas";
+    await act(() => router.navigate(route));
+    expect(await screen.findByText(displayName)).toBeVisible();
+    expect(await screen.findByRole("heading", { name: categoryName })).toBeVisible();
+  } finally {
+    view.unmount();
+    router.dispose();
+    await client.cancelQueries();
+    client.clear();
+    useAuthStore.getState().logout();
+  }
+});
 
 it("opens the overview first, persists subviews in the URL and preserves a branding draft until saving", async () => {
   const user = userEvent.setup();

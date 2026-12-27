@@ -1,12 +1,13 @@
 import { styled, alpha } from "@mui/material/styles";
 import { Box, Typography, FormControlLabel, Switch } from "@mui/material";
+import { contentPanel } from "../../../../../../theme/contentPanel";
 
 export const CardContainer = styled("article")(({ theme }) => ({
+  ...contentPanel(theme),
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr)",
   gap: theme.spacing(1.5),
-  paddingBlock: theme.spacing(2.5),
-  borderBlockEnd: `1px solid ${theme.palette.divider}`,
+  padding: theme.spacing(2),
   minWidth: 0,
   overflowWrap: "anywhere",
   "& .MuiButton-root": { minHeight: 44 },

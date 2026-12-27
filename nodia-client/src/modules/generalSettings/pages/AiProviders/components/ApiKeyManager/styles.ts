@@ -1,12 +1,12 @@
 import { styled } from "@mui/material/styles";
 import { Box, Switch, Table, TablePagination } from "@mui/material";
+import { contentPanel } from "../../../../../../theme/contentPanel";
 
 export const Section = styled("section")(({ theme }) => ({
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr)",
   gap: theme.spacing(2),
   minWidth: 0,
-  "--catalog-rule": theme.palette.divider,
 }));
 
 export const SectionHeading = styled("h3")(({ theme }) => ({
@@ -41,13 +41,13 @@ export const KeyTable = styled(Table)(({ theme }) => ({
 }));
 
 export const KeyCard = styled("article")(({ theme }) => ({
+  ...contentPanel(theme),
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr)",
   gap: theme.spacing(1),
-  paddingBlock: theme.spacing(1.5),
-  minWidth: 0,
+  padding: theme.spacing(2),
   overflowWrap: "anywhere",
-  "&:not(:last-child)": { borderBlockEnd: "1px solid var(--catalog-rule)" },
+  "& + &": { marginBlockStart: theme.spacing(2) },
 }));
 
 export const KeyHeader = styled(Box)(({ theme }) => ({

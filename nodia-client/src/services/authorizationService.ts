@@ -48,10 +48,11 @@ export const authorizationKeys = {
   context: () => [...authorizationKeys.all, "context"] as const,
 };
 
-export const useAuthorizationContext = (options?: { enabled?: boolean }) => {
+export const useAuthorizationContext = (options?: { enabled?: boolean; refreshOnEntry?: boolean }) => {
   const userId = useAuthStore((state) => state.user?.id);
   const isSessionActive = useAuthStore(hasActiveSession);
   const setContext = useGeneralSettingsStore((state) => state.setContext);
+  const refreshOnEntry = options?.refreshOnEntry ?? false;
 
   const query = useQuery({
     queryKey: [...authorizationKeys.context(), userId],
@@ -60,8 +61,8 @@ export const useAuthorizationContext = (options?: { enabled?: boolean }) => {
     enabled: isSessionActive && (options?.enabled ?? true),
     staleTime: 5 * 60 * 1000,
     retry: false,
-    retryOnMount: false,
-    refetchOnMount: false,
+    retryOnMount: refreshOnEntry,
+    refetchOnMount: refreshOnEntry ? "always" : false,
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
   });

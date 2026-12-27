@@ -1,4 +1,13 @@
 import { styled } from "@mui/material/styles";
+import { contentPanel } from "../../../../theme/contentPanel";
+import { CatalogSurface } from "../../../generalSettings/catalogStyles";
+
+export const BusinessDetailHeaderSurface = styled(CatalogSurface)(({ theme }) => ({
+  ...contentPanel(theme),
+  display: "grid",
+  gridTemplateColumns: "minmax(0, 1fr)",
+  padding: theme.spacing(1.5, 2),
+}));
 
 export const HeadingFrame = styled("header")(({ theme }) => ({
   minWidth: 0,

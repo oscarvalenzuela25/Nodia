@@ -2,6 +2,7 @@ import { alpha, styled } from "@mui/material/styles";
 import { Box, Chip, FormControlLabel, Paper, Stack, Typography } from "@mui/material";
 import { productBrandStyle } from "../../../../theme/productBrand";
 import { clientEditorialTypography } from "../../../../theme/editorialTypography";
+import { contentPanel } from "../../../../theme/contentPanel";
 
 export const ProductBrand = styled(Typography)(productBrandStyle);
 export const PlanFilters = styled(Stack)(({ theme }) => ({ gap: theme.spacing(1), alignItems: "flex-start", [theme.breakpoints.up("sm")]: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", columnGap: theme.spacing(2) } }));
@@ -32,14 +33,19 @@ export const SessionActions = styled(Stack)(({ theme }) => ({
   display: "flex", flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: theme.spacing(1), minWidth: 0,
   "& > button": { minHeight: 44, [theme.breakpoints.down("sm")]: { width: "100%" } },
 }));
-export const Panel = styled(Paper)(({ theme }) => ({ padding: theme.spacing(3), borderRadius: theme.spacing(2), border: `1px solid ${theme.palette.divider}`, backgroundImage: "none", minWidth: 0, overflowWrap: "anywhere", [theme.breakpoints.down("sm")]: { padding: theme.spacing(2) } }));
+export const Panel = styled(Paper)(({ theme }) => ({
+  ...contentPanel(theme),
+  padding: theme.spacing(3),
+  overflowWrap: "anywhere",
+  [theme.breakpoints.down("sm")]: { padding: theme.spacing(2) },
+}));
 export const PlanCard = styled("li")(({ theme }) => ({
+  ...contentPanel(theme),
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr)",
   alignItems: "center",
   gap: theme.spacing(2),
-  paddingBlock: theme.spacing(2),
-  borderBlockEnd: `1px solid ${theme.palette.divider}`,
+  padding: theme.spacing(2),
   overflowWrap: "anywhere",
   "& h2": { fontFamily: "var(--nodia-editorial-display)", fontSize: "1.5rem", fontWeight: 600, lineHeight: 1.2 },
   "& > a": { justifySelf: "stretch" },
@@ -53,7 +59,10 @@ export const PlanStatus = styled(Stack)(({ theme }) => ({
   "& .MuiChip-root": { maxWidth: "100%" },
 }));
 export const Workspace = styled(Box)(({ theme }) => ({ display: "grid", gridTemplateColumns: "minmax(0,1fr)", alignItems: "start", gap: theme.spacing(3, 3), [theme.breakpoints.up("md")]: { gridTemplateColumns: "minmax(220px, 27%) minmax(0, 1fr)" } }));
-export const PlanGrid = styled("ul")({ listStyle: "none", margin: 0, padding: 0, minWidth: 0, containerType: "inline-size" });
+export const PlanGrid = styled("ul")(({ theme }) => ({
+  display: "grid", gap: theme.spacing(3), listStyle: "none", margin: 0, padding: 0,
+  minWidth: 0, containerType: "inline-size",
+}));
 export const Actions = styled(Stack)(({ theme }) => ({ flexDirection: "row", flexWrap: "wrap", gap: theme.spacing(1), "& > button, & > a": { minHeight: 44, [theme.breakpoints.down("sm")]: { width: "100%" } } }));
 export const LessonHeader = styled("header")(({ theme }) => ({
   paddingBlockEnd: theme.spacing(1.5), borderBlockEnd: `1px solid ${theme.palette.divider}`,

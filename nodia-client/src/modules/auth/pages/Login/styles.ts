@@ -1,5 +1,12 @@
 import { styled } from "@mui/material/styles";
-import { ActionButton } from "../../../../layouts/PublicLayout/editorialStyles";
+import { ActionButton, ContentWrapper } from "../../../../layouts/PublicLayout/editorialStyles";
+import { contentPanel } from "../../../../theme/contentPanel";
+
+export const LoginPanel = styled(ContentWrapper)(({ theme }) => ({
+  ...contentPanel(theme),
+  padding: theme.spacing(2),
+  [theme.breakpoints.up("sm")]: { padding: theme.spacing(3) },
+}));
 
 export const LogoTitle = styled("span")(({ theme }) => ({
   fontFamily: '"Karmatic Arcade", monospace, sans-serif',

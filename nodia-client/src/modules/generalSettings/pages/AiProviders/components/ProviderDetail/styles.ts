@@ -1,4 +1,5 @@
 import { styled, alpha } from "@mui/material/styles";
+import { contentPanel } from "../../../../../../theme/contentPanel";
 import {
   Box,
   Paper,
@@ -206,12 +207,8 @@ export const StatusDot = styled("span")<{ color?: string }>(
 );
 
 export const DetailPanel = styled(Paper)(({ theme }) => ({
-  paddingBlock: theme.spacing(2),
-  borderRadius: 0,
-  borderBlockEnd: `1px solid ${theme.palette.divider}`,
-  backgroundColor: "transparent",
-  boxShadow: "none",
-  backgroundImage: "none",
+  ...contentPanel(theme),
+  padding: theme.spacing(2),
   display: "flex",
   flexDirection: "column",
   gap: theme.spacing(3),
@@ -277,14 +274,10 @@ export const ModelsGrid = styled(Box)(({ theme }) => ({
 export const ModelCardPaper = styled(Paper, {
   shouldForwardProp: (prop) => prop !== "selected",
 })<{ selected?: boolean }>(({ theme, selected }) => ({
+  ...contentPanel(theme),
   padding: theme.spacing(2, 1.5),
-  borderRadius: 0,
-  border: "1px solid " + theme.palette.divider,
   borderInlineStartColor: selected ? theme.palette.primary.main : theme.palette.divider,
   borderInlineStartWidth: selected ? 3 : 1,
-  backgroundColor: "transparent",
-  backgroundImage: "none",
-  boxShadow: "none",
   display: "flex",
   flexDirection: "column",
   gap: theme.spacing(1.5),

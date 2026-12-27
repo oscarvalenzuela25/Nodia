@@ -28,6 +28,7 @@ import CheckCircleOutlineOutlinedIcon from "@mui/icons-material/CheckCircleOutli
 import PaymentsOutlinedIcon from "@mui/icons-material/PaymentsOutlined";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import { Skeleton } from "boneyard-js/react";
+import { RecordCardSkeleton, TableSkeleton } from "../../../../components/skeletons";
 import InputSearch from "../../../../components/inputs/InputSearch";
 import type { FinancePage } from "../../types";
 import {
@@ -264,6 +265,7 @@ const FinanceTable = <
       )}
       <TablePanel
         ref={results}
+        aria-busy={isFetching || isLoading || undefined}
         data-card-layout={cardLayout ? "" : undefined}
         tabIndex={-1}
         role="group"
@@ -274,9 +276,20 @@ const FinanceTable = <
             sx={{ position: "absolute", top: 0, left: 0, right: 0, height: 2 }}
           />
         )}
-        <Skeleton loading={isLoading}>
+        <Skeleton
+          loading={isLoading}
+          fallback={cardLayout ? <RecordCardSkeleton /> : (
+            <Box aria-hidden="true">
+              <TableSkeleton
+                columns={[...columns.map((column) => ({ header: t(column.labelKey), align: column.align })), {
+                  header: t("finance:actions"), align: "right", width: 80,
+                }]}
+              />
+            </Box>
+          )}
+        >
           {mobile && renderMobileRow ? (
-            <Box sx={{ display: "grid" }}>
+            <Box sx={{ display: "grid", gap: 2 }}>
               {rows.map((record) => (
                 <Box key={record.id} sx={{ minWidth: 0 }}>
                   {renderMobileRow(record, {
@@ -299,11 +312,6 @@ const FinanceTable = <
                   {t("finance:empty_records")}
                 </Typography>
               )}
-              {isLoading &&
-                rows.length === 0 &&
-                Array.from({ length: 3 }, (_, index) => (
-                  <Box key={index} sx={{ minHeight: 180 }} />
-                ))}
             </Box>
           ) : (
             <ScrollContainer
@@ -355,18 +363,6 @@ const FinanceTable = <
                       </TableCell>
                     </TableRow>
                   )}
-                  {isLoading &&
-                    rows.length === 0 &&
-                    Array.from({ length: 5 }, (_, index) => (
-                      <TableRow key={index}>
-                        {columns.map((column) => (
-                          <TableCell key={column.key}>
-                            <Box sx={{ height: 22, minWidth: 70 }} />
-                          </TableCell>
-                        ))}
-                        <TableCell />
-                      </TableRow>
-                    ))}
                 </TableBody>
               </Table>
             </ScrollContainer>

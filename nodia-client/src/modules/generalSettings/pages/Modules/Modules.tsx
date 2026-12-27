@@ -1092,6 +1092,7 @@ const ModulesPage: FC = () => {
               </GroupToolbar>
             )}
             <ModuleCatalogResults
+              mobile={isMobile}
               scope="group"
               count={groupsList.length}
               total={groupsResponse ? totalGroupsCount : undefined}
@@ -1277,6 +1278,7 @@ const ModulesPage: FC = () => {
           )}
 
           <ModuleCatalogResults
+            mobile={isMobile}
             scope="module"
             count={modulesList.length}
             total={modulesResponse ? totalModulesCount : undefined}

@@ -1,5 +1,5 @@
 import type { FC, ChangeEvent } from "react";
-import { useEffect, useId } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useForm, useWatch, Controller } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -9,8 +9,11 @@ import {
   Button,
   Checkbox,
   FormControlLabel,
+  IconButton,
+  Tooltip,
   Typography,
 } from "@mui/material";
+import HelpOutlineOutlinedIcon from "@mui/icons-material/HelpOutlineOutlined";
 
 import BaseModal from "../../../../../../../../components/BaseModal";
 import TextInput from "../../../../../../../../components/inputs/TextInput";
@@ -100,7 +103,9 @@ export const ProviderModal: FC<Props> = ({
 }) => {
   const { t } = useTranslation(["business", "core"]);
   const formId = useId();
+  const formRef = useRef<HTMLFormElement>(null);
   const mappingTitle = useId();
+  const [taxHelpOpen, setTaxHelpOpen] = useState(false);
 
   const {
     control,
@@ -123,6 +128,10 @@ export const ProviderModal: FC<Props> = ({
     },
   });
   const pending = isSubmitting || isFormSubmitting;
+  const handleClose = () => {
+    setTaxHelpOpen(false);
+    onClose();
+  };
 
   const useOcr = useWatch({ control, name: "use_ocr" });
 
@@ -213,7 +222,7 @@ export const ProviderModal: FC<Props> = ({
       >
         {t("core:save")}
       </Button>
-      <Button variant="outlined" onClick={onClose} disabled={pending}>
+      <Button variant="outlined" onClick={handleClose} disabled={pending}>
         {t("core:cancel")}
       </Button>
     </ModalActionsContainer>
@@ -222,7 +231,7 @@ export const ProviderModal: FC<Props> = ({
   return (
     <BaseModal
       open={open}
-      onClose={onClose}
+      onClose={handleClose}
       closeDisabled={pending}
       title={
         initialData
@@ -234,7 +243,14 @@ export const ProviderModal: FC<Props> = ({
     >
       <FormContainer
         id={formId}
+        ref={formRef}
         noValidate
+        onKeyDown={(event) => {
+          if (event.key === "Escape" && taxHelpOpen && !pending) {
+            event.stopPropagation();
+            setTaxHelpOpen(false);
+          }
+        }}
         onSubmit={(event) => {
           event.preventDefault();
           if (!pending) void handleSubmit(onFormSubmit)(event);
@@ -276,6 +292,40 @@ export const ProviderModal: FC<Props> = ({
                 inputMode="numeric"
                 inputElementRef={field.ref}
                 label={t("business:provider_tax")}
+                labelAdornment={
+                  <Tooltip
+                    title={pending ? "" : t("business:provider_tax_helper")}
+                    describeChild
+                    open={open && taxHelpOpen && !pending}
+                    onOpen={() => setTaxHelpOpen(true)}
+                    onClose={() => setTaxHelpOpen(false)}
+                    slotProps={{
+                      popper: {
+                        container: () => formRef.current?.closest<HTMLElement>("[role=dialog]") ?? null,
+                      },
+                      tooltip: {
+                        sx: { borderRadius: 0, maxWidth: "min(300px, calc(100vw - 64px))" },
+                      },
+                    }}
+                  >
+                    <IconButton
+                      type="button"
+                      size="small"
+                      disabled={pending}
+                      aria-label={t("business:provider_tax_help_label")}
+                      onClick={() => setTaxHelpOpen(true)}
+                      sx={{
+                        width: { xs: 44, sm: 28 },
+                        height: { xs: 44, sm: 28 },
+                        flexShrink: 0,
+                        p: 0.5,
+                        color: "text.secondary",
+                      }}
+                    >
+                      <HelpOutlineOutlinedIcon sx={{ fontSize: 17 }} />
+                    </IconButton>
+                  </Tooltip>
+                }
                 placeholder="19"
                 value={field.value !== undefined ? String(field.value) : ""}
                 onChange={(e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -285,9 +335,7 @@ export const ProviderModal: FC<Props> = ({
                 onBlur={field.onBlur}
                 error={!!errors.tax}
                 helperText={
-                  errors.tax?.message
-                    ? t(errors.tax.message)
-                    : t("business:provider_tax_helper")
+                  errors.tax?.message ? t(errors.tax.message) : undefined
                 }
                 required
                 disabled={pending}

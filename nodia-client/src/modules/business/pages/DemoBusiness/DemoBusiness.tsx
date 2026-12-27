@@ -24,9 +24,9 @@ import DemoEcommerceEntry from "./DemoEcommerceEntry";
 import RouteLoader from "../../../../components/RouteLoader";
 import { canUseDemoMarketData, demoStorageErrorKey, notifyDemoChange } from "../../../../demo/demoQuerySync";
 import EditorialThemeProvider from "../../../../providers/EditorialThemeProvider";
-import BusinessDetailHeading, { BusinessDetailDisclosure } from "../../components/BusinessDetailHeading";
+import BusinessDetailHeading, { BusinessDetailDisclosure, BusinessDetailHeaderSkeleton, BusinessDetailHeaderSurface } from "../../components/BusinessDetailHeading";
 import {
-  BusinessDirectoryCard, BusinessDirectorySurface, DirectoryCards, DirectoryEmpty, DirectoryFilters, DirectoryPagination,
+  BusinessDirectoryCard, BusinessDirectorySkeleton, BusinessDirectorySurface, DirectoryCards, DirectoryEmpty, DirectoryFilters, DirectoryPagination,
 } from "../../components/BusinessDirectory";
 import BusinessPagination from "../../components/BusinessPagination";
 import { BUSINESS_ROUTE, DEMO_MARKET_ROUTE, demoBusinessHref, demoBusinessId, isDemoBusinessSegment } from "../../constants/routes";
@@ -238,8 +238,7 @@ function DemoBusinessDirectory({ explicitMarket }: { explicitMarket: boolean }) 
         {listError}
         <Box aria-busy={busy}>
           {listBusy}
-          <Skeleton loading={query.isLoading} name="demo-business-directory">
-            {query.isLoading && <DirectoryEmpty sx={{ minHeight: 140 }} />}
+          <Skeleton loading={query.isLoading} name="demo-business-directory" fallback={<BusinessDirectorySkeleton />}>
             {empty && <DirectoryEmpty>{notice}</DirectoryEmpty>}
             <DirectoryCards>
               {visibleEntries.map(entry => (
@@ -470,7 +469,11 @@ function DemoBusinessDetail({ id, loginState, explicitMarket }: { id: string; lo
       startIcon={<ArrowBackOutlined />} sx={explicitMarket ? linkButton : undefined}>
       {t("business:back_to_list")}
     </Button>
-    {query.isLoading && <Skeleton loading name="demo-business-detail"><BusinessNotice variant="outlined" sx={{ height: 140 }} /></Skeleton>}
+    {query.isLoading && (explicitMarket
+      ? <Skeleton loading name="demo-business-detail"><BusinessNotice variant="outlined" sx={{ height: 140 }} /></Skeleton>
+      : <Skeleton loading name="demo-business-detail" fallback={<BusinessDetailHeaderSkeleton expanded={headerExpanded} />}>
+        <BusinessDetailHeaderSurface aria-hidden="true" sx={{ minHeight: 104 }} />
+      </Skeleton>)}
     {removed ? <Alert severity="info">{t("business:demo_business_missing")}</Alert> :
       query.isError && <BusinessLoadError error={query.error} busy={query.isFetching} onRetry={retryDetail} />}
   </>;
@@ -488,7 +491,7 @@ function DemoBusinessDetail({ id, loginState, explicitMarket }: { id: string; lo
       {mainNavigation}
     </>
   ) : (
-    <>
+    <BusinessDetailHeaderSurface>
       <BusinessDetailHeading name={business.name} active={business.is_active} description={getBusinessDescription(business)}
         expanded={headerExpanded} detailsId={detailId} headingRef={headingRef}
         actions={<>
@@ -517,7 +520,7 @@ function DemoBusinessDetail({ id, loginState, explicitMarket }: { id: string; lo
           </MarketTabs>
         ))}
       </DemoDetailNav>
-    </>
+    </BusinessDetailHeaderSurface>
   ));
 
   return <Stack spacing={3}>
@@ -547,7 +550,9 @@ function DemoBusinessDetail({ id, loginState, explicitMarket }: { id: string; lo
           {selected.key === "ecommerce" && <DemoEcommerceEntry businessId={id} businessName={business.name}
             onOpenProducts={() => select("products")} />}
           {selected.key === "invoices" && <Stack spacing={2}>
-            <BlockedBusinessSection loginState={loginState} message="business:demo_invoice_locked" />
+            <EditorialThemeProvider enabled={!explicitMarket}>
+              <BlockedBusinessSection loginState={loginState} message="business:demo_invoice_locked" />
+            </EditorialThemeProvider>
             <DemoInvoicesTab businessId={id} demo isCreateModalOpenDirectly={openDirectly}
               onCloseDirectCreateModal={closeQuickCreate} />
           </Stack>}

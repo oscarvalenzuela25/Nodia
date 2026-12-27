@@ -4,14 +4,14 @@ import AddCircleOutlined from "@mui/icons-material/AddCircleOutlined";
 import Inventory2Outlined from "@mui/icons-material/Inventory2Outlined";
 import PeopleOutlined from "@mui/icons-material/PeopleOutlined";
 import StorefrontOutlined from "@mui/icons-material/StorefrontOutlined";
-import { Box, Button, Typography } from "@mui/material";
+import { Box, Button, Skeleton, Typography } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import EditorialThemeProvider from "../../../../providers/EditorialThemeProvider";
 import { CatalogTitle, CatalogTitleContainer } from "../../../generalSettings/catalogStyles";
 import { PageSubtitle } from "../../../generalSettings/styles";
 import {
   DirectoryCard, DirectoryCardActions, DirectoryCardHeader, DirectoryCardLink,
-  DirectoryCardMetrics, DirectoryCardProviders, DirectoryCardState, DirectoryHeader, DirectorySurface,
+  DirectoryCardMetrics, DirectoryCardProviders, DirectoryCardState, DirectoryCards, DirectoryHeader, DirectorySurface,
 } from "./styles";
 
 type DirectorySurfaceProps = PropsWithChildren<{
@@ -42,6 +42,28 @@ export function BusinessDirectorySurface({ children, onCreate, busy, titleRef }:
         {children}
       </DirectorySurface>
     </EditorialThemeProvider>
+  );
+}
+
+export function BusinessDirectorySkeleton({ count = 3 }: { count?: number }) {
+  return (
+    <DirectoryCards aria-hidden="true" data-testid="cards-grid-skeleton">
+      {Array.from({ length: count }, (_, index) => (
+        <DirectoryCard key={index}>
+          <DirectoryCardHeader>
+            <Box sx={{ minWidth: 0 }}>
+              <Skeleton animation={false} width="68%" height={26} />
+              <Skeleton animation={false} width="34%" height={20} />
+            </Box>
+          </DirectoryCardHeader>
+          <Skeleton animation={false} width="85%" height={20} />
+          <DirectoryCardMetrics>
+            <Skeleton animation={false} width="30%" height={20} />
+            <Skeleton animation={false} width="34%" height={20} />
+          </DirectoryCardMetrics>
+        </DirectoryCard>
+      ))}
+    </DirectoryCards>
   );
 }
 

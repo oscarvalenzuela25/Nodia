@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, Button, LinearProgress, Paper, Stack, Typography } from "@mui/material";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
-import { Skeleton } from "boneyard-js/react";
+import CvCatalogLoading from "../CvCatalogLoading";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
@@ -182,7 +182,7 @@ export default function CvSavedVersions({ onDenial, onGoToGeneration, onEdit, re
         <Typography color="text.secondary" variant="body2">{t("versions_subtitle")}</Typography>
       </Stack>
       <QueryErrorAlert isError={versions.isError} isFetching={versions.isFetching} onRetry={versions.refetch} retryVariant="outlined" />
-      {versions.isLoading && !data && <Skeleton loading name="nodia-cv-versions"><Paper variant="outlined" sx={{ height: 168 }} /></Skeleton>}
+      {versions.isLoading && !data && <CvCatalogLoading list="versions" />}
       {data && versions.isFetching && <LinearProgress aria-label={t("versions_refreshing")} />}
       {data && !data.total && (
         <Stack component={Paper} variant="outlined" spacing={1} sx={{ p: { xs: 2, sm: 4 }, alignItems: { xs: "stretch", sm: "center" }, textAlign: "center" }}>

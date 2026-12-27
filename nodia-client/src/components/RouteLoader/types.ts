@@ -1,4 +1,4 @@
-export type RouteLoaderVariant = "page" | "fullscreen";
+export type RouteLoaderVariant = "page" | "section" | "fullscreen";
 
 export interface RouteLoaderProps {
   variant?: RouteLoaderVariant;

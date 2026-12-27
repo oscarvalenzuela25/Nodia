@@ -31,7 +31,7 @@ import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { Skeleton } from "boneyard-js/react";
 
 import ConfirmDialog from "../../../../../../components/ConfirmDialog";
-import { TableSkeleton } from "../../../../../../components/skeletons";
+import { RecordCardSkeleton, TableSkeleton } from "../../../../../../components/skeletons";
 import { useAssignCollaborators } from "../../../../infrastructure/useServices";
 import type { BusinessCollaborator } from "../../../../infrastructure/types";
 import EditCollaboratorModal from "./components/EditCollaboratorModal";
@@ -171,7 +171,7 @@ export const CollaboratorsTab: FC<Props> = ({
       </Box>
       <Skeleton
         loading={Boolean(isLoading)}
-        fallback={
+        fallback={mobile ? <RecordCardSkeleton rows={2} /> : (
           <TableSkeleton
             columns={[
               { header: t("business:collab_col_user") },
@@ -181,9 +181,8 @@ export const CollaboratorsTab: FC<Props> = ({
               { align: "right", header: t("core:actions") },
             ]}
             rows={4}
-            paperSx={{ borderRadius: 2 }}
           />
-        }
+        )}
       >
         {visibleCollaborators.length > 0 ? (
 mobile ? <Box sx={{ display: "grid", gap: 2 }}>

@@ -359,7 +359,7 @@ export default function RentalCalendar({
             )}
             <Skeleton
               loading={query.isLoading}
-              fallback={<CalendarLoading aria-hidden="true" sx={{ minHeight: loadingHeight }} />}
+              fallback={<CalendarLoading aria-hidden="true" data-grid-layout={!list || undefined} sx={{ minHeight: loadingHeight }} />}
             >
               <Box sx={{ minWidth: 0 }}>
                 {data && !query.isError &&

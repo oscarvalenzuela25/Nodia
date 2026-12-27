@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
@@ -24,12 +24,14 @@ vi.mock("boneyard-js/react", () => ({
   Skeleton: ({
     loading,
     children,
+    fallback,
   }: {
     loading: boolean;
     children: ReactNode;
+    fallback?: ReactNode;
   }) => (
     <div data-testid="skeleton" data-loading={String(loading)}>
-      {children}
+      {loading ? fallback : children}
     </div>
   ),
 }));
@@ -134,10 +136,33 @@ describe("FinanceTable", () => {
       "data-loading",
       "true",
     );
+    const results = screen.getByRole("group", { name: "finance:records" });
+    expect(within(results).getByTestId("table-skeleton")).toBeInTheDocument();
+    expect(within(results).getByRole("button", { name: "finance:pagination_next" })).toBeDisabled();
+    expect(within(results).queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.queryByText("finance:empty_records")).not.toBeInTheDocument();
     view.rerender(<FinanceTable {...callbacks} isError />);
     expect(screen.getByRole("alert")).toBeVisible();
     expect(screen.queryByText("finance:empty_records")).not.toBeInTheDocument();
+  });
+
+  it("replaces the initial mobile placeholders with results while retaining pagination", () => {
+    media.mobile = true;
+    const callbacks = props({ renderMobileRow: (record) => record.name });
+    const view = render(<FinanceTable {...callbacks} rows={[]} isLoading />);
+    const results = screen.getByRole("group", { name: "finance:records" });
+    const cards = within(results).getByTestId("record-card-skeleton");
+    expect(cards).toHaveAttribute("aria-hidden", "true");
+    const pageSize = within(results).getByRole("combobox");
+    expect(cards).not.toContainElement(pageSize);
+    expect(pageSize).toHaveAttribute("aria-disabled", "true");
+    expect(within(results).queryByTestId("table-skeleton")).not.toBeInTheDocument();
+
+    view.rerender(<FinanceTable {...callbacks} />);
+    expect(cards).not.toBeInTheDocument();
+    expect(within(results).getByText(row.name)).toBeVisible();
+    expect(within(results).getByRole("combobox")).toBe(pageSize);
+    expect(pageSize).not.toHaveAttribute("aria-disabled", "true");
   });
 
   it("uses one-based server pagination and disables payment for closed obligations", async () => {

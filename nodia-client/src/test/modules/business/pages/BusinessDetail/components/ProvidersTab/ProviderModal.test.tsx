@@ -42,6 +42,46 @@ describe("ProviderModal Component", () => {
     expect(screen.getByTestId("provider-active-switch")).toBeInTheDocument();
   });
 
+  it("shows tax help on demand and keeps validation attached to the tax input", async () => {
+    render(<ProviderModal open onClose={mockOnClose} onSubmit={mockOnSubmit} />);
+
+    const dialog = screen.getByRole("dialog");
+    const tax = screen.getByRole("spinbutton", { name: "Impuesto (%)" });
+    const help = screen.getByRole("button", { name: "Ayuda sobre el impuesto" });
+    const helpText = "Porcentaje de impuesto o IVA aplicable a este proveedor (por defecto 19%).";
+    expect(screen.queryByText(helpText)).not.toBeInTheDocument();
+    expect(tax).not.toHaveAccessibleDescription();
+
+    await user.tab();
+    expect(help).toHaveFocus();
+    const tooltip = await screen.findByRole("tooltip");
+    expect(dialog).toContainElement(tooltip);
+    expect(tooltip).toHaveTextContent(helpText);
+    expect(help).toHaveAccessibleDescription(helpText);
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
+    expect(dialog).toBeInTheDocument();
+    expect(mockOnClose).not.toHaveBeenCalled();
+
+    await user.tab();
+    expect(tax).toHaveFocus();
+    await user.hover(help);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(helpText);
+    await user.unhover(help);
+    await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
+
+    await user.pointer([{ keys: "[TouchA]", target: help }]);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent(helpText);
+
+    await user.type(screen.getByRole("textbox", { name: /Nombre de Empresa/ }), "Proveedor de prueba");
+    await user.clear(tax);
+    await user.type(tax, "101");
+    await user.click(screen.getByTestId("save-provider-btn"));
+    await waitFor(() => expect(tax).toHaveAccessibleDescription("El impuesto no puede ser mayor a 100%"));
+    expect(tax).toHaveFocus();
+    expect(mockOnSubmit).not.toHaveBeenCalled();
+  });
+
   it("keeps the editor and its draft open while the provider write is pending", async () => {
     let complete: () => void = () => {};
     mockOnSubmit.mockReturnValueOnce(new Promise<void>(resolve => { complete = resolve; }));

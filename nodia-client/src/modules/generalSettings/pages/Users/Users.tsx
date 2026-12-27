@@ -31,6 +31,7 @@ import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import BlockOutlinedIcon from "@mui/icons-material/BlockOutlined";
 import CheckCircleOutlineOutlinedIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
 import { Skeleton } from "boneyard-js/react";
+import CatalogLoading from "../../CatalogLoading";
 import { sileo } from "sileo";
 
 import Filter from "../../../../components/Filter";
@@ -680,7 +681,7 @@ const Users: FC = () => {
           </Alert>
         )}
         {(!isError || users.length > 0) && (
-          <Skeleton loading={isLoading} name="users-table">
+          <Skeleton loading={isLoading} fallback={<CatalogLoading mobile={isMobile} columns={7} minTableWidth={780} />}>
             {!isLoading && users.length === 0 ? emptyState : isMobile ? (
               <Box aria-label={t("users:title")}>
                 {users.map((user) => (

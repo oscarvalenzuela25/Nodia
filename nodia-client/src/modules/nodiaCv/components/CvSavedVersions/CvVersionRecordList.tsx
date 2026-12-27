@@ -9,7 +9,7 @@ import MobileRecordCard from "../../../../components/MobileRecordCard";
 import { cvVersionLanguages, type CvVersionSummary } from "../../infrastructure/pdfVersions";
 import { cvTableFrame } from "../CvPageNavigation/styles";
 import CvVersionRenameButton from "./CvVersionRenameButton";
-import { versionRecordCard, VersionTableScroll, versionTouchTarget } from "./styles";
+import { VersionTableScroll, versionTouchTarget } from "./styles";
 import { cvPublishedVersionPath, cvVersionLabel, versionOpenId } from "./versionPresentation";
 
 type Props<Version extends CvVersionSummary> = {
@@ -41,10 +41,10 @@ export default function CvVersionRecordList<Version extends CvVersionSummary>({
     created: date.format(new Date(version.created_at)),
   }));
   const records = !rows.length ? null : mobile ? (
-    <Stack component="ul" sx={{ m: 0, p: 0, listStyle: "none" }}>
+    <Stack component="ul" spacing={1.5} sx={{ m: 0, p: 0, listStyle: "none" }}>
       {rows.map(({ version, label, publicPath, language, template, created }) => (
         <Box component="li" key={version.id} data-cv-version={version.id}>
-          <MobileRecordCard title={label} accessibleTitle={label} disabled={busy} sx={versionRecordCard}
+          <MobileRecordCard title={label} accessibleTitle={label} disabled={busy}
             subtitle={version.vacancy_company ?? undefined}
             leadingAction={<CvVersionRenameButton label={label} disabled={busy} onClick={() => onRename(version)} />}
             fields={[

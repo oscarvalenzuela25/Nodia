@@ -159,7 +159,8 @@ Object.defineProperty(window,'__ai08Requests',{value:scopeRequests});
 let failedDelete = false,
   failedSave = false;
 mainInstance.defaults.adapter = async (request) => {
-  await new Promise<void>((resolve) => setTimeout(resolve, 120));
+  const latency = params.get("slow") === "1" ? 2400 : 120;
+  await new Promise<void>((resolve) => setTimeout(resolve, latency));
   const url = request.url ?? "",
     q = request.params?.q ?? {};
   scopeRequests.push({url,method:request.method??'get',ownerId:request.params?.owner_id});
