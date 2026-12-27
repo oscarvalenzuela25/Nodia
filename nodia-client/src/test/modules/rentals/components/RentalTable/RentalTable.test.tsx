@@ -22,17 +22,23 @@ const props = () => ({
 });
 describe("RentalTable", () => {
   beforeEach(() => vi.clearAllMocks());
-  it("shows noninteractive panel placeholders before the first response", () => {
+  it.each([
+    { placeholder: "table-skeleton", renderCardRow: undefined },
+    { placeholder: "record-card-skeleton", renderCardRow: (row: { name: string }) => row.name },
+  ])("replaces $placeholder with records and enables creation after the first response", ({ placeholder, renderCardRow }) => {
     const p = props();
     const busy = { ...p.query, isLoading: true, isFetching: true };
-    const view = render(<RentalTable {...p} rows={[]} query={busy} onCreate={vi.fn()} />);
-    const table = screen.getByTestId("table-skeleton");
-    const footer = screen.getByRole("combobox");
-    expect(table).not.toContainElement(footer);
-    expect(screen.getByRole("button", { name: i18n.t("rental:create") })).toBeDisabled();
-    view.rerender(<RentalTable {...p} rows={[]} query={busy} renderCardRow={() => null} />);
-    expect(screen.getByTestId("record-card-skeleton")).toHaveAttribute("aria-hidden", "true");
-    expect(screen.queryByTestId("table-skeleton")).not.toBeInTheDocument();
+    const onCreate = vi.fn();
+    const view = render(<RentalTable {...p} rows={[]} query={busy} renderCardRow={renderCardRow} onCreate={onCreate} />);
+    const loading = screen.getByTestId(placeholder);
+    const create = screen.getByRole("button", { name: i18n.t("rental:create") });
+    expect(loading).not.toContainElement(screen.getByRole("combobox"));
+    expect(create).toBeDisabled();
+
+    view.rerender(<RentalTable {...p} renderCardRow={renderCardRow} onCreate={onCreate} />);
+    expect(loading).not.toBeInTheDocument();
+    expect(screen.getByText(p.rows[0].name)).toBeVisible();
+    expect(create).toBeEnabled();
   });
   it("retains paginated cards and disables their actions during background fetching", () => {
     const p = props();

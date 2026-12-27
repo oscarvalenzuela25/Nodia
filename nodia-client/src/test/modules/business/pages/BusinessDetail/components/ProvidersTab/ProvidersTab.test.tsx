@@ -128,14 +128,6 @@ describe("ProvidersTab Component", () => {
     });
   });
 
-  it("places the activity filter before the search in the reading order", async () => {
-    renderWithClient(<ProvidersTab businessId="biz-123" />);
-    await screen.findByText("Lácteos del Sur");
-    const filter = screen.getByRole("button", { name: "Abrir filtros" });
-    const search = screen.getByRole("textbox", { name: "Buscar proveedores por nombre o ID..." });
-    expect(filter.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
   it.each([
     ["Inactivo", false],
     ["Todos", undefined],
@@ -457,11 +449,15 @@ describe("ProvidersTab Component", () => {
     });
   });
 
-  it("pastes a full supplier ID as text and searches within the current business and activity filter", async () => {
+  it("tabs through the activity filter before pasting a full supplier ID into search", async () => {
     renderWithClient(<ProvidersTab businessId="biz-123" />);
     await screen.findByText("Lácteos del Sur");
-    const search = screen.getByPlaceholderText("Buscar proveedores por nombre o ID...");
-    await user.click(search);
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Abrir filtros" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: i18n.t("core:remove_filter", { label: i18n.t("business:status_active") }) })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("textbox", { name: "Buscar proveedores por nombre o ID..." })).toHaveFocus();
     await user.paste("9007199254740993");
     await waitFor(() => expect(businessServices.getProviders).toHaveBeenLastCalledWith({
       page: 1, limit: 50,
