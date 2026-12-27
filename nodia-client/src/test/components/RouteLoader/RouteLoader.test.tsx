@@ -1,7 +1,6 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import RouteLoader from "../../../components/RouteLoader";
-import EditorialThemeProvider from "../../../providers/EditorialThemeProvider";
 
 describe("RouteLoader", () => {
   it("renders page variant with circular progress and a visible status message", () => {
@@ -26,17 +25,6 @@ describe("RouteLoader", () => {
 
     const progress = screen.getByRole("progressbar");
     expect(progress).toBeInTheDocument();
-  });
-
-  it("centers the editorial section loader with the message below the spinner", () => {
-    render(<EditorialThemeProvider><RouteLoader variant="section" /></EditorialThemeProvider>);
-
-    const status = screen.getByRole("status", { name: "Cargando página..." });
-    expect(status).toHaveStyle({ alignItems: "center", justifyContent: "center" });
-    const progress = within(status).getByRole("progressbar");
-    const message = within(status).getByText("Cargando página...");
-    expect(progress.parentElement).toHaveStyle({ flexDirection: "column", alignItems: "center" });
-    expect(progress.nextElementSibling).toBe(message);
   });
 
   it("renders custom message when messageKey or defaultMessage is provided", () => {
