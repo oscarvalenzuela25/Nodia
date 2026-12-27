@@ -41,7 +41,7 @@ const RouteLoader: FC<RouteLoaderProps> = ({
       aria-live="polite"
       aria-label={displayMessage}
     >
-      <FullscreenBox>
+      <FullscreenBox variant={variant}>
         <CircularProgress size={44} thickness={4} color="primary" aria-label={displayMessage} />
         <LoaderMessage>{displayMessage}</LoaderMessage>
       </FullscreenBox>

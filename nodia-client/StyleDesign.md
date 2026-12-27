@@ -39,6 +39,21 @@ quedan bajo el proveedor raíz, incluidos sus portales. Mantener el gutter
 de `PageContent` para avisos y recuperación de foco.
 [QA de Inicio](../docs/evidence/nodia-client-editorial-shell-20261225.md).
 
+## Paneles y carga inicial
+
+Agrupar en paneles los bloques de contenido que se leen como unidad, como
+las tarjetas de catálogo, los indicadores y las secciones de configuración.
+Usar [`contentPanel(theme)`](src/theme/contentPanel.ts) para tomar el fondo
+del preset, un borde de 1 px y esquinas rectas, con una superficie plana.
+Mantener la retícula y el espaciado del bloque en carga, contenido y vacío.
+
+Usar Boneyard sólo para la primera carga informativa sin datos. El skeleton
+reproduce la superficie, los márgenes internos y la distribución responsive
+de la vista que reemplaza. Una tabla espera con cabecera y filas, o con
+tarjetas si el listado usa esa representación en el ancho actual. Los
+controles reales siguen visibles e inhabilitados cuando dependen de la
+consulta. Mantener los datos a la vista durante revalidaciones y mutaciones.
+
 ## Tablas compactas
 
 Las tablas de Client usan el [estilo compacto compartido](../packages/nodia-ui-preferences/StyleDesign.md#tablas-compactas-de-client).
@@ -133,9 +148,13 @@ la capa que retiene el foco. El portal de categorías mantiene el tema
 vigente de Ecommerce.
 [QA de la ficha privada](../docs/evidence/nodia-client-editorial-business-product-detail-20261225.md).
 
-Proveedores conserva la búsqueda y el filtro de actividad al abrir
-Contactos. La tabla y las tarjetas comparten un menú que devuelve el
-foco aunque cambie el ancho. La tabla presenta los mapeos junto a
+Proveedores sitúa el filtro de actividad encima del buscador, que usa
+20 rem desde `sm` y ocupa el ancho disponible en móvil. El buscador
+estándar indica el foco con el subrayado. En el editor, Impuesto
+presenta su ayuda junto a la etiqueta y sus errores debajo del campo.
+La búsqueda y el filtro se conservan al abrir Contactos. La tabla y
+las tarjetas comparten un menú que devuelve el foco aunque cambie
+el ancho. La tabla presenta los mapeos junto a
 la identidad y ofrece sus instrucciones mediante un desplegable
 nativo. Contactos agrupa canales y horario por día. Los editores
 mantienen sus acciones al desplazar el cuerpo. Un rechazo de CSV

@@ -58,6 +58,7 @@ export const ProviderEditorFields = styled("div")(({ theme }) => ({
   [theme.breakpoints.up("sm")]: {
     gridTemplateColumns: "minmax(0, 2fr) minmax(0, 1fr)",
     alignItems: "start",
+    "& > div > :first-child": { minHeight: 28 },
   },
 }));
 

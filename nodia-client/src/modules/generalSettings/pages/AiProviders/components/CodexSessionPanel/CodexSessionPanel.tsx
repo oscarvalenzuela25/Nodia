@@ -1,6 +1,6 @@
 import { Skeleton } from "boneyard-js/react";
 import { useCallback, useEffect, useImperativeHandle, useRef, type Ref } from "react";
-import { Alert, Box, Button, IconButton, LinearProgress, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, Button, IconButton, LinearProgress, Skeleton as MuiSkeleton, Tooltip, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import OpenInNewOutlinedIcon from "@mui/icons-material/OpenInNewOutlined";
 import RefreshOutlinedIcon from "@mui/icons-material/RefreshOutlined";
@@ -144,7 +144,14 @@ const CodexSessionPanel = ({ ref, providerId, session, disabled }: Props) => {
         </Alert>
       )}
       {!open && sessionObservation.isFetching && !sessionObservation.isLoading && <LinearProgress />}
-      <Skeleton loading={sessionObservation.isLoading}>
+      <Skeleton loading={sessionObservation.isLoading} fallback={(
+        <SessionObservation aria-hidden="true">
+          <Box>
+            <MuiSkeleton animation={false} variant="text" width="43%" height={26} />
+            <MuiSkeleton animation={false} variant="text" width="62%" height={20} />
+          </Box>
+        </SessionObservation>
+      )}>
         <SessionObservation>
           <Box>
             <Typography role="status" variant={editorial ? "subtitle1" : "body1"}>

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { Link } from "react-router";
 import { useTranslation } from "react-i18next";
-import { Alert, Box, Button, LinearProgress, ListItemIcon, ListItemText, Menu, MenuItem, Stack, Typography, useMediaQuery, useTheme } from "@mui/material";
+import { Alert, Box, Button, LinearProgress, ListItemIcon, ListItemText, Menu, MenuItem, Typography, useMediaQuery, useTheme } from "@mui/material";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import BlockOutlined from "@mui/icons-material/BlockOutlined";
 import CheckCircleOutlineOutlined from "@mui/icons-material/CheckCircleOutlineOutlined";
@@ -16,7 +16,7 @@ import { Skeleton } from "boneyard-js/react";
 import { sileo } from "sileo";
 import ConfirmDialog from "../../../../../../components/ConfirmDialog";
 import InputSearch from "../../../../../../components/inputs/InputSearch";
-import { BusinessCardSkeleton, TableSkeleton } from "../../../../../../components/skeletons";
+import { RecordCardSkeleton, TableSkeleton } from "../../../../../../components/skeletons";
 import EditorialThemeProvider from "../../../../../../providers/EditorialThemeProvider";
 import { clientEditorialTypography } from "../../../../../../theme/editorialTypography";
 import { compactTableFrame } from "@nodia/ui-preferences/theme";
@@ -242,38 +242,39 @@ function ProviderCatalog({
     }>
       {t(demo ? (demoSupplierErrorKey(error) ?? "core:demo_storage_errors.failed") : "core:server_error_alert")}
     </Alert>}
-    <Box sx={{
-      display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center",
-      "& .MuiOutlinedInput-root, & > button": { minHeight: 44 },
-    }}>
-      <Box sx={{ flex: { xs: "1 1 100%", md: "1 1 18rem" }, minWidth: 0 }}>
+    <BusinessStatusFilter value={status} onChange={(value) => { setStatus(value); setPage(0); }} disabled={disabled} />
+    <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center" }}>
+      <Box sx={{ width: { xs: "100%", sm: "20rem" }, minWidth: 0, maxWidth: "100%" }}>
         <InputSearch value={search} onChange={(value) => { setSearch(value); setPage(0); }}
           placeholder={t("business:search_providers_placeholder")} fullWidth disabled={disabled} />
       </Box>
-      <BusinessStatusFilter value={status} onChange={(value) => { setStatus(value); setPage(0); }} disabled={disabled} />
-      {!demo && <Button ref={downloadButton} id={`${focusPrefix}-download-trigger`} variant="outlined" startIcon={<FileDownloadOutlined />} endIcon={<KeyboardArrowDown />}
-        disabled={disabled} onClick={(event) => setDownloadMenu(event.currentTarget)}
-        aria-haspopup="menu" aria-expanded={Boolean(downloadMenu)}
-        aria-controls={downloadMenu ? `${focusPrefix}-downloads` : undefined}
-        sx={{ width: { xs: "100%", sm: "auto" }, ml: { sm: "auto", md: 0 } }} data-testid="download-providers-csv-btn"
-      >{t("business:download_csv")}</Button>}
-      <Button ref={manageButton} id={`${focusPrefix}-manage-trigger`} variant="contained" startIcon={demo ? <AddOutlined /> : undefined}
-        endIcon={demo ? undefined : <KeyboardArrowDown />} disabled={disabled}
-        aria-haspopup={demo ? undefined : "menu"} aria-expanded={demo ? undefined : Boolean(manageMenu)}
-        aria-controls={manageMenu ? `${focusPrefix}-manage` : undefined}
-        onClick={(event) => demo ? openManageAction("create") : setManageMenu(event.currentTarget)}
-        sx={{ width: { xs: "100%", sm: "auto" }, ml: demo ? { sm: "auto", md: 0 } : 0 }} data-testid="manage-providers-btn"
-      >{t(demo ? "business:add_single_provider" : "business:manage_providers")}</Button>
+      <Box sx={{
+        display: "flex", flexWrap: "wrap", gap: 1.5,
+        width: { xs: "100%", sm: "auto" }, ml: { sm: "auto" },
+        "& > button": { minHeight: 44, width: { xs: "100%", sm: "auto" } },
+      }}>
+        {!demo && <Button ref={downloadButton} id={`${focusPrefix}-download-trigger`} variant="outlined" startIcon={<FileDownloadOutlined />} endIcon={<KeyboardArrowDown />}
+          disabled={disabled} onClick={(event) => setDownloadMenu(event.currentTarget)}
+          aria-haspopup="menu" aria-expanded={Boolean(downloadMenu)}
+          aria-controls={downloadMenu ? `${focusPrefix}-downloads` : undefined}
+          data-testid="download-providers-csv-btn"
+        >{t("business:download_csv")}</Button>}
+        <Button ref={manageButton} id={`${focusPrefix}-manage-trigger`} variant="contained" startIcon={demo ? <AddOutlined /> : undefined}
+          endIcon={demo ? undefined : <KeyboardArrowDown />} disabled={disabled}
+          aria-haspopup={demo ? undefined : "menu"} aria-expanded={demo ? undefined : Boolean(manageMenu)}
+          aria-controls={manageMenu ? `${focusPrefix}-manage` : undefined}
+          onClick={(event) => demo ? openManageAction("create") : setManageMenu(event.currentTarget)}
+          data-testid="manage-providers-btn"
+        >{t(demo ? "business:add_single_provider" : "business:manage_providers")}</Button>
+      </Box>
     </Box>
     <CatalogResults aria-busy={isLoading || isFetching}
       sx={(theme) => ({ [theme.breakpoints.up("sm")]: compactTableFrame(theme) })}>
       {isFetching && !isLoading && <LinearProgress sx={{ position: "absolute", insetInline: 0, top: 0, zIndex: 2 }} />}
-      <Skeleton loading={isLoading} fallback={mobile ? <Stack spacing={1.5} sx={{ py: 1.5 }}>
-        <BusinessCardSkeleton /><BusinessCardSkeleton />
-      </Stack> : <Box sx={{ overflow: "hidden" }}><TableSkeleton columns={[
+      <Skeleton loading={isLoading} fallback={mobile ? <RecordCardSkeleton rows={2} /> : <TableSkeleton columns={[
         { header: t("business:provider_name") }, { width: 100, header: t("business:provider_id") },
         { width: 110, align: "right", header: t("business:provider_tax") }, { width: 80, align: "right", header: t("core:actions") },
-      ]} rows={Math.min(rowsPerPage, 10)} /></Box>}>
+      ]} rows={Math.min(rowsPerPage, 10)} />}>
         {providers.length ? <ProviderCatalogResults
           providers={providers} mobile={mobile} disabled={disabled} loadingContactId={loadingProviderId}
           triggerId={triggerId} menuId={`${focusPrefix}-row-menu`} openMenuProviderId={rowMenu?.provider.id}

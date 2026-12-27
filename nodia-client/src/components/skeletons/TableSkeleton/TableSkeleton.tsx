@@ -55,26 +55,14 @@ export const TableSkeletonRows: FC<{
               );
             }
 
-            // Action menu 3-dots column
+            // Reserve the action column until a record is available.
             if (col.width === 80 || col.width === "80px") {
               return (
                 <TableCell
                   key={`skeleton-cell-${rowIdx}-${colIdx}`}
                   align={align}
                   sx={{ width: col.width }}
-                >
-                  <Skeleton
-                    variant="circular"
-                    width={28}
-                    height={28}
-                    sx={{
-                      ml: align === "right" ? "auto" : undefined,
-                      mr: align === "left" ? "auto" : undefined,
-                      mx: align === "center" ? "auto" : undefined,
-                    }}
-                    animation="wave"
-                  />
-                </TableCell>
+                />
               );
             }
 

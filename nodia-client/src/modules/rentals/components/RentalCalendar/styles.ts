@@ -1,5 +1,6 @@
 import { Box, Button } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
+import { contentPanel } from "../../../../theme/contentPanel";
 
 export const Wrapper = styled("section")({
   minWidth: 0,
@@ -17,20 +18,15 @@ export const CalendarLayout = styled(Box)(({ theme }) => ({
 }));
 
 export const CalendarPanel = styled(Box)(({ theme }) => ({
+  ...contentPanel(theme),
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr)",
   gap: theme.spacing(2),
-  minWidth: 0,
+  padding: theme.spacing(2),
 }));
 
 export const ContextPanel = styled(CalendarPanel)(({ theme }) => ({
-  borderBlockStart: `1px solid ${theme.palette.divider}`,
-  paddingBlockStart: theme.spacing(2),
   "@container rental-agenda (min-width: 900px)": {
-    borderBlockStart: 0,
-    borderInlineStart: `1px solid ${theme.palette.divider}`,
-    paddingBlockStart: 0,
-    paddingInlineStart: theme.spacing(2),
     position: "sticky",
     top: theme.spacing(2),
   },
@@ -118,14 +114,15 @@ export const CalendarGrid = styled(Box)(({ theme }) => {
 
 export const Agenda = styled("ul")(({ theme }) => ({
   display: "grid",
+  gap: theme.spacing(1.5),
   margin: 0,
   padding: 0,
   listStyle: "none",
-  borderBlockStart: `1px solid ${theme.palette.divider}`,
-  "& > li": { minWidth: 0, borderBlockEnd: `1px solid ${theme.palette.divider}` },
+  "& > li": { minWidth: 0 },
 }));
 
 export const AgendaCard = styled(Button)(({ theme }) => ({
+  ...contentPanel(theme),
   width: "100%",
   minHeight: 44,
   display: "flex",
@@ -176,4 +173,10 @@ export const CalendarLoading = styled(Box)(({ theme }) => ({
   backgroundImage: `repeating-linear-gradient(to bottom, ${alpha(theme.palette.text.primary, 0.08)} 0 12px, transparent 12px 36px)`,
   backgroundSize: "min(100%, 24rem) 100%",
   backgroundRepeat: "no-repeat",
+  "&[data-grid-layout]": {
+    border: `1px solid ${theme.palette.divider}`,
+    backgroundImage: `linear-gradient(to right, ${theme.palette.divider} 1px, transparent 1px), linear-gradient(${theme.palette.divider} 1px, transparent 1px)`,
+    backgroundSize: "calc(100% / 7) 100%, 100% 80px",
+    backgroundRepeat: "repeat",
+  },
 }));

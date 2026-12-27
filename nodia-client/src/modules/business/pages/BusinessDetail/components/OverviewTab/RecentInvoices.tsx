@@ -13,7 +13,7 @@ import { Skeleton } from "boneyard-js/react";
 import { sileo } from "sileo";
 import MobileRecordCard from "../../../../../../components/MobileRecordCard";
 import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
-import { TableSkeleton } from "../../../../../../components/skeletons";
+import { RecordCardSkeleton, TableSkeleton } from "../../../../../../components/skeletons";
 import type { InvoiceEntity } from "../../../../infrastructure/types";
 import { useInvoices } from "../../../../infrastructure/useServices";
 import { StatusDot } from "../../styles";
@@ -131,7 +131,7 @@ export default function RecentInvoices({ businessId, onOpenInvoices, onOpenNewIn
       )}
       <QueryErrorAlert isError={error} isFetching={recent.isFetching} onRetry={retry} />
       {recent.isFetching && !recent.isLoading && <LinearProgress sx={{ height: 2 }} />}
-      <Skeleton loading={recent.isLoading} fallback={<TableSkeleton columns={[...headers]} rows={4} paperSx={{ borderRadius: 0 }} />}>
+      <Skeleton loading={recent.isLoading} fallback={mobile ? <RecordCardSkeleton rows={2} /> : <TableSkeleton columns={[...headers]} rows={4} />}>
         {!recent.isLoading && !invoices.length && !error && (
           <OverviewCaption>{t("business:invoices_empty_desc")}</OverviewCaption>
         )}

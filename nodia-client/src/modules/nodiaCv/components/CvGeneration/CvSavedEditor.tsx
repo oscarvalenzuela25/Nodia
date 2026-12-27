@@ -2,7 +2,7 @@ import { useRef, useState, type Ref } from "react";
 import { Alert, Button, Paper, Stack, Typography } from "@mui/material";
 import AutoAwesomeOutlined from "@mui/icons-material/AutoAwesomeOutlined";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Skeleton } from "boneyard-js/react";
+import CvDocumentLoading from "../CvDocumentLoading";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
 import { getHttpErrorMessage } from "../../../../config/httpFeedback";
@@ -85,7 +85,7 @@ export default function CvSavedEditor({ target, ref, onDenial, onBack }: Props) 
   const pendingContent = (
     <>
       <Button variant="outlined" sx={action} onClick={onBack}>{t("versions_open_history")}</Button>
-      {!failure && <Skeleton loading name="cv-saved-markdown"><Paper variant="outlined" sx={{ height: 224 }} /></Skeleton>}
+      {(detail.isLoading || content.isLoading) && !failure && <CvDocumentLoading minHeight={224} framed />}
     </>
   );
 

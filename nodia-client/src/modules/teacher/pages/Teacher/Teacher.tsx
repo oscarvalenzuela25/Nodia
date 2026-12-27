@@ -1,6 +1,6 @@
 import AdaptiveWorkspace from "../../components/AdaptiveWorkspace/AdaptiveWorkspace";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Alert, Box, Button, LinearProgress, Menu, MenuItem, Pagination, Stack, Switch, Tab, Tabs, Typography } from "@mui/material";
+import { Alert, Box, Button, LinearProgress, Menu, MenuItem, Pagination, Skeleton, Stack, Switch, Tab, Tabs, Typography } from "@mui/material";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import SchoolOutlined from "@mui/icons-material/SchoolOutlined";
 import AutoStoriesOutlined from "@mui/icons-material/AutoStoriesOutlined";
@@ -54,6 +54,20 @@ const SESSION_STATE_COLORS = {
   archived: "error",
 } as const;
 
+function PlanLoadingCards() {
+  return <PlanGrid aria-hidden="true">
+    {Array.from({ length: 3 }, (_, index) => (
+      <PlanCard key={index}>
+        <Box>
+          <Skeleton animation={false} width="54%" height={32} />
+          <Skeleton animation={false} width="82%" height={24} />
+        </Box>
+        <PlanStatus><Skeleton animation={false} width={93} height={24} /></PlanStatus>
+      </PlanCard>
+    ))}
+  </PlanGrid>;
+}
+
 function Plans({ active }: { active: boolean }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
@@ -77,7 +91,7 @@ function Plans({ active }: { active: boolean }) {
     </PlanFilters>
     <QueryErrorAlert retryVariant="outlined" isError={sessions.isError} isFetching={sessions.isFetching} onRetry={sessions.refetch} />
     {sessions.isFetching && !sessions.isLoading && <LinearProgress />}
-    <TeacherLoading loading={sessions.isLoading && !sessions.data}>
+    <TeacherLoading loading={sessions.isLoading && !sessions.data} fallback={<PlanLoadingCards />}>
       {!sessions.isError && !sessions.data?.data.length ? (
         <Panel sx={{ py: 6, textAlign: "center" }}>
           <AutoStoriesOutlined sx={{ fontSize: 48, color: "primary.main", mb: 2 }} />

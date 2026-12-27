@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AxiosError, AxiosHeaders, type AxiosAdapter } from "axios";
 import { MemoryRouter } from "react-router";
@@ -62,10 +62,10 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-function renderVersions(items: () => unknown[], returnTarget?: { id: string; page: number }) {
+function renderVersions(items: () => unknown[] | Promise<unknown[]>, returnTarget?: { id: string; page: number }) {
   const read = vi.fn<AxiosAdapter>(async config => {
     try {
-      const records = items();
+      const records = await items();
       const page = config.params.page as number;
       return { config, data: { items: records, page, limit: 10, total: (page - 1) * 10 + records.length }, status: 200, statusText: "OK", headers: new AxiosHeaders() };
     } catch {
@@ -80,6 +80,41 @@ function renderVersions(items: () => unknown[], returnTarget?: { id: string; pag
   </QueryClientProvider></MemoryRouter>);
   return read;
 }
+
+it("replaces the first loading panel with saved CVs and keeps them visible during revalidation", async () => {
+  let release!: () => void;
+  let response = new Promise<void>(resolve => { release = resolve; });
+  const read = renderVersions(async () => {
+    await response;
+    return [published];
+  });
+
+  try {
+    expect(await screen.findByTestId("table-skeleton")).toBeVisible();
+    expect(screen.queryByText(i18n.t("nodiaCv:versions_empty"))).not.toBeInTheDocument();
+    expect(screen.queryByText(published.name)).not.toBeInTheDocument();
+
+    release();
+    const savedCv = await screen.findByText(published.name);
+    expect(screen.queryByTestId("table-skeleton")).not.toBeInTheDocument();
+
+    response = new Promise<void>(resolve => { release = resolve; });
+    const refreshing = client.invalidateQueries({ queryKey: ["nodiaCv", "42", 1, "versions"] });
+    const progress = await screen.findByRole("progressbar", { name: i18n.t("nodiaCv:versions_refreshing") });
+    expect(read).toHaveBeenCalledTimes(2);
+    expect(savedCv).toBeVisible();
+    expect(screen.queryByTestId("table-skeleton")).not.toBeInTheDocument();
+
+    await act(async () => {
+      release();
+      await refreshing;
+    });
+    await waitFor(() => expect(progress).not.toBeInTheDocument());
+    expect(savedCv).toBeVisible();
+  } finally {
+    release();
+  }
+});
 
 it("restores the exact preview button on the page that opened the editor", async () => {
   const read = renderVersions(() => [unpublished, historical], { id: historical.id, page: 2 });

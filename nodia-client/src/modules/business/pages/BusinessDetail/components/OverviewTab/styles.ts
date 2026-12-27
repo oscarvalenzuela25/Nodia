@@ -1,14 +1,14 @@
 import { Box, TableContainer, Typography } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
+import { contentPanel } from "../../../../../../theme/contentPanel";
 
 export const Indicator = styled("section")(({ theme }) => ({
-  minWidth: 0,
+  ...contentPanel(theme),
   height: "100%",
-  paddingBlock: theme.spacing(1.5),
+  padding: theme.spacing(1.5, 2),
   display: "flex",
   flexDirection: "column",
   gap: theme.spacing(0.75),
-  borderTop: `1px solid ${theme.palette.divider}`,
 }));
 
 export const OverviewHeading = styled("h2")(({ theme }) => ({
@@ -50,6 +50,11 @@ export const OverviewPanel = styled("section")(({ theme }) => ({
   minWidth: 0,
   paddingTop: theme.spacing(1.5),
   borderTop: `1px solid ${theme.palette.divider}`,
+}));
+
+export const OverviewCard = styled(OverviewPanel)(({ theme }) => ({
+  ...contentPanel(theme),
+  padding: theme.spacing(1.5, 2),
 }));
 
 export const OverviewCaption = styled(Typography)(({ theme }) => ({

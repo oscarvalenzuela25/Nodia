@@ -33,11 +33,10 @@ import { useIsMutating, useQuery } from "@tanstack/react-query";
 import useAuth from "../../../../hooks/useAuth";
 import useAuthStore from "../../../../store/authStore";
 import useGeneralSettingsStore from "../../../../store/generalSettings/generalSettingsStore";
-import { HeaderCardSkeleton } from "../../../../components/skeletons";
 import QueryErrorAlert from "../../../../components/QueryErrorAlert";
 import EditorialThemeProvider from "../../../../providers/EditorialThemeProvider";
 import { CatalogSurface } from "../../../generalSettings/catalogStyles";
-import BusinessDetailHeading, { BusinessDetailDisclosure } from "../../components/BusinessDetailHeading";
+import BusinessDetailHeading, { BusinessDetailDisclosure, BusinessDetailHeaderSkeleton, BusinessDetailHeaderSurface } from "../../components/BusinessDetailHeading";
 import BusinessModal from "../Business/components/BusinessModal";
 import BusinessCollaboratorModal from "../Business/components/BusinessCollaboratorModal";
 import {
@@ -380,8 +379,8 @@ function BusinessDetail({
       )}
 
       <EditorialThemeProvider>
-        <Skeleton loading={isLoading} fallback={<HeaderCardSkeleton />}>
-          {business && <CatalogSurface>
+        <Skeleton loading={isLoading} fallback={<BusinessDetailHeaderSkeleton expanded={headerExpanded} />}>
+          {business && <BusinessDetailHeaderSurface>
             <BusinessDetailHeading
               name={business.name}
               active={business.is_active}
@@ -461,7 +460,7 @@ function BusinessDetail({
                 </MarketTabs>}
               </Box>}
             </BusinessDetailNavigation>
-          </CatalogSurface>}
+          </BusinessDetailHeaderSurface>}
         </Skeleton>
       </EditorialThemeProvider>
 

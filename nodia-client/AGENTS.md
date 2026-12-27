@@ -110,6 +110,18 @@ Al especificar o ampliar funciones de producto, aplicar el [estándar de context
 ## Manejo de Estados: Carga (Loading), Vacío (Empty) y Error
 
 ### 1. Estados de Carga con TanStack Query (`isLoading`, `isFetching` e `isMutating`)
+
+- Los skeletons conservan el fondo, marco, espaciado y retícula de la vista
+  cargada en cada ancho. Aplicar [Paneles y carga inicial](StyleDesign.md#paneles-y-carga-inicial)
+  y [Tablas compactas](StyleDesign.md#tablas-compactas) a cada fallback.
+  La búsqueda, los filtros y las acciones superiores quedan fuera del
+  panel de tabla también durante la carga inicial.
+- Al entrar o volver a una ruta, revalidar sus consultas principales en
+  el montaje con los datos en caché visibles. Usar el comportamiento
+  predeterminado de TanStack Query o `refetchOnMount: "always"` si esa
+  consulta conserva un `staleTime` extendido. Mantener esta política en el
+  observador de la sección y respetar el ámbito de sesión. Los cambios de
+  búsqueda o fragmento conservan el montaje de la ruta.
 - **`isLoading` (primer fetch / datos ausentes en caché):**
   - **Tablas, Paneles Informativos y Métodos de Visualización de Datos (NO accionables):** Usar `<Skeleton loading={isLoading}>` de `boneyard-js/react`.
   - **Botones, Accionables e Inputs:** `disabled={isLoading}` o `loading={isLoading}`. Inhabilitados para interacción; sin skeletons.
@@ -135,6 +147,7 @@ Al especificar o ampliar funciones de producto, aplicar el [estándar de context
 - No crear por rutina suites de UI para páginas/secciones completas ni repetir las combinaciones ya verificadas en unidades pequeñas. Reservar pruebas de integración o recorridos UI puntuales para riesgos concretos entre unidades (por ejemplo, borrador conservado ante error, foco o confirmación humana); explicar qué garantía no demuestra una prueba unitaria y usar el montaje mínimo.
 - No escribir tests espejo de la implementación, snapshots masivos, assertions de mera delegación ni tests de markup/estilos estáticos sin comportamiento. La cantidad de tests y el porcentaje de cobertura no sustituyen una regresión observable que falle ante el defecto anterior.
 - Esta política orienta pruebas nuevas y las revisadas por un cambio; no autoriza borrar suites existentes, quitar assertions o desactivar checks sin evaluar y conservar las garantías que aportan.
+- En pruebas nuevas o modificadas, correr `npm run lint:changed-tests` desde Client. La CI de PR usa la base del PR. El aviso `nodia/prefer-observable-ui-test` señala posibles pruebas de estilo o markup estático. Revisar si el caso comprueba una interacción, transición o contrato observable, como el orden de Tab o el paso del skeleton a los resultados. El aviso es heurístico y permite mantener comprobaciones visuales junto a esa cobertura.
 - Runner: Vitest con entorno `jsdom`.
 - Componentes: React Testing Library, `@testing-library/jest-dom` y `@testing-library/user-event`.
 - Ubicacion obligatoria: `src/test/**/*.test.{ts,tsx}`.

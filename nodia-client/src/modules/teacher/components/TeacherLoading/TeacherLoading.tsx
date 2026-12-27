@@ -14,16 +14,17 @@ const compactBones: SkeletonProps["initialBones"] = {
   bones: [[0, 2, 100, 28, 14]],
 };
 
-type Props = { loading: boolean; compact?: boolean; children?: ReactNode };
-export default function TeacherLoading({ loading, compact = false, children }: Props) {
+type Props = { loading: boolean; compact?: boolean; children?: ReactNode; fallback?: ReactNode };
+export default function TeacherLoading({ loading, compact = false, children, fallback }: Props) {
   const theme = useTheme();
   const { t } = useTranslation();
   const color = alpha(theme.palette.text.primary, .12);
   // Boneyard also observes loaded ancestors. Stop measuring after initial loading
   // so textarea autosizing cannot feed back into it; keep the neutral layout wrappers.
   return <LoadingRegion role={loading ? "status" : undefined} aria-label={loading ? t("core:loading_route") : undefined} aria-busy={loading || undefined}>
-    {loading ? <Skeleton loading initialBones={compact ? compactBones : contentBones} color={color} darkColor={color} animate={false}>
-      <LoadingSpace compact={compact} aria-hidden="true" />
+    {loading ? <Skeleton loading fallback={fallback} initialBones={fallback ? undefined : compact ? compactBones : contentBones}
+      color={color} darkColor={color} animate={false}>
+      {!fallback && <LoadingSpace compact={compact} aria-hidden="true" />}
     </Skeleton> : <LoadedContent><div>{children}</div></LoadedContent>}
   </LoadingRegion>;
 }

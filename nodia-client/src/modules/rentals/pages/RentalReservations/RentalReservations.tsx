@@ -21,6 +21,7 @@ import PropertyModal from "../../components/PropertyModal";
 import RentalPropertySelect from "../../components/RentalPropertySelect";
 import RentalWorkspace from "../../components/RentalWorkspace";
 import type { RentalCalendarView } from "../../components/RentalCalendar";
+import { CalendarLoading, CalendarPanel } from "../../components/RentalCalendar/styles";
 import { PageHeader, PagePropertyTools, PageStack, PageTitle } from "./styles";
 
 export default function RentalReservations() {
@@ -128,7 +129,11 @@ function RentalPage() {
         </Alert>
       )}
       {property.isFetching && !property.isLoading && <LinearProgress />}
-      <Skeleton loading={property.isLoading}>
+      <Skeleton loading={property.isLoading} fallback={(
+        <CalendarPanel aria-hidden="true">
+          <CalendarLoading sx={{ minHeight: 160 }} />
+        </CalendarPanel>
+      )}>
         {property.data && (!accessRejected || pending > 0) ? (
           <RentalWorkspace
             key={property.data.id}

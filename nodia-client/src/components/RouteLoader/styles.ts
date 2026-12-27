@@ -10,6 +10,7 @@ export const LoaderContainer = styled(Box, {
 })<{ variant: RouteLoaderVariant }>(({ theme, variant }) => {
   if (theme.editorial) {
     const fullscreen = variant === "fullscreen";
+    const alignment = variant === "page" ? "flex-start" : "center";
     return {
       ...clientEditorialTypography,
       display: "flex",
@@ -17,8 +18,8 @@ export const LoaderContainer = styled(Box, {
       minWidth: 0,
       width: "100%",
       minHeight: fullscreen ? "min(55dvh, 28rem)" : "clamp(10rem, 35dvh, 21rem)",
-      alignItems: fullscreen ? "center" : "flex-start",
-      justifyContent: fullscreen ? "center" : "flex-start",
+      alignItems: alignment,
+      justifyContent: alignment,
       padding: fullscreen ? theme.spacing(2) : theme.spacing(2, 0),
       borderBlockStart: fullscreen ? undefined : `1px solid ${theme.palette.divider}`,
       [`& .${circularProgressClasses.root}, & .${circularProgressClasses.circle}`]: {
@@ -54,13 +55,17 @@ export const LoaderContainer = styled(Box, {
   };
 });
 
-export const FullscreenBox = styled(Box)(({ theme }) => ({
+export const FullscreenBox = styled(Box, {
+  shouldForwardProp: (prop) => prop !== "variant",
+})<{ variant: RouteLoaderVariant }>(({ theme, variant }) => ({
   display: "flex",
   flexDirection: "column",
   alignItems: "center",
   gap: theme.spacing(2.5),
   textAlign: "center",
-  ...(theme.editorial && { flexDirection: "row", gap: theme.spacing(1.5), textAlign: "start", minWidth: 0 }),
+  ...(theme.editorial && variant !== "section" && {
+    flexDirection: "row", gap: theme.spacing(1.5), textAlign: "start", minWidth: 0,
+  }),
 }));
 
 export const LoaderMessage = styled(Typography)(({ theme }) => ({

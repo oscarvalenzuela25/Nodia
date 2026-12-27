@@ -1,5 +1,5 @@
 import { type MouseEvent, type RefObject, useEffect, useId, useRef, useState } from "react";
-import { Alert, Box, Button, IconButton, LinearProgress, ListItemIcon, ListItemText, Menu, MenuItem, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, IconButton, LinearProgress, ListItemIcon, ListItemText, Menu, MenuItem, Skeleton as MuiSkeleton, Stack, Typography } from "@mui/material";
 import { ThemeProvider, useTheme, type Theme } from "@mui/material/styles";
 import ArrowBackOutlined from "@mui/icons-material/ArrowBackOutlined";
 import CalculateOutlined from "@mui/icons-material/CalculateOutlined";
@@ -13,7 +13,6 @@ import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
-import { HeaderCardSkeleton, KpiCardSkeleton } from "../../../../components/skeletons";
 import useAuth from "../../../../hooks/useAuth";
 import EditorialThemeProvider from "../../../../providers/EditorialThemeProvider";
 import { clientEditorialTypography } from "../../../../theme/editorialTypography";
@@ -31,7 +30,8 @@ import { ProductGallery, ProductGalleryDialog } from "./ProductGallery";
 import { useProductDetailSave } from "./infrastructure/detailSave";
 import { productDetailTarget, type ProductDetailData } from "./infrastructure/services";
 import { type ProductDetailScope, useProductDetail } from "./infrastructure/useServices";
-import { detailErrorAlertSx, DetailLayout, DetailTitle, Header, HeaderActions, SummaryGrid } from "./styles";
+import { CoverFrame } from "./galleryStyles";
+import { detailErrorAlertSx, DetailLayout, DetailTitle, Fact, FactList, Header, HeaderActions, Panel, SummaryGrid } from "./styles";
 
 type Action = "history" | "division" | "priceRule" | "activity" | "cover" | "categories";
 type Overlay = { action: Action; snapshot: ProductDetailData };
@@ -269,10 +269,38 @@ export default function ProductDetail({ focusOnMount = false }: { focusOnMount?:
       {t("product:detail.error")}
     </Alert>}
     <Skeleton loading={loading} fallback={<Stack spacing={3} role="status" aria-label={t("product:detail.loading")}>
-      <HeaderCardSkeleton />
-      <SummaryGrid>
-        <KpiCardSkeleton />
-        <KpiCardSkeleton />
+      <Header aria-hidden="true">
+        <Box sx={{ minWidth: 0 }}>
+          <MuiSkeleton animation={false} width="62%" height={44} />
+          <MuiSkeleton animation={false} width="40%" height={28} />
+        </Box>
+      </Header>
+      <SummaryGrid aria-hidden="true">
+        <Panel>
+          <MuiSkeleton animation={false} width="45%" height={28} />
+          <MuiSkeleton animation={false} width="32%" height={20} />
+          <CoverFrame>
+            <MuiSkeleton animation={false} variant="rectangular" width="100%" height="100%" />
+          </CoverFrame>
+        </Panel>
+        <Stack spacing={3}>
+          <Panel>
+            <MuiSkeleton animation={false} width="45%" height={28} />
+            <MuiSkeleton animation={false} width="32%" height={40} />
+            <FactList>
+              {[0, 1, 2, 3].map((index) => (
+                <Fact key={index}>
+                  <MuiSkeleton animation={false} component="dt" width="70%" />
+                  <MuiSkeleton animation={false} component="dd" width="50%" />
+                </Fact>
+              ))}
+            </FactList>
+          </Panel>
+          <Panel>
+            <MuiSkeleton animation={false} width="42%" height={28} />
+            <MuiSkeleton animation={false} width="52%" height={26} />
+          </Panel>
+        </Stack>
       </SummaryGrid>
     </Stack>}>
       {scope && isSessionValid && data && <ProductDetailWorkspace

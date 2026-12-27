@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Stack, Typography } from "@mui/material";
+import { Alert, Box, Button, Skeleton as MuiSkeleton, Stack, Typography } from "@mui/material";
 import BusinessOutlined from "@mui/icons-material/BusinessOutlined";
 import NotificationsOutlined from "@mui/icons-material/NotificationsOutlined";
 import { Skeleton } from "boneyard-js/react";
@@ -57,7 +57,10 @@ function DeviceSettings({ actor }: { actor: NotificationActor }) {
           <Box role="status" aria-atomic="true">
             <Skeleton
               loading={query.isLoading}
-              fallback={<Box aria-hidden="true" sx={{ height: 48, width: "75%", bgcolor: "action.hover" }} />}
+              fallback={<Stack aria-hidden="true" sx={{ gap: 0.5 }}>
+                <MuiSkeleton variant="text" width="45%" height={22} />
+                <MuiSkeleton variant="text" width="80%" height={24} />
+              </Stack>}
             >
               {state && <>
                 <StatusLabel

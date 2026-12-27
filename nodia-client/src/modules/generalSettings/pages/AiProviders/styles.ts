@@ -52,6 +52,6 @@ export const HeaderButtonsRow = styled(Box)(({ theme }) => ({
 export const CardsGrid = styled(Box)(({ theme }) => ({
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr)",
-  borderBlockStart: `1px solid ${theme.palette.divider}`,
+  gap: theme.spacing(3),
   minWidth: 0,
 }));

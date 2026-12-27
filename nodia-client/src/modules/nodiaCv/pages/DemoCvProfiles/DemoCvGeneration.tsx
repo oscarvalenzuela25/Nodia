@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Box, Button, LinearProgress, Paper, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, Button, LinearProgress, Stack, ToggleButton, ToggleButtonGroup, Tooltip, Typography } from "@mui/material";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import LockOutlined from "@mui/icons-material/LockOutlined";
-import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router";
 import { sileo } from "sileo";
@@ -205,7 +204,6 @@ export default function DemoCvGeneration({ loginState, onOpenProfiles, onOpenVer
           <Alert severity="error" action={<Button variant="outlined" color="inherit" disabled={profiles.isFetching}
             onClick={() => { void profiles.refetch(); }}>{t("core:retry")}</Button>}>{t(profileReadError)}</Alert>
         )}
-        {profiles.isLoading && <Skeleton loading name="demo-cv-generation"><Paper variant="outlined" sx={{ height: 112 }} /></Skeleton>}
         {profiles.data && profiles.isFetching && <LinearProgress aria-label={t("updating_profiles")} />}
         {profiles.data?.length === 0 && !profiles.isError ? (
           <ProfileNotice variant="outlined">

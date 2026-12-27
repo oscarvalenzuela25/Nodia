@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -122,6 +122,43 @@ describe("Business Page", () => {
     await queryClient?.cancelQueries();
     queryClient?.clear();
     useAuthStore.getState().logout();
+  });
+
+  it("keeps the directory panel style during loading and keeps cards on revalidation", async () => {
+    let finishInitial!: (response: GetBusinessesResponse) => void;
+    vi.mocked(businessServices.getBusinesses).mockImplementationOnce(() =>
+      new Promise((resolve) => { finishInitial = resolve; }),
+    );
+    renderWithClient(<Business />);
+
+    const loading = await screen.findByTestId("cards-grid-skeleton");
+    expect(loading).toHaveAttribute("aria-hidden", "true");
+    const placeholder = loading.querySelector("article");
+    expect(placeholder).not.toBeNull();
+    const { backgroundColor, border, borderRadius } = getComputedStyle(placeholder!);
+    expect(borderRadius).toBe("0px");
+    expect(screen.getByRole("button", { name: /Nuevo Negocio/i })).toBeDisabled();
+
+    finishInitial(mockResponse);
+    const card = await screen.findByRole("article", { name: "La Buena Mesa" });
+    expect(screen.queryByTestId("cards-grid-skeleton")).not.toBeInTheDocument();
+    const loadedStyle = getComputedStyle(card);
+    expect(loadedStyle.backgroundColor).toBe(backgroundColor);
+    expect(loadedStyle.border).toBe(border);
+    expect(loadedStyle.borderRadius).toBe(borderRadius);
+
+    let finishRefetch!: (response: GetBusinessesResponse) => void;
+    vi.mocked(businessServices.getBusinesses).mockImplementationOnce(() =>
+      new Promise((resolve) => { finishRefetch = resolve; }),
+    );
+    const refreshing = queryClient.invalidateQueries();
+    await waitFor(() => expect(businessServices.getBusinesses).toHaveBeenCalledTimes(2));
+    expect(screen.getByRole("article", { name: "La Buena Mesa" })).toBe(card);
+    expect(screen.queryByTestId("cards-grid-skeleton")).not.toBeInTheDocument();
+    await act(async () => {
+      finishRefetch(mockResponse);
+      await refreshing;
+    });
   });
 
   it("renders business listing with header, filter bar, and business cards", async () => {

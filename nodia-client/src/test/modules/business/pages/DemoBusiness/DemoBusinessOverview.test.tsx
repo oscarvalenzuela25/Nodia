@@ -56,6 +56,11 @@ it("changes only the billed month and keeps cash and providers tied to the local
 
   const cash = await screen.findByRole("region", { name: "Caja" });
   const billing = screen.getByRole("region", { name: "Facturación & Finanzas" });
+  for (const label of ["Catálogo de Productos", "Proveedores Registrados", "Listas"]) {
+    const panel = screen.getByText(label).parentElement!;
+    expect(getComputedStyle(panel).borderLeftWidth).toBe("1px");
+    expect(getComputedStyle(panel).borderRadius).toBe("0px");
+  }
   await user.click(within(billing).getByRole("button", { name: "Mes a consultar" }));
   await user.click(await screen.findByRole("option", { name: /noviembre de 2026/i }));
 

@@ -1,8 +1,10 @@
 import { styled } from "@mui/material/styles";
+import { contentPanel } from "../../theme/contentPanel";
 export const CardRoot = styled("article")(({ theme }) => ({
   ...(theme.editorial ? {
-    padding: theme.spacing(2, 0),
-    borderBlockEnd: `1px solid ${theme.palette.divider}`,
+    ...contentPanel(theme),
+    padding: theme.spacing(2),
+    "& + &": { marginBlockStart: theme.spacing(1.5) },
     "& .MuiTypography-root:is(h2, h3)": {
       fontFamily: "var(--nodia-editorial-display)",
       fontSize: "1.25rem",

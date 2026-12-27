@@ -1,11 +1,11 @@
 import type { ReactNode, Ref } from "react";
 import KeyboardArrowDownOutlined from "@mui/icons-material/KeyboardArrowDownOutlined";
 import KeyboardArrowUpOutlined from "@mui/icons-material/KeyboardArrowUpOutlined";
-import { Box, IconButton, Tooltip, Typography } from "@mui/material";
+import { Box, IconButton, Skeleton, Tooltip, Typography } from "@mui/material";
 import { visuallyHidden } from "@mui/utils";
 import { useTranslation } from "react-i18next";
 import { CatalogTitle } from "../../../generalSettings/catalogStyles";
-import { HeadingActions, HeadingBody, HeadingFrame, HeadingIdentity, HeadingStatus } from "./styles";
+import { BusinessDetailHeaderSurface, HeadingActions, HeadingBody, HeadingFrame, HeadingIdentity, HeadingStatus } from "./styles";
 
 type BusinessDetailHeadingProps = {
   name: string;
@@ -44,6 +44,22 @@ export default function BusinessDetailHeading({
         </HeadingBody>}
       </div>
     </HeadingFrame>
+  );
+}
+
+export function BusinessDetailHeaderSkeleton({ expanded }: { expanded: boolean }) {
+  return (
+    <BusinessDetailHeaderSurface aria-hidden="true" data-testid="business-detail-header-skeleton">
+      {expanded && (
+        <HeadingFrame data-expanded="true">
+          <Skeleton animation={false} variant="text" width="60%" height={44} />
+          <Skeleton animation={false} variant="text" width="35%" height={24} />
+        </HeadingFrame>
+      )}
+      <Box sx={{ minHeight: { xs: 60, sm: 48 }, display: "flex", alignItems: "center" }}>
+        <Skeleton animation={false} variant="text" width="36%" height={24} />
+      </Box>
+    </BusinessDetailHeaderSurface>
   );
 }
 

@@ -1,5 +1,6 @@
 import { Box } from "@mui/material";
 import { styled } from "@mui/material/styles";
+import { contentPanel } from "../../../../theme/contentPanel";
 
 export const Content = styled(Box)(({ theme }) => ({
   display: "flex",
@@ -17,12 +18,11 @@ export const PanelGrid = styled(Box)(({ theme }) => ({
   },
 }));
 export const Panel = styled(Box)(({ theme }) => ({
-  minWidth: 0,
-  paddingBlockStart: theme.spacing(2),
+  ...contentPanel(theme),
+  padding: theme.spacing(2),
   display: "flex",
   flexDirection: "column",
   gap: theme.spacing(2),
-  borderBlockStart: `1px solid ${theme.palette.divider}`,
   overflowWrap: "anywhere",
   "& h3": {
     fontFamily: "var(--nodia-editorial-display)",

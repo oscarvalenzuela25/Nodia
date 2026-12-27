@@ -1,7 +1,6 @@
 import { Box, Button, TableContainer, TablePagination } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
 import { compactTableColors, compactTableFrame } from "@nodia/ui-preferences/theme";
-import { TABLE_PANEL_RADIUS } from "../../../../theme/tablePanel";
 
 export const TableHeading = styled(Box)(({ theme }) => ({
   display: "flex",
@@ -40,14 +39,8 @@ export const TablePanel = styled(Box)(({ theme }) => ({
   minWidth: 0,
   "&:focus-visible": { outline: "2px solid CanvasText", outlineOffset: 2 },
   "&:not([data-card-layout])": compactTableFrame(theme),
-  "&[data-card-layout]": theme.editorial ? {
+  "&[data-card-layout]": {
     borderBlockStart: `1px solid ${theme.palette.divider}`,
-  } : {
-    border: `1px solid ${theme.palette.border?.default ?? theme.palette.divider}`,
-    borderRadius: TABLE_PANEL_RADIUS,
-    overflow: "hidden",
-    backgroundColor: theme.palette.background.paper,
-    boxShadow: theme.shadows[2],
   },
 }));
 

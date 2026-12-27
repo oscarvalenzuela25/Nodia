@@ -15,7 +15,6 @@ import {
   LinearProgress,
   ListItemIcon,
   ListItemText,
-  Skeleton as MuiSkeleton,
   Table,
   TableBody,
   TableCell,
@@ -51,7 +50,7 @@ import { isAxiosError } from "axios";
 
 import EditorialThemeProvider from "../../../../../../providers/EditorialThemeProvider";
 import { clientEditorialTypography } from "../../../../../../theme/editorialTypography";
-import { TableSkeleton } from "../../../../../../components/skeletons";
+import { RecordCardSkeleton, TableSkeleton } from "../../../../../../components/skeletons";
 import InputSearch from "../../../../../../components/inputs/InputSearch";
 import SelectSingleInput from "../../../../../../components/inputs/SelectSingleInput";
 import SelectMultipleInput from "../../../../../../components/inputs/SelectMultipleInput";
@@ -974,10 +973,8 @@ export const ProductsTab: FC<Props> = ({
         )}
         <Skeleton
           loading={isLoading}
-          fallback={editorial && mobile ? (
-            <Box aria-hidden sx={{ display: "grid", gap: 1.5, py: 1.5 }}>
-              {[1, 2, 3].map((row) => <MuiSkeleton key={row} variant="rectangular" height={208} />)}
-            </Box>
+          fallback={mobile ? (
+            <RecordCardSkeleton />
           ) : (
             <TableSkeleton
               columns={[

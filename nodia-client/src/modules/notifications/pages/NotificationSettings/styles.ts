@@ -1,6 +1,7 @@
 import { Box, Typography } from "@mui/material";
 import { styled } from "@mui/material/styles";
 import { CatalogSurface } from "../../../generalSettings/catalogStyles";
+import { contentPanel } from "../../../../theme/contentPanel";
 
 export const SettingsLayout = styled(CatalogSurface)(({ theme }) => ({
   display: "grid",
@@ -11,10 +12,11 @@ export const SettingsLayout = styled(CatalogSurface)(({ theme }) => ({
 }));
 
 export const SettingsSection = styled("section")(({ theme }) => ({
+  ...contentPanel(theme),
   display: "grid",
   gap: theme.spacing(1),
-  borderBlockStart: "1px solid var(--catalog-rule)",
-  paddingBlockStart: theme.spacing(2),
+  padding: theme.spacing(2),
+  [theme.breakpoints.up("sm")]: { padding: theme.spacing(2.5) },
 }));
 
 export const SectionHeading = styled("h2")(({ theme }) => ({

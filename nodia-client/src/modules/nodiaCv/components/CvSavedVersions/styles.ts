@@ -16,11 +16,6 @@ export const versionPanelButton = {
   width: { xs: "100%", sm: "auto" },
 };
 
-export const versionRecordCard = (theme: Theme) => theme.editorial ? ({
-  p: theme.spacing(2, 0), border: 0, borderBottom: `1px solid ${theme.palette.divider}`,
-  borderRadius: 0, background: "transparent", boxShadow: "none",
-}) : ({ mb: 1.5 });
-
 export const scrollSurface = (theme: Theme) => {
   const color = theme.palette.mode === "dark" ? "#fff" : "#000";
   const thumb = alpha(color, 0.2);

@@ -1,9 +1,9 @@
 import type { Ref } from "react";
-import { Alert, Button, Paper, Stack, Tooltip } from "@mui/material";
+import { Alert, Button, Stack, Tooltip } from "@mui/material";
 import LockOutlined from "@mui/icons-material/LockOutlined";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Skeleton } from "boneyard-js/react";
+import CvDocumentLoading from "../../components/CvDocumentLoading";
 import { sileo } from "sileo";
 import { canUseDemoData, demoStorageErrorKey, notifyDemoChange } from "../../../../demo/demoQuerySync";
 import CvMarkdownEditor from "../../components/CvGeneration/CvMarkdownEditor";
@@ -58,7 +58,7 @@ export default function DemoCvEditor({ ref, id, language: choice, onLanguage, on
 
   return (
     <Stack spacing={2}>
-      {detail.isLoading && <Skeleton loading name="demo-cv-edit"><Paper variant="outlined" sx={{ height: 224 }} /></Skeleton>}
+      {detail.isLoading && <CvDocumentLoading minHeight={224} framed />}
       {detail.error && <Alert severity="error" action={<Button color="inherit" disabled={detail.isFetching}
         onClick={() => void detail.refetch()}>{t("core:retry")}</Button>}>{describeError(detail.error)}</Alert>}
       {!saved && <Button variant="outlined" sx={profileAction} onClick={onBack}>{t("versions_open_history")}</Button>}

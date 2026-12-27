@@ -61,12 +61,12 @@ it("shows Boneyard only on the initial mobile fetch and keeps controls disabled"
   mobile(); const callbacks = props();
   ui.list.mockReturnValue({ ...page([]), data: undefined, isLoading: true, isFetching: true });
   const view = render(<ReservationTable {...callbacks} />);
-  expect(view.container.querySelector("[data-boneyard-overlay]")).toBeInTheDocument();
+  expect(screen.getByTestId("record-card-skeleton")).toBeVisible();
   expect(screen.getByRole("button", { name: i18n.t("rental:create") })).toBeDisabled();
   expect(screen.queryByText(i18n.t("rental:empty"))).not.toBeInTheDocument();
   ui.list.mockReturnValue({ ...page([reservation]), isFetching: true });
   view.rerender(<ReservationTable {...callbacks} />);
-  expect(view.container.querySelector("[data-boneyard-overlay]")).not.toBeInTheDocument();
+  expect(screen.queryByTestId("record-card-skeleton")).not.toBeInTheDocument();
   expect(screen.getByRole("article", { name: reservation.guest_name })).toBeVisible();
 });
 it("requests active reservations by house and opens a stable record without per-row reads", async () => {

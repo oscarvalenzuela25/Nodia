@@ -11,8 +11,10 @@ const loadingBones = {
   bones: [
     { x: 0, y: 8, w: 42, h: 24, r: 0 },
     { x: 0, y: 48, w: 70, h: 14, r: 0 },
-    { x: 0, y: 88, w: 100, h: 48, r: 0 },
-    { x: 0, y: 152, w: 100, h: 48, r: 0 },
+    { x: 0, y: 88, w: 34, h: 15, r: 0 },
+    { x: 0, y: 116, w: 61, h: 15, r: 0 },
+    { x: 0, y: 156, w: 49, h: 15, r: 0 },
+    { x: 0, y: 184, w: 32, h: 15, r: 0 },
   ],
 };
 
@@ -22,7 +24,7 @@ const ProvidersLoading = () => {
   const color = alpha(theme.palette.text.primary, 0.1);
   return (
     <LoadingPanel aria-busy="true" aria-label={t("ai_providers:loading.title")}>
-      <Typography role="status" sx={{ mb: 2, fontWeight: 600 }}>
+      <Typography role="status" sx={{ fontWeight: 600 }}>
         {t("ai_providers:loading.title")}
       </Typography>
       <Skeleton loading initialBones={loadingBones} color={color} darkColor={color}>

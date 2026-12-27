@@ -12,7 +12,7 @@ import TranslateOutlined from "@mui/icons-material/TranslateOutlined";
 import { alpha, useTheme } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Skeleton } from "boneyard-js/react";
+import CvDocumentLoading from "../CvDocumentLoading";
 import { Controller, useForm, useWatch, type FieldErrors } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
@@ -101,8 +101,8 @@ export default function CvLinkedInContentDialog({ profile, demo, onClose }: CvLi
   return <LinkedInModal open size="xl" title={t("linkedin.title")} subtitle={profile.profile_name} onClose={onClose}>
     <Box sx={{ p: 3 }}>
       <QueryErrorAlert isError={read.isError} isFetching={read.isFetching} onRetry={read.refetch} retryVariant="outlined" />
-      {!read.isError && <Box role="status" aria-label={t("linkedin.loading")}>
-        <Skeleton loading name="nodia-cv-linkedin-initial"><Paper variant="outlined" sx={{ height: 168 }} /></Skeleton>
+      {read.isLoading && <Box role="status" aria-label={t("linkedin.loading")}>
+        <CvDocumentLoading minHeight={168} />
       </Box>}
     </Box>
   </LinkedInModal>;

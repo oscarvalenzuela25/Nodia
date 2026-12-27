@@ -6,7 +6,7 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import useAuth from "../../../../../../hooks/useAuth";
 import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
-import { KpiCardSkeleton } from "../../../../../../components/skeletons";
+import { IndicatorSkeleton } from "./OverviewLoading";
 import { useCashMonthlySummary } from "../../../../infrastructure/useCashServices";
 import { formatCashAmount } from "../../../../infrastructure/cashValues";
 import { Indicator, IndicatorValue, OverviewCaption, OverviewHeader, OverviewHeading, OverviewPanel } from "./styles";
@@ -39,7 +39,7 @@ export default function CashMonthlyCards({ businessId }: { businessId: string })
           const total = report?.summary[type];
           return (
             <Grid key={type} size={{ xs: 12, md: 6 }}>
-              <Skeleton loading={query.isLoading} fallback={<KpiCardSkeleton />}>
+              <Skeleton loading={query.isLoading} fallback={<IndicatorSkeleton />}>
                 <Indicator>
                   <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                     <Icon aria-hidden color={color} fontSize="small" />

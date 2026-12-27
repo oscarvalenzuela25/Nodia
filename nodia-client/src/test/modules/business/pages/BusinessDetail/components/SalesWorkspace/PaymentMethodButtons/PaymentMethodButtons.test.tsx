@@ -1,9 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createTheme, getContrastRatio, ThemeProvider } from "@mui/material/styles";
+import { getContrastRatio, ThemeProvider } from "@mui/material/styles";
+import { createNodiaTheme } from "@nodia/ui-preferences/theme";
 import { describe, expect, it, vi } from "vitest";
 import PaymentMethodButtons from "../../../../../../../../modules/business/pages/BusinessDetail/components/SalesWorkspace/PaymentMethodButtons";
-import { darkPalette, lightPalette } from "../../../../../../../../theme/palette";
 
 describe("PaymentMethodButtons", () => {
   it("exposes three labelled methods, cash selected, and supports keyboard selection", async () => {
@@ -22,8 +22,14 @@ describe("PaymentMethodButtons", () => {
     expect(buttons[1]).toHaveAccessibleName("Tarjeta");
     expect(onChange).toHaveBeenCalledWith("card");
   });
-  it.each([lightPalette, darkPalette])("sets distinct readable colors in the $mode Nodia palette", (palette) => {
-    const theme = createTheme({ palette });
+  it.each([
+    { mode: "light", editorial: false },
+    { mode: "dark", editorial: false },
+    { mode: "light", editorial: true },
+    { mode: "dark", editorial: true },
+  ] as const)("sets distinct readable colors in $mode with editorial=$editorial", ({ mode, editorial }) => {
+    const theme = createNodiaTheme("nodia", mode, "ltr", { editorial });
+    if (editorial) theme.editorial = true;
     const onChange = vi.fn();
     const { rerender } = render(<ThemeProvider theme={theme}><PaymentMethodButtons value="other" onChange={onChange} disabled={false} /></ThemeProvider>);
     const inactive = screen.getAllByRole("button").map((button) => getComputedStyle(button).backgroundColor);
