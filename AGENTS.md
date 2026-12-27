@@ -86,8 +86,11 @@ API chat reutiliza ToolGateway, módulos/ownership, grants, propuestas, confirma
 - Entrar por [docs/README.md](docs/README.md). Si el usuario pide un plan para
   crear o cambiar una feature, documentar el alcance en `docs/features/` y
   dividirlo en tickets Markdown según el [índice de features](docs/features/README.md#crear-un-plan)
-  y la [plantilla](docs/templates/ticket.md). Entregar el plan y sus tickets.
-  Empezar la implementación cuando el usuario la pida.
+  y la [plantilla](docs/templates/ticket.md). Aplicar el
+  [detalle mínimo](docs/guides/documentacion-y-tickets.md#detalle-mínimo-para-tomar-un-ticket)
+  para que otro agente pueda tomar cada ticket con sus referencias.
+  Entregar el plan y sus tickets. Empezar la implementación cuando el
+  usuario la pida.
 - Al terminar la implementación y el QA del ticket, registrar el resultado y
   aplicar el [relevo](docs/features/README.md#terminar-un-ticket-y-seguir).
   Si hay un siguiente ticket habilitado, continuar cuando el usuario ya
