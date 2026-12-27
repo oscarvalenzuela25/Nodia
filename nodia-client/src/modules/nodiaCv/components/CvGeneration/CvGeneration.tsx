@@ -4,7 +4,7 @@ import { visuallyHidden } from "@mui/utils";
 import AutoAwesomeOutlined from "@mui/icons-material/AutoAwesomeOutlined";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Skeleton } from "boneyard-js/react";
+import CvDocumentLoading from "../CvDocumentLoading";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
@@ -781,9 +781,7 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
           {preview && draftView ? (
             <CvDraftDocument view={draftView} presentation={preview} activeRequirement={activeRequirement} template={template} />
           ) : (general ? inputsBusy : workflow.status.isLoading) ? (
-            <Skeleton loading name="cv-draft-preview">
-              <Box sx={{ height: 180 }} />
-            </Skeleton>
+            <CvDocumentLoading minHeight={180} framed />
           ) : (
             <Stack
               spacing={1}

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type MouseEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Alert, Box, Button, LinearProgress, ListItemIcon, ListItemText, Menu, MenuItem, Stack, Typography, useMediaQuery, useTheme } from "@mui/material";
+import { Alert, Box, Button, LinearProgress, ListItemIcon, ListItemText, Menu, MenuItem, Typography, useMediaQuery, useTheme } from "@mui/material";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import BlockOutlined from "@mui/icons-material/BlockOutlined";
 import CheckCircleOutlineOutlined from "@mui/icons-material/CheckCircleOutlineOutlined";
@@ -13,7 +13,7 @@ import { Skeleton } from "boneyard-js/react";
 import { sileo } from "sileo";
 import ConfirmDialog from "../../../../../../components/ConfirmDialog";
 import InputSearch from "../../../../../../components/inputs/InputSearch";
-import { BusinessCardSkeleton, TableSkeleton } from "../../../../../../components/skeletons";
+import { RecordCardSkeleton, TableSkeleton } from "../../../../../../components/skeletons";
 import { canUseDemoMarketData, demoStorageErrorKey } from "../../../../../../demo/demoQuerySync";
 import EditorialThemeProvider from "../../../../../../providers/EditorialThemeProvider";
 import useAuthStore from "../../../../../../store/authStore";
@@ -267,13 +267,11 @@ function InvoiceCatalog({
     <CatalogResults aria-busy={isLoading || isFetching}
       sx={(theme) => ({ [theme.breakpoints.up("sm")]: compactTableFrame(theme) })}>
       {isFetching && !isLoading && <LinearProgress sx={{ position: "absolute", insetInline: 0, top: 0, zIndex: 2 }} />}
-      <Skeleton loading={isLoading} fallback={mobile ? <Stack spacing={1.5} sx={{ py: 1.5 }}>
-        <BusinessCardSkeleton /><BusinessCardSkeleton />
-      </Stack> : <Box sx={{ overflow: "hidden" }}><TableSkeleton columns={[
+      <Skeleton loading={isLoading} fallback={mobile ? <RecordCardSkeleton rows={2} /> : <TableSkeleton columns={[
         { header: t("business:invoice_document_column") },
         { header: t("business:invoice_issue_date_col") }, { align: "right", header: t("business:invoice_total") },
         { header: t("business:invoice_path") }, { align: "right", header: t("core:actions") },
-      ]} rows={8} /></Box>}>
+      ]} rows={8} />}>
         {invoices.length ? <InvoiceCatalogRecords invoices={invoices} mobile={mobile} disabled={disabled}
           triggerId={triggerId} menuId={`${prefix}-menu`} openMenuInvoiceId={menu?.invoice.id} formatDate={formatDate}
           onPreview={openPreview} onCopy={(invoice) => { void copy(invoice); }}

@@ -1,5 +1,6 @@
 export { default as TableSkeleton, TableSkeletonRows } from "./TableSkeleton";
 export type { TableSkeletonProps, TableSkeletonColumn } from "./TableSkeleton";
+export { default as RecordCardSkeleton } from "./RecordCardSkeleton";
 
 export {
   default as BusinessCardSkeleton,

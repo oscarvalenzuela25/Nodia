@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Button, LinearProgress, Paper, Stack, Typography } from "@mui/material";
+import { Alert, Button, LinearProgress, Stack, Typography } from "@mui/material";
 import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import SyncOutlined from "@mui/icons-material/SyncOutlined";
-import { Skeleton } from "boneyard-js/react";
+import CvDocumentLoading from "../../components/CvDocumentLoading";
+import CvCatalogLoading from "../../components/CvCatalogLoading";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
@@ -231,7 +232,7 @@ export default function DemoCvSavedVersions({ onGoToGeneration, onEdit, returnTa
       </Stack>
       {listError && <Alert severity="error" action={<Button variant="outlined" color="inherit" disabled={busy}
         onClick={() => { void versions.refetch(); }}>{t("core:retry")}</Button>}>{t(listError)}</Alert>}
-      {versions.isLoading && <Skeleton loading name="demo-cv-versions"><Paper variant="outlined" sx={{ height: 168 }} /></Skeleton>}
+      {versions.isLoading && <CvCatalogLoading list="versions" />}
       {versions.data && versions.isFetching && <LinearProgress aria-label={t("versions_refreshing")} />}
       {versions.data?.length === 0 && !versions.isError && (
         <ProfileNotice variant="outlined">
@@ -263,7 +264,7 @@ export default function DemoCvSavedVersions({ onGoToGeneration, onEdit, returnTa
               {t("version_actions.edit")}
             </Button>
           </Stack>}>
-          {detail.isLoading && <Skeleton loading name="demo-cv-version"><Paper variant="outlined" sx={{ height: 148 }} /></Skeleton>}
+          {detail.isLoading && <CvDocumentLoading minHeight={148} />}
           {detailError && <Alert severity="error" action={<Button variant="outlined" color="inherit" disabled={detailBusy}
             onClick={() => { void detail.refetch(); }}>{t("core:retry")}</Button>}>{t(detailError)}</Alert>}
           {saved && !detailError && (

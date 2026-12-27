@@ -15,6 +15,7 @@ import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import BlockOutlinedIcon from "@mui/icons-material/BlockOutlined";
 import CheckCircleOutlineOutlinedIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
 import { Skeleton } from "boneyard-js/react";
+import CatalogLoading from "../../CatalogLoading";
 import { sileo } from "sileo";
 
 import Filter from "../../../../components/Filter";
@@ -412,7 +413,7 @@ function RolesCatalogue() {
         )}
 
         {(!rolesQuery.isError || roles.length > 0) && (
-          <Skeleton loading={rolesQuery.isLoading} name="roles-table">
+          <Skeleton loading={rolesQuery.isLoading} fallback={<CatalogLoading mobile={isMobile} columns={6} minTableWidth={940} />}>
             {empty ? emptyFeedback : isMobile ? (
               <Box aria-label={t("roles:title")}>
                 {roles.map(role => {

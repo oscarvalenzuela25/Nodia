@@ -1,30 +1,22 @@
 import type { FC } from "react";
 import { Box, Card, Skeleton } from "@mui/material";
 import { styled } from "@mui/material/styles";
+import { contentPanel } from "../../../theme/contentPanel";
 
 const SkeletonCard = styled(Card)(({ theme }) => ({
+  ...contentPanel(theme),
   position: "relative",
   display: "flex",
   flexDirection: "column",
   justifyContent: "space-between",
-  padding: theme.spacing(2.5),
-  borderRadius: 12,
-  border: `1px solid ${theme.palette.divider}`,
-  boxShadow:
-    theme.palette.mode === "dark"
-      ? "0 2px 8px rgba(0, 0, 0, 0.4)"
-      : "0 2px 10px rgba(0, 0, 0, 0.04)",
-  backgroundColor:
-    theme.palette.mode === "dark"
-      ? "rgba(255, 255, 255, 0.02)"
-      : "#ffffff",
+  padding: theme.spacing(2),
   minHeight: 180,
 }));
 
 export const BusinessCardSkeleton: FC = () => {
   return (
-    <SkeletonCard data-testid="business-card-skeleton">
-      {/* Header: Status Dot + Name + More Icon */}
+    <SkeletonCard data-testid="business-card-skeleton" aria-hidden>
+      {/* Status and name */}
       <Box
         sx={{
           display: "flex",
@@ -43,7 +35,6 @@ export const BusinessCardSkeleton: FC = () => {
           />
           <Skeleton variant="text" width="60%" height={28} animation="wave" />
         </Box>
-        <Skeleton variant="circular" width={24} height={24} animation="wave" />
       </Box>
 
       {/* Description Line */}
@@ -88,13 +79,6 @@ export const BusinessCardSkeleton: FC = () => {
         }}
       >
         <Skeleton variant="text" width={100} height={18} animation="wave" />
-        <Skeleton
-          variant="rounded"
-          width={65}
-          height={26}
-          sx={{ borderRadius: 1.5 }}
-          animation="wave"
-        />
       </Box>
     </SkeletonCard>
   );

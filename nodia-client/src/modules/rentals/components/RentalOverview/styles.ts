@@ -1,5 +1,6 @@
 import { Box, Paper } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
+import { contentPanel } from "../../../../theme/contentPanel";
 export const OverviewStack = styled(Box)(({ theme }) => ({
   containerName: "rental-cash",
   containerType: "inline-size",
@@ -23,12 +24,12 @@ export const DashboardGrid = styled("div")(({ theme }) => ({
 }));
 
 export const DashboardPanel = styled("section")(({ theme }) => ({
+  ...contentPanel(theme),
   minWidth: 0,
   display: "flex",
   flexDirection: "column",
   gap: theme.spacing(2),
-  paddingBlockStart: theme.spacing(2),
-  borderBlockStart: `1px solid ${theme.palette.divider}`,
+  padding: theme.spacing(2),
   "& h2": {
     fontFamily: "var(--nodia-editorial-display)",
     fontSize: "clamp(1.5rem, 1.25rem + .75vw, 2rem)",
@@ -91,11 +92,8 @@ export const MetricActions = styled("div")(({ theme }) => ({
 }));
 
 export const MetricCard = styled(Paper)(({ theme }) => ({
-  paddingBlock: theme.spacing(1.5),
-  borderBlockStart: `1px solid ${theme.palette.divider}`,
-  borderRadius: 0,
-  boxShadow: "none",
-  backgroundColor: "transparent",
+  ...contentPanel(theme),
+  padding: theme.spacing(2),
   overflowWrap: "anywhere",
   "& .MuiTypography-h5": {
     marginBlockStart: theme.spacing(0.5),

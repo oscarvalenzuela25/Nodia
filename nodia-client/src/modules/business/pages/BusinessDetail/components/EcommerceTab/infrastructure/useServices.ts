@@ -55,6 +55,7 @@ export function useEcommerceStore(scope: EcommerceScope) {
   const query = useQuery({
     ...privateQuery,
     queryKey: ecommerceKeys.store(scope),
+    refetchOnMount: "always",
     queryFn: ({ signal }) => {
       assertEcommerceSession(scope);
       return getEcommerceStore(scope, signal);
@@ -82,6 +83,7 @@ export function useEcommerceCategories(scope: StoreScope, filters: CategoryFilte
   return useQuery({
     ...privateQuery,
     queryKey: [...ecommerceKeys.categories(scope), filters],
+    refetchOnMount: "always",
     queryFn: ({ signal }) => {
       assertEcommerceSession(scope);
       return listEcommerceCategories(scope, filters, signal);

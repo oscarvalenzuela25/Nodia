@@ -113,7 +113,7 @@ function TeacherPreview({ loginState }: { loginState: LoginState }) {
                 </PreviewSurface>
               </PreviewNotice>
             ) : visited.includes(tab) && (
-              <Suspense fallback={<RouteLoader />}>
+              <Suspense fallback={<RouteLoader variant={tab === "calendar" ? "section" : "page"} />}>
                 <Panel active={active} demo />
               </Suspense>
             )}

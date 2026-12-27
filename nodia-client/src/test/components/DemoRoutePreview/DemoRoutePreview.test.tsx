@@ -32,7 +32,14 @@ it("opens Teacher's local panels by keyboard while the generator remains locked"
     expect(document.getElementById(target ?? "")).toHaveAttribute("aria-labelledby", tab.id);
   }
   const locked = /Esta función solo está disponible/;
-  expect(within(screen.getByRole("tabpanel")).getByRole("heading", { name: locked })).toBeVisible();
+  const plansPanel = screen.getByRole("tabpanel", { name: /^Mis planes/ });
+  expect(within(plansPanel).getByRole("heading", { name: locked })).toBeVisible();
+  const backdrop = plansPanel.querySelector<HTMLElement>("[inert]");
+  expect(backdrop).toHaveAttribute("aria-hidden", "true");
+  const preview = within(plansPanel).getByText("Mis planes de estudio").parentElement;
+  for (const surface of [backdrop, preview, preview?.lastElementChild]) {
+    expect(surface && Number.parseFloat(getComputedStyle(surface).borderRadius)).toBe(0);
+  }
   expect(screen.queryByRole("button", {name: "Calendario local"})).not.toBeInTheDocument();
   await user.tab();
   expect(plans).toHaveFocus();

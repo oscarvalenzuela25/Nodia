@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from "react";
-import { Alert, Button, Collapse, FormControlLabel, IconButton, LinearProgress, List, ListItem, ListItemButton, ListItemText, Menu, MenuItem, Switch, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, Button, Collapse, FormControlLabel, IconButton, LinearProgress, List, ListItem, ListItemButton, ListItemText, Menu, MenuItem, Skeleton as MuiSkeleton, Switch, Tooltip, Typography } from "@mui/material";
 import MenuOutlined from "@mui/icons-material/MenuOutlined";
 import ChatBubbleOutlineOutlined from "@mui/icons-material/ChatBubbleOutlineOutlined";
 import ErrorOutlineOutlined from "@mui/icons-material/ErrorOutlineOutlined";
@@ -15,6 +15,23 @@ import type { NodiaAiConversation } from "../../infrastructure/types";
 import type { ConversationHistoryProps, ConversationAction } from "./types";
 import { DEFAULT_CONVERSATION_FILTERS } from "./types";
 import { AdditionalFilters, ConversationRow, Filters, FilterSummary, Heading, RailButton, RowActions } from "./styles";
+
+function HistoryLoadingRows({ collapsed = false }: { collapsed?: boolean }) {
+  return <List disablePadding aria-hidden="true">
+    {Array.from({ length: 3 }, (_, index) => collapsed ? (
+      <ListItem key={index} disablePadding sx={{ minHeight: 44, justifyContent: "center", mb: 0.5 }}>
+        <MuiSkeleton variant="circular" width={20} height={20} />
+      </ListItem>
+    ) : (
+      <ConversationRow key={index} active={false} disablePadding sx={{ minHeight: 56 }}>
+        <Box sx={{ width: "100%", p: 1, paddingInlineEnd: 7 }}>
+          <MuiSkeleton width="88%" height={21} />
+          <MuiSkeleton width="64%" height={18} />
+        </Box>
+      </ConversationRow>
+    ))}
+  </List>;
+}
 
 export default function ConversationHistory({ toggleRef, ...props }: ConversationHistoryProps) {
   const { t } = useTranslation("nodiaAi");
@@ -36,7 +53,7 @@ export default function ConversationHistory({ toggleRef, ...props }: Conversatio
     {props.error && <Tooltip title={`${t("list_error")} ${t("retry")}`} placement="right"><span role="alert">
       <RailButton aria-label={`${t("list_error")} ${t("retry")}`} disabled={busy} onClick={props.onRetry}><ErrorOutlineOutlined /></RailButton>
     </span></Tooltip>}
-    <Skeleton loading={props.loading}>
+    <Skeleton loading={props.loading} fallback={<HistoryLoadingRows collapsed />}>
       <List disablePadding aria-label={t("conversations")}>
         {props.items.map(chat => {
           const info = [chat.title ?? t("untitled"), chat.selection?.model_id ?? t("no_selection"),
@@ -52,7 +69,6 @@ export default function ConversationHistory({ toggleRef, ...props }: Conversatio
         {!props.items.length && !props.error && !props.loading && <ListItem disablePadding>
           <Tooltip title={emptyMessage} placement="right"><Typography component="span" role="status" aria-label={emptyMessage} sx={{ p: 1.25, display: "flex", color: "text.secondary" }}><ChatBubbleOutlineOutlined /></Typography></Tooltip>
         </ListItem>}
-        {!props.items.length && props.loading && <ListItem aria-hidden="true" sx={{ minHeight: 44 }}><ChatBubbleOutlineOutlined /></ListItem>}
       </List>
     </Skeleton>
     {props.hasMore && <Tooltip title={t("more_conversations")} placement="right"><span>
@@ -118,9 +134,8 @@ function ExpandedHistory(props: ConversationHistoryProps & { filtersId: string; 
     </Filters>
     {props.fetching && !props.loading && <LinearProgress aria-label={t("refreshing")} />}
     {props.error && <Alert severity="error" action={<Button variant="contained" disabled={busy} onClick={props.onRetry}>{t("retry")}</Button>}>{t("list_error")}</Alert>}
-    <Skeleton loading={props.loading}>
-      {!props.items.length && props.loading ? <Typography aria-hidden="true" sx={{ py: 2 }}>{t("conversations")}</Typography> :
-      !props.items.length && !props.error ? <Typography role="status" color="text.secondary" sx={{ py: 2 }}>{props.emptyMessage}</Typography> :
+    <Skeleton loading={props.loading} fallback={<HistoryLoadingRows />}>
+      {!props.items.length && !props.error && !props.loading ? <Typography role="status" color="text.secondary" sx={{ py: 2 }}>{props.emptyMessage}</Typography> :
         <List disablePadding aria-label={t("conversations")}>
           {props.items.map(chat => <ConversationRow key={chat.conversation_id} disablePadding active={chat.conversation_id === props.selectedId}>
             <ListItemButton selected={chat.conversation_id === props.selectedId}

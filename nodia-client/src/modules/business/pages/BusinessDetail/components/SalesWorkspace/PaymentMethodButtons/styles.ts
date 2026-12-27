@@ -1,5 +1,5 @@
 import { Box, Button, FormControlLabel, Typography } from "@mui/material";
-import { alpha, decomposeColor, recomposeColor, rgbToHex, styled } from "@mui/material/styles";
+import { decomposeColor, recomposeColor, rgbToHex, styled } from "@mui/material/styles";
 import { mixColor, readableColor, readableForeground } from "../../../../../../../themes/contrast";
 import { spaciousCheckout, wideCheckout } from "../styles";
 
@@ -50,16 +50,15 @@ const toOpaqueHex = (value: string) => rgbToHex(recomposeColor(decomposeColor(va
 export const MethodButton = styled(Button, { shouldForwardProp: (prop) => prop !== "tone" })<{ tone: PaymentTone }>(({ theme, tone }) => {
   const palette = theme.palette;
   const editorial = Boolean(theme.editorial);
-  const color = editorial ? palette.primary : tone === "info" && palette.info.main === palette.primary.main ? palette.secondary : palette[tone];
-  const surface = toOpaqueHex(editorial ? palette.background.default : palette.background.paper);
+  const color = tone === "info" && palette.info.main === palette.primary.main ? palette.secondary : palette[tone];
+  const surface = toOpaqueHex(palette.background.paper);
   const accent = toOpaqueHex(color.main);
-  const baseFill = editorial ? surface : mixColor(surface, accent, .09);
-  const hoverFill = mixColor(surface, accent, editorial ? .07 : .18);
+  const baseFill = mixColor(surface, accent, .09);
+  const hoverFill = mixColor(surface, accent, .18);
   const ink = readableColor(toOpaqueHex(palette.text.primary), [baseFill, hoverFill]);
-  const selectedFill = editorial ? mixColor(surface, accent, .13) : readableColor(accent, [readableForeground(accent)], 7.1);
-  const accentInk = readableColor(accent, editorial ? [surface, hoverFill, selectedFill] : [surface, baseFill, hoverFill]);
-  const selectedInk = editorial ? accentInk : readableForeground(accent);
-  const selectedBorder = editorial ? accentInk : selectedInk;
+  const accentInk = readableColor(accent, [surface, baseFill, hoverFill]);
+  const selectedInk = readableForeground(accent);
+  const selectedFill = readableColor(accent, [selectedInk], 7.1);
   return {
     minWidth: 0,
     minHeight: 68,
@@ -73,8 +72,8 @@ export const MethodButton = styled(Button, { shouldForwardProp: (prop) => prop !
     alignContent: "center",
     textAlign: "center",
     color: ink,
-    backgroundColor: editorial ? "transparent" : baseFill,
-    border: editorial ? `1px solid ${alpha(palette.text.primary, .48)}` : `2px solid ${accentInk}`,
+    backgroundColor: baseFill,
+    border: `${editorial ? 1 : 2}px solid ${accentInk}`,
     fontSize: editorial ? "1rem" : "1.125rem",
     lineHeight: 1.25,
     fontWeight: 700,
@@ -83,7 +82,7 @@ export const MethodButton = styled(Button, { shouldForwardProp: (prop) => prop !
     borderRadius: editorial ? 0 : theme.spacing(1),
     // Keep the foreground, fill, and border in sync when the selection changes.
     transition: theme.transitions.create("box-shadow"),
-    "& > .payment-method-icon": { gridArea: "icon", alignSelf: "center", color: editorial ? "inherit" : accentInk, fontSize: "1.25rem" },
+    "& > .payment-method-icon": { gridArea: "icon", alignSelf: "center", color: accentInk, fontSize: "1.25rem" },
     [wideCheckout]: { minHeight: editorial ? 76 : 104, padding: theme.spacing(1, .75), rowGap: theme.spacing(.5), "& > .payment-method-icon": { fontSize: editorial ? "1.375rem" : "1.75rem" } },
     [spaciousCheckout]: {
       minHeight: editorial ? 84 : 112, fontSize: editorial ? "1.125rem" : "1.25rem",
@@ -92,10 +91,10 @@ export const MethodButton = styled(Button, { shouldForwardProp: (prop) => prop !
     "&.Mui-disabled": { opacity: .65 },
     "&:hover:not(.Mui-disabled)": { borderColor: ink, backgroundColor: hoverFill },
     "&[aria-pressed='true']": {
-      color: selectedInk, borderColor: selectedBorder, backgroundColor: selectedFill,
+      color: selectedInk, borderColor: selectedInk, backgroundColor: selectedFill,
       "& > .payment-method-icon": { color: "inherit" },
       "&:hover:not(.Mui-disabled)": {
-        backgroundColor: selectedFill, borderColor: selectedBorder, boxShadow: `inset 0 0 0 1px ${selectedBorder}`,
+        backgroundColor: selectedFill, borderColor: selectedInk, boxShadow: `inset 0 0 0 1px ${selectedInk}`,
       },
     },
     "&.Mui-focusVisible": { outline: `3px solid ${palette.text.primary}`, outlineOffset: 2, zIndex: 1 },

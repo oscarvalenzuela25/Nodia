@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, it, expect } from "vitest";
 import { TableSkeleton } from "../../../components/skeletons";
 
@@ -35,5 +35,10 @@ describe("TableSkeleton Component", () => {
 
     const rows = screen.getAllByRole("row");
     expect(rows).toHaveLength(4); // 1 header + 3 body
+    for (const row of rows.slice(1)) {
+      const cells = within(row).getAllByRole("cell");
+      expect(cells).toHaveLength(6);
+      expect(cells[5]).toBeEmptyDOMElement();
+    }
   });
 });

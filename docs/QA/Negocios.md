@@ -120,6 +120,21 @@ la autoridad de dueño y colaborador en la integración HTTP de Server.
 | NEG-DEMO-09 · Listado editorial local | Manual | Crear dos negocios en `/business` sin sesión. Abrir y volver de cada uno. Buscar, cambiar Actividad y cruzar el ancho de móvil. Cancelar una baja y luego confirmarla. Repetir con un guardado rechazado y con otra pestaña editando la misma revisión. Recargar y restablecer desde Inicio. | Cada enlace conserva su ID local. Cancelar conserva la actividad. Confirmar mueve la tarjeta a su filtro. Ante cuota o revisión obsoleta, la vista conserva el borrador y explica cómo recuperar. El foco retorna a la acción o al título. El perfil demo registra cero peticiones API. [Recibo del Plan 125](../evidence/nodia-client-editorial-business-directory-20261225.md). |
 | NEG-DEMO-10 · Resumen local | Manual | Abrir dos negocios demo con facturas de distintos meses, un proveedor y movimientos de Caja. Plegar, ir a Market y volver. Cambiar el mes de Facturación, abrir un adjunto de IndexedDB y regresar. Probar altas locales y entrada a Login para colaborar. | Cada resumen conserva registros de su negocio. Caja muestra su mes civil. El visor abre el Blob local y devuelve el foco. El catálogo de demo registra cero solicitudes API. [Recibo del Plan 125](../evidence/nodia-client-editorial-business-detail-20261225.md). |
 
+En el recorrido editorial de Negocios, comprobar Activo debajo de
+Descripción en alta y edición. En Resumen demo, Catálogo, Proveedores y
+Listas aparecen en paneles rectos, alineados cuando hay ancho suficiente
+y apilados en móvil. En Facturas demo, el aviso de acceso sigue ese
+marco. En POS, seleccionar Efectivo, Tarjeta y Transferencia para
+comprobar el color propio de cada método, el contraste y la marca de
+selección en claro y oscuro.
+
+En Proveedores, llegar desde Productos, escribir en el buscador y
+comprobar que el subrayado indica el foco. Verificar el filtro por
+encima y el ancho del buscador en escritorio y móvil. En el editor,
+abrir la ayuda de Impuesto desde el icono con teclado y con toque.
+Cerrar la ayuda con Escape y comprobar que el diálogo sigue abierto.
+Introducir 101 y verificar que el error queda asociado al campo.
+
 ## Fuentes
 
 - Catálogo, ventas, medios combinados, stock y OCR. [Plan de Negocios](../mvp/94-business-point-of-sale-and-product-refactor.md).

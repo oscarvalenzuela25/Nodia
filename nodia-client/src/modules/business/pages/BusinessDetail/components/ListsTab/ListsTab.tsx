@@ -11,6 +11,7 @@ import ContentCopyOutlinedIcon from "@mui/icons-material/ContentCopyOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import MoreVertOutlinedIcon from "@mui/icons-material/MoreVertOutlined";
 import { Skeleton } from "boneyard-js/react";
+import MuiSkeleton from "@mui/material/Skeleton";
 import { useEffect, useId, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
@@ -221,9 +222,14 @@ function ListCatalog(scope: ShoppingListScope) {
       {result.isFetching && !result.isLoading && <LinearProgress aria-label={t("business:market_lists.loading")}
         sx={{ position: "absolute", inset: "0 0 auto", height: 2 }} />}
       <Skeleton loading={result.isLoading} fallback={mobile ? (
-        <Stack aria-hidden="true" sx={{ gap: 1 }}>
-          {[0, 1, 2].map(index => <Box key={index} sx={{ height: 108, bgcolor: "action.hover" }} />)}
-        </Stack>
+        <Box component="ul" aria-hidden="true" sx={{ p: 0, m: 0 }}>
+          {[0, 1, 2].map((index) => (
+            <ListMobileCard key={index}>
+              <MuiSkeleton width="58%" height={26} animation={false} />
+              <MuiSkeleton width="36%" height={20} animation={false} />
+            </ListMobileCard>
+          ))}
+        </Box>
       ) : <TableSkeleton columns={columns} paperSx={{ border: 0, borderRadius: 0 }} />}>
         {data && (mobile ? (
           data.items.length > 0 ? <Box component="ul" sx={{ p: 0, m: 0 }}>

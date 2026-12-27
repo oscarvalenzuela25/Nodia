@@ -35,7 +35,10 @@ Entrada desde **Nodia Teacher** en el menú o por `/nodia-teacher`. Ejecutar con
 
 **TEA-EDITORIAL-01 · Presentación y continuidad.** Con demo, navega las
 pestañas con teclado y comprueba el retorno de Login desde un enlace a un
-estudio. Con sesión de laboratorio, retén la consulta de planes y confirma
+estudio. Comprueba los paneles rectos de Mis planes. Retén la carga
+inicial de Calendario y coteja que el spinner y el mensaje se apilen
+en el centro de su región hasta que aparezcan los controles.
+Con sesión de laboratorio, retén la consulta de planes y confirma
 que puedes seguir escribiendo y retomar el mismo estudio cuando termine.
 Revisa el selector, las propuestas y los resultados preparados con el
 borrador intacto. Abre y cierra las capas con Escape. Prueba las jornadas,

@@ -1,11 +1,11 @@
 import { useId, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Alert, Box, Button, LinearProgress, Paper, Stack, Tab, Typography, useMediaQuery, useTheme } from "@mui/material";
+import { Alert, Box, Button, LinearProgress, Stack, Tab, Typography, useMediaQuery, useTheme } from "@mui/material";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import ArticleOutlined from "@mui/icons-material/ArticleOutlined";
 import AutoAwesomeOutlined from "@mui/icons-material/AutoAwesomeOutlined";
 import PersonOutline from "@mui/icons-material/PersonOutlineOutlined";
-import { Skeleton } from "boneyard-js/react";
+import CvCatalogLoading from "../../components/CvCatalogLoading";
 import { useTranslation } from "react-i18next";
 import { sileo } from "sileo";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
@@ -144,7 +144,7 @@ function DemoProfileList() {
           {t("core:retry")}
         </Button>}>{t(readError)}</Alert>
       )}
-      {profiles.isLoading && <Skeleton loading name="demo-cv-profiles"><Paper variant="outlined" sx={{ height: 168 }} /></Skeleton>}
+      {profiles.isLoading && <CvCatalogLoading list="profiles" />}
       {profiles.data && profiles.isFetching && <LinearProgress aria-label={t("updating_profiles")} />}
       {profiles.data && count === 0 && !profiles.isError &&
         <ProfileNotice variant="outlined">

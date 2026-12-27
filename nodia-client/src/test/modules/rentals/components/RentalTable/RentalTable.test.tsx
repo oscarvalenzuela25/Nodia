@@ -22,6 +22,18 @@ const props = () => ({
 });
 describe("RentalTable", () => {
   beforeEach(() => vi.clearAllMocks());
+  it("shows noninteractive panel placeholders before the first response", () => {
+    const p = props();
+    const busy = { ...p.query, isLoading: true, isFetching: true };
+    const view = render(<RentalTable {...p} rows={[]} query={busy} onCreate={vi.fn()} />);
+    const table = screen.getByTestId("table-skeleton");
+    const footer = screen.getByRole("combobox");
+    expect(table).not.toContainElement(footer);
+    expect(screen.getByRole("button", { name: i18n.t("rental:create") })).toBeDisabled();
+    view.rerender(<RentalTable {...p} rows={[]} query={busy} renderCardRow={() => null} />);
+    expect(screen.getByTestId("record-card-skeleton")).toHaveAttribute("aria-hidden", "true");
+    expect(screen.queryByTestId("table-skeleton")).not.toBeInTheDocument();
+  });
   it("retains paginated cards and disables their actions during background fetching", () => {
     const p = props();
     render(

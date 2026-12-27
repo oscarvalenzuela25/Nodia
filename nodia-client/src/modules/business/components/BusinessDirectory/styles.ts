@@ -3,6 +3,7 @@ import { styled } from "@mui/material/styles";
 import { Link } from "react-router";
 import { CatalogSurface } from "../../../generalSettings/catalogStyles";
 import BusinessPagination from "../BusinessPagination";
+import { contentPanel } from "../../../../theme/contentPanel";
 
 export const DirectorySurface = styled(CatalogSurface)(({ theme }) => ({
   display: "grid",
@@ -58,12 +59,10 @@ export const DirectoryCard = styled("article")(({ theme }) => ({
   position: "relative",
   display: "flex",
   flexDirection: "column",
-  minWidth: 0,
+  ...contentPanel(theme),
   gap: theme.spacing(1),
   padding: theme.spacing(1.5, 2),
-  borderBlockStart: "1px solid var(--catalog-rule)",
-  backgroundColor: theme.palette.background.paper,
-  "&:focus-within": { borderBlockStartColor: theme.palette.primary.main },
+  "&:focus-within": { borderColor: theme.palette.primary.main },
 }));
 
 export const DirectoryCardHeader = styled(Box)(({ theme }) => ({

@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { Alert, Box, Button, FormControlLabel, Switch, Typography } from "@mui/material";
+import { Alert, Button, FormControlLabel, Skeleton as MuiSkeleton, Switch, Typography } from "@mui/material";
 import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
 import useAuthStore, { hasValidatedSession } from "../../../../store/authStore";
@@ -23,7 +23,7 @@ function PreferenceControl({ actor, businessId }: { actor: NotificationActor; bu
         </Alert>
       ) : (
         <>
-          <Skeleton loading={query.isLoading} fallback={<Box aria-hidden="true" sx={{ height: 24, width: "75%", borderRadius: 1, bgcolor: "action.hover" }} />}>
+          <Skeleton loading={query.isLoading} fallback={<MuiSkeleton aria-hidden="true" variant="text" width="75%" height={24} />}>
             <Typography id={descriptionId} color="text.secondary" variant="body2">
               {t("notifications:business_help")}
             </Typography>

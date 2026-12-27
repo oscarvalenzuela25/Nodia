@@ -1,5 +1,6 @@
 import { alpha, styled, type CSSObject, type Theme } from "@mui/material/styles";
 import { clientEditorialTypography } from "../../../../theme/editorialTypography";
+import { contentPanel } from "../../../../theme/contentPanel";
 
 export const Page = styled("section")(({ theme }) => ({
   ...clientEditorialTypography,
@@ -96,12 +97,11 @@ export const DrawerHistory = styled(ScrollArea)(({ theme }) => ({
   padding: theme.spacing(1, 2, 2),
 }));
 export const History = styled(ScrollArea)(({ theme }) => ({
+  ...contentPanel(theme),
   width: 244,
-  boxSizing: "border-box",
   flexShrink: 0,
-  borderInlineEnd: `1px solid ${theme.palette.divider}`,
-  padding: theme.spacing(0.5, 1.5, 1.5, 0),
-  "&[data-collapsed=true]": { width: 56, padding: theme.spacing(0.5, 1.5, 1.5, 0) },
+  padding: theme.spacing(1),
+  "&[data-collapsed=true]": { width: 56, padding: theme.spacing(1, 0.5) },
 }));
 export const Chat = styled("div")(({ theme }) => ({
   position: "relative",

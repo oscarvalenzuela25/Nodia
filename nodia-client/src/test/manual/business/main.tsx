@@ -192,7 +192,7 @@ const detailReceipts = new Map<string, { request_key: string; status: "committed
 } }>();
 const absoluteImageUrl = (url: string) => new URL(url, window.location.origin).href;
 mainInstance.defaults.adapter = async (request) => {
-  await new Promise<void>((resolve) => setTimeout(resolve, 150));
+  await new Promise<void>((resolve) => setTimeout(resolve, params.get("slow") === "1" ? 4500 : 150));
   const url = request.url ?? "",
     q = request.params?.q ?? {};
   const response = (data: unknown, status = 200) => ({

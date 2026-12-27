@@ -16,7 +16,9 @@ import { useAuthorizationContext } from "../../../../../services/authorizationSe
 
 const useHome = () => {
   const { t, i18n } = useTranslation(["home", "core"]);
-  const { data, isError, error, errorUpdatedAt, refetch, isLoading, isFetching } = useAuthorizationContext();
+  const { data, isError, error, errorUpdatedAt, refetch, isLoading, isFetching } = useAuthorizationContext({
+    refreshOnEntry: true,
+  });
   const userModules = useVisibleModulesFromContext(data);
   const currentLang = i18n.language || "es";
   const hasError = isError || (!data && isFetching && errorUpdatedAt > 0);

@@ -151,4 +151,26 @@ describe("Demo business directory", () => {
     expect(gate).toHaveAttribute("href", "/login");
     expect(screen.queryByTestId("invoice-file-input")).not.toBeInTheDocument();
   });
+
+  it("links to sign-in from the square invoice OCR panel in the business demo", async () => {
+    await import("../../../../../modules/business/pages/BusinessDetail/components/InvoicesTab");
+    vi.mocked(readDemoBusinessSummary).mockResolvedValueOnce(business);
+    ({ unmount } = render(
+      <MemoryRouter initialEntries={[`/business/demo-${business.id}?section=invoices`]}>
+        <QueryClientProvider client={client}>
+          <Routes>
+            <Route path="/business/:id" element={
+              <DemoBusinessPage loginState={{ demoReturnPath: "/business" }} />
+            } />
+          </Routes>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    ));
+
+    const gate = await screen.findByRole("link", { name: "Iniciar sesión",
+      description: "El reconocimiento de facturas con IA requiere iniciar sesión." });
+    expect(gate).toHaveAttribute("href", "/login");
+    expect(getComputedStyle(gate.closest(".MuiPaper-root")!).borderRadius).toBe("0px");
+    expect(getComputedStyle(gate).borderRadius).toBe("0px");
+  });
 });

@@ -6,7 +6,7 @@ import PersonOutline from "@mui/icons-material/PersonOutlineOutlined";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
-import { Skeleton } from "boneyard-js/react";
+import CvCatalogLoading from "../../components/CvCatalogLoading";
 import { isAxiosError } from "axios";
 import { useTranslation } from "react-i18next";
 import BaseModal from "../../../../components/BaseModal";
@@ -198,7 +198,7 @@ function NodiaCvWorkspace({ onDenial }: { onDenial: () => void }) {
                 disabled={busy} sx={actionSx}>{t("new_profile")}</Button>
             </CvProfilesHeadingRow>
             <QueryErrorAlert isError={profiles.isError} isFetching={profiles.isFetching} onRetry={profiles.refetch} retryVariant="outlined" />
-            {loading && <Skeleton loading name="nodia-cv-profiles"><Paper variant="outlined" sx={{ height: 168 }} /></Skeleton>}
+            {loading && <CvCatalogLoading list="profiles" />}
             {profileData && profiles.isFetching && <LinearProgress aria-label={t("updating_profiles")} />}
             {profileData && !profileData.total && !profiles.isError && (
               <Stack component={Paper} variant="outlined" spacing={1} sx={emptyPanel}>

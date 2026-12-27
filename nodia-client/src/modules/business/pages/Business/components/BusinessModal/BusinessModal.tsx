@@ -127,20 +127,6 @@ const BusinessModalInner: FC<BusinessModalProps> = ({
       actions={modalActions}
     >
       <FormContainer id={formId} onSubmit={handleSubmit} aria-busy={isSaving}>
-        {editActivity && <SwitchWrapper>
-          <StyledFormControlLabel
-            control={
-              <StyledSwitch
-                checked={isActive}
-                onChange={(e) => setIsActive(e.target.checked)}
-                disabled={isSaving}
-              />
-            }
-            label={t("business:active_label")}
-            labelPlacement="start"
-          />
-        </SwitchWrapper>}
-
         <TextInput
           id="business-name"
           name="name"
@@ -164,6 +150,20 @@ const BusinessModalInner: FC<BusinessModalProps> = ({
           rows={3}
           disabled={isSaving}
         />
+
+        {editActivity && <SwitchWrapper>
+          <StyledFormControlLabel
+            control={
+              <StyledSwitch
+                checked={isActive}
+                onChange={(e) => setIsActive(e.target.checked)}
+                disabled={isSaving}
+              />
+            }
+            label={t("business:active_label")}
+            labelPlacement="start"
+          />
+        </SwitchWrapper>}
       </FormContainer>
     </BaseModal>
   );

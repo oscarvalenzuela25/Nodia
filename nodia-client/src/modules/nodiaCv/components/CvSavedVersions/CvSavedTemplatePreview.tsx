@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Alert, Box, Button, LinearProgress, Paper, Stack, ToggleButton, Typography } from "@mui/material";
+import { Alert, Box, Button, LinearProgress, Stack, ToggleButton, Typography } from "@mui/material";
 import { useQuery } from "@tanstack/react-query";
-import { Skeleton } from "boneyard-js/react";
+import CvDocumentLoading from "../CvDocumentLoading";
 import { useTranslation } from "react-i18next";
 import { cvPdfTemplateSchema } from "../../infrastructure/generationSchema";
 import type { CvPdfDescription, CvPdfTemplate, CvVerifiedBytes } from "../../infrastructure/pdfVersions";
@@ -56,7 +56,7 @@ export default function CvSavedTemplatePreview({
       {preview.isLoading && (
         <Stack spacing={1} aria-busy="true">
           <Typography variant="body2" color="text.secondary" role="status">{t("version_preview_loading")}</Typography>
-          <Skeleton loading name="nodia-cv-saved-preview"><Paper variant="outlined" sx={{ height: 168 }} /></Skeleton>
+          <CvDocumentLoading minHeight={168} framed />
         </Stack>
       )}
       {preview.isError && (

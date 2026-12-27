@@ -139,6 +139,11 @@ visual abarca también las tablas Markdown de NodiaAI. Los controles conservan
 sus operaciones y significado, por lo que el contexto funcional mantiene su
 alcance.
 
+La [carga inicial y los paneles de Client](../../../../../nodia-client/StyleDesign.md#paneles-y-carga-inicial)
+comparten los tonos y la distribución que tienen los datos al mostrarse.
+El cambio de presentación conserva los conceptos y las operaciones del
+contexto funcional.
+
 | Revisión | Cambio y fuentes | Impacto |
 | --- | --- | --- |
 | 20 | [Listas de Market y Checklist](../../../../evidence/nodia-client-editorial-market-lists-20261225.md) | Presentación del catálogo, editor, Checklist, estados y copiado, con recuperación de foco. Persistencia, marcas compartidas, revisiones y alcance autenticado de las consultas de NodiaAI conservan sus contratos. |

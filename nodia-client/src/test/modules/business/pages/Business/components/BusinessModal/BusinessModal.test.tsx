@@ -11,7 +11,12 @@ describe("BusinessModal optional description", () => {
     render(<BusinessModal open onClose={vi.fn()} onSubmit={onSubmit} />);
     const save = screen.getByRole("button", { name: "Guardar" });
     expect(save).toBeDisabled();
-    await user.type(screen.getByLabelText(/Nombre del negocio/), "  Nuevo negocio  ");
+    const name = screen.getByLabelText(/Nombre del negocio/);
+    const description = screen.getByLabelText("Descripción");
+    const activity = screen.getByRole("switch", { name: "Activo" });
+    expect(name.compareDocumentPosition(description) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(description.compareDocumentPosition(activity) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.type(name, "  Nuevo negocio  ");
     await user.click(save);
     expect(onSubmit).toHaveBeenCalledWith({ name: "Nuevo negocio", is_active: true, translates: [] });
   });
@@ -52,7 +57,7 @@ describe("BusinessModal optional description", () => {
       onSubmit={onSubmit}
     />);
 
-    expect(screen.queryByRole("checkbox", { name: "Activo" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Activo" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Guardar" }));
     expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ id: "biz-1", is_active: false }));
   });

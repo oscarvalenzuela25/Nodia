@@ -10,6 +10,8 @@ export const queryClient = new QueryClient({
     // An offline submit must fail now instead of being queued and sent on reconnect.
     mutations: { networkMode: "always", retry: false },
     queries: {
+      // Route reads revalidate on mount while cached data stays available.
+      staleTime: 0,
       refetchOnMount: true,
       refetchOnWindowFocus: false,
       retry: false,

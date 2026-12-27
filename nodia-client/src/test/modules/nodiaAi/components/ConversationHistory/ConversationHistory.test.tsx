@@ -25,6 +25,9 @@ describe("Conversation history organization", () => {
     view.rerender(<ConversationHistory {...input} items={[]} loading filters={{ ...input.filters, search: "factura" }} />);
     expect(screen.queryByText("No hay conversaciones que coincidan con esta búsqueda o estos filtros.")).not.toBeInTheDocument();
     expect(screen.queryByText(/Todavía no tienes conversaciones/)).not.toBeInTheDocument();
+    const loading = view.container.querySelector('ul[aria-hidden="true"]');
+    expect(loading?.children).toHaveLength(3);
+    expect(loading?.querySelector("button")).toBeNull();
   });
   it("exposes folded filters and resets all four criteria by keyboard without changing conversation selection, returning focus to search", async () => {
     const user = userEvent.setup(), input = props();

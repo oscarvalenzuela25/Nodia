@@ -1,6 +1,7 @@
 import { styled } from "@mui/material/styles";
 import { Box, Paper, Stack } from "@mui/material";
 import { CatalogSurface } from "../../../generalSettings/catalogStyles";
+import { contentPanel } from "../../../../theme/contentPanel";
 
 export const BusinessToolbar = styled(Stack)(({ theme }) => ({
   gap: theme.spacing(2),
@@ -26,6 +27,7 @@ export const BusinessNotice = styled(Paper)(({ theme }) => ({
   padding: theme.spacing(3),
   textAlign: "center",
   borderRadius: theme.spacing(2),
+  ...(theme.editorial ? contentPanel(theme) : {}),
 }));
 
 export const DemoDetailSurface = styled(CatalogSurface)(({ theme }) => ({
@@ -70,9 +72,8 @@ export const DemoOverviewColumns = styled(Box)(({ theme }) => ({
 export const DemoOverviewSection = styled("section")(({ theme }) => ({
   display: "grid",
   gap: theme.spacing(1.5),
-  minWidth: 0,
-  borderBlockStart: "1px solid var(--catalog-rule)",
-  paddingBlockStart: theme.spacing(1.5),
+  ...contentPanel(theme),
+  padding: theme.spacing(1.5, 2),
   "& h2": {
     margin: 0,
     fontFamily: "var(--nodia-editorial-display)",
@@ -98,6 +99,15 @@ export const DemoOverviewStats = styled("dl")(({ theme }) => ({
   },
   "& dt": { overflowWrap: "anywhere" },
   "& dd": { margin: 0, fontWeight: 600, fontVariantNumeric: "tabular-nums", textAlign: "end" },
+  "&[data-summary-counts]": {
+    gap: theme.spacing(3, 2),
+    "& > div": {
+      ...contentPanel(theme),
+      minHeight: "3.25rem",
+      padding: theme.spacing(1.5, 2),
+      alignItems: "center",
+    },
+  },
   "@container demo-business-overview (min-width: 38rem)": {
     "&[data-summary-counts]": { gridTemplateColumns: "repeat(3, minmax(0, 1fr))" },
   },

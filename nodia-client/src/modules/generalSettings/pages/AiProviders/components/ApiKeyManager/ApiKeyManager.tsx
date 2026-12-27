@@ -11,6 +11,7 @@ import {
 import { useTheme } from "@mui/material/styles";
 import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import { Skeleton } from "boneyard-js/react";
+import CatalogLoading from "../../../../CatalogLoading";
 import { sileo } from "sileo";
 import BaseModal from "../../../../../../components/BaseModal";
 import { ConfirmDialog } from "../../../../../../components/ConfirmDialog";
@@ -262,9 +263,8 @@ export default function ApiKeyManager({ providerId, disabled = false }: { provid
           />
         )}
         {(!query.isError || rows.length > 0) && (
-          <Skeleton loading={query.isLoading} name="ai-api-keys">
-            {query.isLoading && !query.data ? <Box sx={{ minHeight: 144 }} />
-              : rows.length === 0 ? (
+          <Skeleton loading={query.isLoading} fallback={<CatalogLoading mobile={isMobile} columns={5} />}>
+            {rows.length === 0 ? (
                 <EmptyBox><Typography color="text.secondary">{t("ai_providers:api_keys.empty")}</Typography></EmptyBox>
               ) : isMobile ? (
                 rows.map(key => (

@@ -12,7 +12,7 @@ import DateInput from "../../../../../../components/inputs/DateInput";
 import Filter from "../../../../../../components/Filter";
 import FilterChips from "../../../../../../components/Filter/components/FilterChips";
 import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
-import { TableSkeleton } from "../../../../../../components/skeletons";
+import { RecordCardSkeleton, TableSkeleton } from "../../../../../../components/skeletons";
 import BusinessPagination from "../../../../components/BusinessPagination";
 import { getSales } from "../../../../infrastructure/salesServices";
 import { demoSaleQueryOptions, notifySaleError, useDemoSalePort } from "../../../../infrastructure/demoSalePort";
@@ -187,7 +187,7 @@ function ScopedSalesRecords({ businessId, onOpen, actorId, sessionVersion, enabl
     </Box>}
     <RecordsPanel>
       {query.isFetching && !query.isLoading && <LinearProgress sx={{ position: "absolute", top: 0, left: 0, right: 0, height: 2 }} />}
-      <Skeleton loading={query.isLoading} fallback={mobile ? undefined : <TableSkeleton columns={columns} rows={6} paperSx={{ border: 0, borderRadius: 0, boxShadow: "none" }} />}>
+      <Skeleton loading={query.isLoading} fallback={mobile ? <RecordCardSkeleton /> : <TableSkeleton columns={columns} rows={6} paperSx={{ border: 0, borderRadius: 0, boxShadow: "none" }} />}>
         {mobile ? <Box sx={{ minWidth: 0 }}>
           {rows.map(({ sale, triggerId, date, payment, amount }) => (
             <MobileRecordCard key={triggerId} title={date} accessibleTitle={`${date} · ${payment}`} status={status(sale.status)} disabled={busy}
@@ -197,7 +197,6 @@ function ScopedSalesRecords({ businessId, onOpen, actorId, sessionVersion, enabl
               sx={{ "& .MuiButton-root": { bgcolor: "transparent", borderRadius: 0, border: "1px solid", borderColor: "divider" } }} />
           ))}
           {!query.isLoading && !query.isError && rows.length === 0 && <Alert severity="info">{t("business:pos.sales_empty")}</Alert>}
-          {query.isLoading && rows.length === 0 && Array.from({ length: 3 }, (_, index) => <Box key={index} sx={{ minHeight: 180 }} />)}
         </Box> : <RecordsScroll tabIndex={0} role="region" aria-label={t("business:pos.sales_results")}>
           <Table sx={{ minWidth: 650 }} aria-label={recordsLabel}><TableHead><TableRow>
           {columns.map((column, index) => <TableCell key={column.header} scope="col" align={column.align} data-sale-actions={index === columns.length - 1 || undefined}>{column.header}</TableCell>)}

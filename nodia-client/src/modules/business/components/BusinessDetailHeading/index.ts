@@ -1,1 +1,2 @@
-export { default, BusinessDetailDisclosure } from "./BusinessDetailHeading";
+export { default, BusinessDetailDisclosure, BusinessDetailHeaderSkeleton } from "./BusinessDetailHeading";
+export { BusinessDetailHeaderSurface } from "./styles";

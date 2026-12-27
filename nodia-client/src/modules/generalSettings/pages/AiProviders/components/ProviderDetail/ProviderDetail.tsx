@@ -5,6 +5,7 @@ import {
   notifyHttpError,
 } from "../../../../../../config/httpFeedback";
 import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
+import { RecordCardSkeleton } from "../../../../../../components/skeletons";
 import { ConfirmDialog } from "../../../../../../components/ConfirmDialog/ConfirmDialog";
 import type { FC } from "react";
 import { useState, useMemo, useRef, useEffect, useId } from "react";
@@ -933,11 +934,12 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
       {isSoftLoading && <LinearProgress sx={{ height: 2, borderRadius: 1 }} />}
 
       {isInitialLoading ? (
-        <Skeleton loading name="ai-provider-detail">
+        <Skeleton loading fallback={(
           <DetailPanel>
             <PanelTitle>{t("ai_providers:detail.models_title")}</PanelTitle>
+            <RecordCardSkeleton rows={1} />
           </DetailPanel>
-        </Skeleton>
+        )}>{null}</Skeleton>
       ) : availableTabs.length === 0 ? (
         <DetailPanel>
           <EmptyModesBox>
@@ -1589,13 +1591,11 @@ const ProviderDetail: FC<ProviderDetailProps> = ({
 
           {/* SUBPANEL: API KEY */}
           {activeTab === "api_key" && currentDbProvider && (
-            <DetailPanel>
-              <ApiKeyManager
-                key={currentDbProvider.id}
-                providerId={currentDbProvider.id}
-                disabled={isBusy}
-              />
-            </DetailPanel>
+            <ApiKeyManager
+              key={currentDbProvider.id}
+              providerId={currentDbProvider.id}
+              disabled={isBusy}
+            />
           )}
           {providerActive && activeTab === "agentic" && providerKey !== "openai" && (
             <DetailPanel>

@@ -9,13 +9,13 @@ import useLogin from "./hooks/useLogin";
 import useThemeType from "../../../../hooks/useThemeType";
 import {
   ActionButton,
-  ContentWrapper,
   Description,
   Page,
   Title,
 } from "../../../../layouts/PublicLayout/editorialStyles";
 import {
   LogoTitle,
+  LoginPanel,
   BackButton,
   GoogleSignInContainer,
   SignInProgress,
@@ -33,7 +33,7 @@ const Login = () => {
 
   return (
     <Page>
-      <ContentWrapper>
+      <LoginPanel>
         <LogoTitle>Nodia</LogoTitle>
         <Title>{t("auth:login_title")}</Title>
         <Description>{t("auth:login_description")}</Description>
@@ -91,7 +91,7 @@ const Login = () => {
         >
           {t("auth:back_to_home")}
         </BackButton>
-      </ContentWrapper>
+      </LoginPanel>
     </Page>
   );
 };

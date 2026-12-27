@@ -2131,6 +2131,7 @@
   "provider_name_min": "Name must be at least 2 characters",
   "provider_id": "ID",
   "provider_tax": "Tax (%)",
+  "provider_tax_help_label": "Tax help",
   "provider_tax_helper": "Tax or VAT percentage applicable to this provider (default 19%).",
   "provider_visit_alarm_time_label": "Visit reminder time",
   "provider_visit_alarm_time_help": "Optional. Santiago time for all of this provider's contacts. If blank, the reminder is scheduled 30 minutes before the visit, or at 09:00 for day-only visits. If the set time is at or after the start, the reminder is scheduled 30 minutes before that visit.",

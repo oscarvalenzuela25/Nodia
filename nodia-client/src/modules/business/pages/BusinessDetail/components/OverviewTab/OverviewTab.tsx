@@ -7,7 +7,7 @@ import StorefrontOutlined from "@mui/icons-material/StorefrontOutlined";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import { Skeleton } from "boneyard-js/react";
 import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
-import { KpiCardSkeleton } from "../../../../../../components/skeletons";
+import { IndicatorSkeleton, KeyProvidersSkeleton } from "./OverviewLoading";
 import { cashToday } from "../../../../infrastructure/cashValues";
 import { useInvoices, useProductAvailability, useProducts, useProviders } from "../../../../infrastructure/useServices";
 import type { InvoiceEntity } from "../../../../infrastructure/types";
@@ -15,7 +15,7 @@ import { ScrollablePanelContent } from "../../styles";
 import CashMonthlyCards from "./CashMonthlyCards";
 import RecentInvoices from "./RecentInvoices";
 import { formatOverviewMonth, isOverviewScopeError, overviewLocale } from "./overviewValues";
-import { Indicator, IndicatorValue, OverviewCaption, OverviewHeader, OverviewHeading, OverviewPanel } from "./styles";
+import { Indicator, IndicatorValue, OverviewCaption, OverviewCard, OverviewHeader, OverviewHeading } from "./styles";
 
 interface Props {
   businessId: string;
@@ -115,7 +115,7 @@ export const OverviewTab: FC<Props> = ({
       <Grid container rowSpacing={3} columnSpacing={2} sx={{ minWidth: 0 }}>
         {/* KPI 1: Catálogo de Productos */}
         <Grid size={{ xs: 12, md: 6 }}>
-          <Skeleton loading={products.isLoading} fallback={<KpiCardSkeleton />}>
+          <Skeleton loading={products.isLoading} fallback={<IndicatorSkeleton />}>
             <Indicator>
               <OverviewHeader>
                 <OverviewHeading>{t("business:kpi_products_label")}</OverviewHeading>
@@ -153,7 +153,7 @@ export const OverviewTab: FC<Props> = ({
 
         {/* Commercial performance beside the product catalog */}
         <Grid size={{ xs: 12, md: 6 }}>
-          <Skeleton loading={invoices.isLoading} fallback={<KpiCardSkeleton />}>
+          <Skeleton loading={invoices.isLoading} fallback={<IndicatorSkeleton />}>
             <Indicator>
               <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600, letterSpacing: "0.045em" }}>
                 {t("business:kpi_invoices_title")}
@@ -194,7 +194,7 @@ export const OverviewTab: FC<Props> = ({
 
         {/* Registered providers beside key providers */}
         <Grid size={{ xs: 12, md: 5 }}>
-          <Skeleton loading={providers.isLoading} fallback={<KpiCardSkeleton />}>
+          <Skeleton loading={providers.isLoading} fallback={<IndicatorSkeleton />}>
             <Indicator>
               <OverviewHeader>
                 <OverviewHeading>{t("business:kpi_providers_label")}</OverviewHeading>
@@ -221,8 +221,8 @@ export const OverviewTab: FC<Props> = ({
 
         {/* Key Providers Widget */}
         <Grid size={{ xs: 12, md: 7 }}>
-          <Skeleton loading={providers.isLoading} fallback={<KpiCardSkeleton />}>
-            <OverviewPanel aria-labelledby="overview-key-providers" aria-busy={providers.isFetching}>
+          <Skeleton loading={providers.isLoading} fallback={<KeyProvidersSkeleton />}>
+            <OverviewCard aria-labelledby="overview-key-providers" aria-busy={providers.isFetching}>
               <OverviewHeading id="overview-key-providers">{t("business:key_providers_title")}</OverviewHeading>
               <OverviewCaption data-testid="key-providers-explanation">{t("business:pos.providers_explanation")}</OverviewCaption>
               {activeProviders.length > 0 ? (
@@ -237,7 +237,7 @@ export const OverviewTab: FC<Props> = ({
                   ))}
                 </ScrollablePanelContent>
               ) : providersComplete && <OverviewCaption>{t("business:no_active_providers")}</OverviewCaption>}
-            </OverviewPanel>
+            </OverviewCard>
           </Skeleton>
         </Grid>
 

@@ -128,6 +128,14 @@ describe("ProvidersTab Component", () => {
     });
   });
 
+  it("places the activity filter before the search in the reading order", async () => {
+    renderWithClient(<ProvidersTab businessId="biz-123" />);
+    await screen.findByText("Lácteos del Sur");
+    const filter = screen.getByRole("button", { name: "Abrir filtros" });
+    const search = screen.getByRole("textbox", { name: "Buscar proveedores por nombre o ID..." });
+    expect(filter.compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it.each([
     ["Inactivo", false],
     ["Todos", undefined],

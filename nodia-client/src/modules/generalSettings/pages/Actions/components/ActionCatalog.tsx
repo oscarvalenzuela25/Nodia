@@ -21,6 +21,7 @@ import DeleteOutlinedIcon from "@mui/icons-material/DeleteOutlined";
 import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { Skeleton } from "boneyard-js/react";
+import CatalogLoading from "../../../CatalogLoading";
 import { useTranslation } from "react-i18next";
 import MobileRecordCard from "../../../../../components/MobileRecordCard/MobileRecordCard";
 import { CatalogTablePanel, CatalogTableScroll } from "../../../catalogStyles";
@@ -131,7 +132,7 @@ export default function ActionCatalog<T>({
           {errorMessage}
         </Alert>
       )}
-      <Skeleton loading={loading} name={scope + "-actions-table"}>
+      <Skeleton loading={loading} fallback={<CatalogLoading mobile={mobile} columns={6} minTableWidth={800} />}>
         {rows.length === 0 ? (
           errorMessage === undefined && (
             <Box sx={{ px: { sm: 2 }, py: 3, minHeight: 152 }}>

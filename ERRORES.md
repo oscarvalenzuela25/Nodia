@@ -764,6 +764,120 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
   contenedor renderizados como `Paper` en `MUIProvider.test.tsx`.
   [CORE-09](docs/QA/Core.md#casos) coteja el paginador con las filas.
 
+## CLIENT-UI-30 · La carga inicial mostraba la composición anterior
+
+- **Detectado en Client sobre `722580aa5`.** En Negocios, los fallbacks
+  compartidos declaraban radios de 12, 14 y 16 px. La cabecera de carga
+  tenía sombra, un avatar de 54 px y dos huesos de botones. El directorio
+  calculaba columnas por viewport en la carga y por ancho disponible
+  en los resultados.
+- **Causa verificada.** Los fallbacks de Negocios mantenían estilos y
+  distribución propios. En catálogos Core, Boneyard recibía el vacío con
+  su acción como hijo durante la primera carga. En Reservas y Finanzas,
+  rectángulos genéricos sustituían tablas o tarjetas. Perfiles y versiones
+  de CV usaban un `Paper` vacío de 168 px en escritorio y móvil.
+- **Corrección.** Compartir superficie y retícula entre los resultados y
+  su fallback. Los catálogos usan una tabla compacta o tarjetas de carga
+  según el ancho. Los controles superiores conservan su sitio y quedan
+  inhabilitados cuando dependen de la consulta.
+- **Verificación.** Con respuesta retenida en Chromium, el directorio
+  de Negocios conservó fondo, borde y ancho a 1440 px en oscuro y 390 px
+  en claro. Durante una reconsulta mantuvo las tarjetas visibles.
+  Productos mostró tabla o tarjetas según el ancho y mantuvo el pie
+  fuera del carril desplazable.
+- **Prevención.** Cotejar carga inicial y contenido con el mismo tamaño
+  y preset. Probar la reconsulta con datos previos.
+  [CORE-10](docs/QA/Core.md#casos).
+
+## CLIENT-UI-31 · Inicio podía mostrar descripciones desactualizadas al volver
+
+- **Detectado en Client sobre `722580aa5`.** Con el catálogo en caché y
+  una descripción cambiada desde otro navegador, Inicio conservaba la
+  versión anterior. La prueba de navegación reprodujo el dato anterior
+  y falló con `expected "vi.fn()" to be called 1 times, but got 0 times`.
+- **Causa verificada.** La consulta compartida del catálogo de autorización
+  desactivaba `refetchOnMount`. La invalidación al guardar un módulo sólo
+  llega a la caché del cliente que hizo el cambio. La API envía
+  `Cache-Control: no-store`. Las lecturas principales de tienda y categorías
+  de Ecommerce también reutilizaban una caché reciente de 30 segundos.
+- **Corrección.** Inicio solicita el catálogo en cada montaje desde su
+  propio observador. Tienda y categorías de Ecommerce revalidan al montar
+  sus vistas. Las consultas de ruta conservan los datos previos durante
+  la actualización.
+- **Verificación.** La prueba de Inicio comprueba una lectura por entrada,
+  datos previos visibles mientras llega la respuesta y la descripción
+  nueva al volver por el historial. La de Ecommerce comprueba la tienda
+  y categorías actualizadas al volver antes de vencer la caché.
+  En el entorno local aislado con Client y Server sobre `722580aa5`
+  y los cambios de Client, Edge guardó las dos descripciones de Usuarios
+  (`PUT /api/v1/module/3`, 200). El navegador de GPT volvió desde Roles
+  antes de cinco minutos y cargó el catálogo actualizado con
+  `GET /api/v1/authorization/context` (200). La restauración de ambas
+  descripciones también se reflejó al volver por el historial.
+- **Prevención.** Verificar las consultas principales con datos recientes
+  al volver a la ruta. [CORE-11](docs/QA/Core.md#casos).
+
+## CLIENT-UI-32 · Ajustes de paneles y estados en Login, Negocios y Teacher
+
+- **Detectado en la revisión local de Client.** Login mostraba sólo un
+  divisor superior. Nuevo Negocio situaba Activo antes del nombre. En
+  Negocios demo, Catálogo de Productos, Proveedores y Listas aparecían
+  como renglones. El aviso de acceso de Facturas tenía esquinas redondeadas.
+  En Punto de venta el medio seleccionado siempre usaba el mismo acento.
+- **Causa verificada.** Login reutilizaba la columna de páginas públicas
+  sin la superficie de panel. `BusinessModal` montaba el switch antes de
+  los campos de texto. `DemoOverviewStats` daba sólo un divisor superior
+  a cada métrica. `BusinessNotice` fijaba un radio propio. El estilo
+  editorial de `MethodButton` escogía `palette.primary` para todo medio
+  y omitía el fondo y el borde semánticos del estado sin seleccionar.
+  En ambos modos editoriales, la prueba de los tres fondos distintos
+  falló con `AssertionError: expected 1 to be 3`.
+- **Teacher.** La vista previa de Mis planes conservaba radios en su
+  marco exterior y en la superficie interior. `DemoRoutePreview` fijaba
+  esos radios en sus estilos compartidos. El fallback de Calendario
+  usaba la variante de página de `RouteLoader`, alineada al inicio y en fila.
+- **Corrección.** Login, las tres métricas del Resumen demo y el aviso
+  de Facturas adoptan el panel actual. Activo queda debajo de Descripción.
+  El POS recupera los tonos de su paleta por medio de pago. Teacher
+  aplica paneles rectos en Mis planes y centra el spinner y el mensaje
+  en columna durante la entrada a Calendario.
+- **Verificación.** Edge en demo local a 1573 × 909 en oscuro y 390 × 844
+  en claro. Se comprobaron el marco de Login y Facturas, el orden de
+  alta y edición, las tres métricas alineadas o apiladas y los colores
+  distintos al elegir cada pago. Con el import de Calendario retenido,
+  el grupo de carga quedó centrado en ambos ejes y dio paso al calendario.
+  Pasaron las pruebas focalizadas de los flujos, ESLint y el build.
+- **Prevención.** Comprobar los estados de carga y acceso restringido
+  además de los datos visibles. En controles que identifican métodos,
+  probar el contraste y la selección con el tema editorial activo.
+
+## CLIENT-UI-33 · Buscador y ayuda de Impuesto en Proveedores
+
+- **Detectado en el QA local.** Al escribir en la búsqueda aparecía
+  un contorno blanco dentro del buscador. Filtro y búsqueda quedaban
+  en la misma fila y el campo ocupaba el ancho sobrante. La explicación
+  de Impuesto aparecía debajo del campo y alargaba la primera fila.
+  Al llegar a Proveedores desde Productos en Edge, el contorno computó
+  `2px solid rgb(255, 255, 255)`. La prueba de orden del filtro falló
+  con `AssertionError: expected +0 to be truthy`.
+- **Causa verificada.** La regla `:focus-visible` de `CatalogSurface`
+  aplicaba el contorno de sistema al input nativo de `InputSearch`,
+  además del subrayado de foco de MUI. El buscador crecía con flex y
+  el filtro se montaba después dentro de esa barra. `ProviderModal`
+  enviaba la ayuda de Impuesto como `helperText` en el estado válido.
+- **Corrección.** El filtro va antes que la búsqueda y ocupa una fila
+  propia. La búsqueda usa el ancho de 20 rem de los catálogos en
+  escritorio y el ancho disponible en móvil. `InputSearch` estándar
+  muestra el foco en el subrayado, con color de sistema en modo de
+  contraste forzado. Impuesto abre su ayuda desde un icono junto a
+  la etiqueta y mantiene los errores de validación bajo el campo.
+- **Verificación.** En Edge, desde Productos, la búsqueda conservó
+  subrayado de 2 px y quedó debajo del filtro. Midió 320 px en un
+  viewport de 1573 px y 358 px en uno de 390 px, sin desborde.
+  En Editar Proveedor, Tab y clic abrieron la ayuda. Escape cerró
+  el tooltip y conservó el diálogo. El valor 101 mostró el error
+  del impuesto. Pasaron 49 pruebas focalizadas, ESLint y compilación.
+
 ## REL-012 · La prueba de LinkedIn asumía un prefijo de API fijo
 
 - **Detectado el 2026-12-18.** La CI de producción V1 en `3f55e6d7f`

@@ -3,10 +3,12 @@ import { Alert, AlertTitle, Box, Button, LinearProgress, Typography } from "@mui
 import AddCircleOutlinedIcon from "@mui/icons-material/AddCircleOutlined";
 import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
+import CatalogLoading from "../../../CatalogLoading";
 import { CatalogPagination, CatalogTablePanel } from "../../../catalogStyles";
 
 type Props = {
   scope: "module" | "group";
+  mobile: boolean;
   children: ReactNode;
   count: number;
   total?: number;
@@ -25,7 +27,7 @@ type Props = {
 };
 
 export default function ModuleCatalogResults({
-  scope, children, count, total, page, pageSize, pageSizes, loading, fetching,
+  scope, mobile, children, count, total, page, pageSize, pageSizes, loading, fetching,
   disabled, ordering, error, onRetry, onCreate, onPage, onPageSize,
 }: Props) {
   const { t } = useTranslation(["modules", "core"]);
@@ -45,7 +47,7 @@ export default function ModuleCatalogResults({
           {error}
         </Alert>
       )}
-      <Skeleton loading={loading} name={`${scope}-catalog`}>
+      <Skeleton loading={loading} fallback={<CatalogLoading mobile={mobile} columns={scope === "group" ? 6 : 7} />}>
         {count > 0 ? children : error === undefined && (
           <Box sx={{ px: { sm: 2 }, py: 3, minHeight: 144 }}>
             <Typography component="p" variant="h6">{t(`${empty}.title`)}</Typography>

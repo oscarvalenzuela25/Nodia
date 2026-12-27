@@ -10,7 +10,7 @@ import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
 import MobileRecordCard from "../../../../../../components/MobileRecordCard";
 import type { MobileCardAction } from "../../../../../../components/MobileRecordCard/MobileRecordCard";
-import { TableSkeleton } from "../../../../../../components/skeletons";
+import { RecordCardSkeleton, TableSkeleton } from "../../../../../../components/skeletons";
 import { formatCashAmount } from "../../../../infrastructure/cashValues";
 import type { CashMovement, CashSummary } from "../../../../infrastructure/cashTypes";
 import { cashMovementName } from "./cashLabels";
@@ -142,11 +142,7 @@ export function CashRecords({ rows, loading, hasSnapshot, mobile, disabled, form
 
   return (
     <Skeleton loading={loading} fallback={mobile ? (
-      <CashCards aria-hidden="true">
-        {Array.from({ length: 3 }, (_, index) => (
-          <MuiSkeleton key={index} variant="rounded" height={168} />
-        ))}
-      </CashCards>
+      <RecordCardSkeleton />
     ) : (
       <TableSkeleton columns={columns} rows={5} paperSx={{ border: 0, borderRadius: 0, boxShadow: "none" }} />
     )}>

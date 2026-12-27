@@ -1,5 +1,7 @@
 import Tabs from "@mui/material/Tabs";
 import { alpha, styled } from "@mui/material/styles";
+import { editorialBorderRadius } from "@nodia/ui-preferences/theme";
+import { contentPanel } from "../../theme/contentPanel";
 import { clientEditorialTypography } from "../../theme/editorialTypography";
 
 export const PreviewPage = styled("section")(({ theme }) => ({
@@ -58,6 +60,7 @@ export const Backdrop = styled("div")(({ theme }) => ({
   opacity: 0.62,
   pointerEvents: "none",
   "[data-demo-chat] &": { borderRadius: 0 },
+  "[data-demo-teacher] &": { borderRadius: editorialBorderRadius },
   [theme.breakpoints.down("sm")]: {
     "[data-demo-chat] &": { position: "relative", inset: "auto", order: 1, minHeight: 168 },
   },
@@ -170,22 +173,18 @@ export const ChatComposerFrame = styled("div")(({ theme }) => ({
 }));
 
 export const PreviewSurface = styled("div")(({ theme }) => ({
+  ...contentPanel(theme),
   display: "grid",
   gap: theme.spacing(1.5),
   alignContent: "start",
   padding: theme.spacing(2),
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.spacing(2),
-  backgroundColor: theme.palette.background.paper,
 }));
 
 export const DocumentFrame = styled("div")(({ theme }) => ({
+  ...contentPanel(theme),
   display: "grid",
   placeItems: "center",
   minHeight: 96,
-  border: `1px solid ${theme.palette.divider}`,
-  borderRadius: theme.spacing(1.5),
-  backgroundColor: alpha(theme.palette.primary.main, 0.04),
 }));
 
 export const StudyTabs = styled(Tabs)(({ theme }) => ({
