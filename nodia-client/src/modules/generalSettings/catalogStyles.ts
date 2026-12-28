@@ -3,6 +3,7 @@ import Box from "@mui/material/Box";
 import TableContainer from "@mui/material/TableContainer";
 import TablePagination from "@mui/material/TablePagination";
 import { compactTableFrame } from "@nodia/ui-preferences/theme";
+import { TableToolbar } from "../../components/TableToolbar";
 import { clientEditorialTypography } from "../../theme/editorialTypography";
 import { PageTitle, PageTitleContainer } from "./styles";
 
@@ -39,30 +40,16 @@ export const CatalogTitle = styled(PageTitle)({
   letterSpacing: "-0.02em",
 });
 
-export const CatalogToolbar = styled(Box)(({ theme }) => ({
-  display: "grid",
-  gridTemplateColumns: "minmax(0, 20rem) 1fr auto auto",
-  alignItems: "center",
-  gap: theme.spacing(1.5),
+export const CatalogToolbar = styled(TableToolbar)(({ theme }) => ({
   marginBlockEnd: theme.spacing(2),
-  "& > :nth-child(2)": { gridColumn: 3 },
-  "& > :last-child": { gridColumn: 4 },
-  "& > button, & .MuiOutlinedInput-root": { minHeight: 44 },
-  [theme.breakpoints.down("sm")]: {
-    marginBlockEnd: theme.spacing(1.5),
-    gridTemplateColumns: "minmax(0, 1fr) auto",
-    "& > :nth-child(2)": { gridColumn: 2 },
-    "& > :last-child": { gridColumn: "1 / -1", width: "100%" },
-  },
+  [theme.breakpoints.down("sm")]: { marginBlockEnd: theme.spacing(1.5) },
 }));
 
 export const CatalogFilters = styled(Box)(({ theme }) => ({
   display: "flex",
   flexWrap: "wrap",
   gap: theme.spacing(1),
-  marginBlockEnd: theme.spacing(2),
   minWidth: 0,
-  [theme.breakpoints.down("sm")]: { marginBlockEnd: theme.spacing(1.5) },
 }));
 
 export const CatalogResults = styled(Box)({

@@ -1586,9 +1586,10 @@ commit rechazado y el arranque de la API. La ejecución en Actions sigue
 pendiente. [Plan99 §36](99-production-deployment-and-cicd-plan.md#36-continuidad-del-servicio-y-reintento-por-fase).
 
 **Caja, Listas y Noticias personales — 2026-11-19.** El usuario confirmó
-que CASH-001, LISTA-001 y NEWS-001 quedaron listos. El
-[TODO](TODO.md#entregas-cerradas-por-alcance) registra el cierre de las tres
-entregas y enlaza sus planes y evidencias.
+que CASH-001, LISTA-001 y NEWS-001 quedaron listos. Los planes documentan el
+cierre de [Caja](109-business-cash-ledger-plan.md#18-cierre-de-cash-001--2026-11-19),
+[Listas](110-market-shopping-lists-plan.md#10-cierre-de-lista-001--2026-11-19) y
+[Noticias](105-on-demand-tech-news.md#189-cierre-de-news-001--2026-11-19).
 
 **Revisión móvil de Client — 2026-11-18.** Se corrigieron controles táctiles,
 oclusiones del compositor y de diálogos, navegación entre secciones y

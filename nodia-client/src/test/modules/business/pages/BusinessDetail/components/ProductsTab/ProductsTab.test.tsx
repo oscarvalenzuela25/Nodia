@@ -340,7 +340,7 @@ describe("ProductsTab Component", () => {
     expect(within(historical).getAllByRole("cell")[stockHeader.cellIndex]).toHaveTextContent(/^—$/);
     const reads = vi.mocked(businessServices.getProducts).mock.calls.length;
     const historyReads = vi.mocked(businessServices.getProductLogs).mock.calls.length;
-    const toggle = screen.getByRole("button", { name: "Mostrar última actualización y estado" });
+    const toggle = within(stockHeader).getByRole("button", { name: "Mostrar última actualización y estado" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     toggle.focus();
     await user.keyboard("{Enter}");

@@ -373,7 +373,8 @@ describe("Actions Page", () => {
       expect(screen.getByText("users.create")).toBeInTheDocument();
     });
 
-    const filterBtn = screen.getByRole("button", { name: /Abrir filtros/i });
+    const systemActions = within(screen.getByRole("heading", { name: "Acciones del Sistema" }).closest("section")!);
+    const filterBtn = systemActions.getByRole("button", { name: "Abrir filtros" });
     await user.click(filterBtn);
 
     expect(screen.getByText("Filtros de acciones")).toBeInTheDocument();
@@ -393,7 +394,8 @@ describe("Actions Page", () => {
     const user = userEvent.setup();
     renderWithClient(<Actions />);
     await screen.findByText("users.create");
-    const filter = screen.getByRole("button", { name: "Abrir filtros" });
+    const systemActions = within(screen.getByRole("heading", { name: "Acciones del Sistema" }).closest("section")!);
+    const filter = systemActions.getByRole("button", { name: "Abrir filtros" });
     await user.click(filter);
     await user.click(screen.getByRole("button", { name: "Identificador" }));
     await user.click(
@@ -450,7 +452,8 @@ describe("Actions Page", () => {
         expect.objectContaining({ page: 1, q: undefined }),
       ),
     );
-    await user.click(screen.getByRole("button", { name: "Abrir filtros" }));
+    const systemActions = within(screen.getByRole("heading", { name: "Acciones del Sistema" }).closest("section")!);
+    await user.click(systemActions.getByRole("button", { name: "Abrir filtros" }));
     await user.click(
       within(screen.getByRole("dialog")).getByRole("button", {
         name: "Limpiar filtros",
@@ -467,22 +470,32 @@ describe("Actions Page", () => {
     const user = userEvent.setup();
     renderWithClient(<Actions />);
     await screen.findByText("orders.create");
-    await user.click(screen.getByRole("button", { name: "Inactivos" }));
+    const businessActions = within(screen.getByRole("heading", { name: "Acciones de Negocio" }).closest("section")!);
+    const filter = businessActions.getByRole("button", { name: "Abrir filtros" });
+    const applyActivity = async (label: string) => {
+      await waitFor(() => expect(filter).toBeEnabled());
+      await user.click(filter);
+      const dialog = within(screen.getByRole("dialog"));
+      await user.click(dialog.getByRole("button", { name: "Estado de actividad" }));
+      await user.click(await screen.findByRole("option", { name: label }));
+      await user.click(dialog.getByRole("button", { name: "Filtrar" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    };
+    await applyActivity("Inactivo");
     await waitFor(() =>
       expect(services.getBusinessActions).toHaveBeenCalledWith(
         expect.objectContaining({ q: { is_active_eq: false } }),
       ),
     );
-    await user.click(screen.getByRole("button", { name: "Todos" }));
+    await applyActivity("Todos");
     await waitFor(() =>
       expect(services.getBusinessActions).toHaveBeenCalledWith(
         expect.objectContaining({ q: undefined }),
       ),
     );
-    expect(screen.getByRole("button", { name: "Todos" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await user.click(filter);
+    const activity = within(screen.getByRole("dialog")).getByRole("button", { name: "Estado de actividad" });
+    expect(activity).toHaveTextContent("Todos");
   });
 
   it("confirms general deletion, allows cancellation, and retains the target after an error for retry", async () => {

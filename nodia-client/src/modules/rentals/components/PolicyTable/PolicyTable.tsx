@@ -83,14 +83,16 @@ function PolicyContent({
   );
   return (
     <Content>
-      <RentalFilters
-        resource="cancellation-policies"
-        property={property}
-        query={query}
-        onApply={setQuery}
-        disabled={busy}
-      />
       <RentalTable
+        filters={
+          <RentalFilters
+            resource="cancellation-policies"
+            property={property}
+            query={query}
+            onApply={setQuery}
+            disabled={busy}
+          />
+        }
         title={t("rental:policies")}
         hideTitle
         createLabel={t("rental:create_policy")}

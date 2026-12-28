@@ -389,7 +389,9 @@ describe("OverviewTab Component", () => {
     expect(screen.queryByText("Emitir Nueva Factura")).not.toBeInTheDocument();
     expect(screen.queryByText("Salud Financiera & Alertas")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Registrar Nuevo Proveedor" }));
-    fireEvent.click(screen.getByRole("button", { name: "Crear Producto / SKU" }));
+    const createProductButton = screen.getByRole("button", { name: "Crear Producto / SKU" });
+    expect(screen.getByRole("heading", { name: "Catálogo de Productos" }).parentElement).toContainElement(createProductButton);
+    fireEvent.click(createProductButton);
     fireEvent.click(screen.getByRole("button", { name: "Registrar Factura" }));
     expect(createProvider).toHaveBeenCalledOnce();
     expect(createProduct).toHaveBeenCalledOnce();

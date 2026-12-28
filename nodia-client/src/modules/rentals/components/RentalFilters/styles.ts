@@ -4,9 +4,7 @@ export const FilterBar = styled(Box)(({ theme }) => ({
   display: "flex",
   flexDirection: "column",
   alignItems: "flex-start",
-  gap: theme.spacing(2),
-  marginBottom: theme.spacing(2),
-  [theme.breakpoints.down("sm")]: { "& > button": { width: "100%" } },
+  gap: theme.spacing(1),
 }));
 export const ActiveFilters = styled(Box)(({ theme }) => ({
   display: "flex",

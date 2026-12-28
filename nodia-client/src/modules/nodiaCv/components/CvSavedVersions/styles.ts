@@ -3,11 +3,15 @@ import { alpha, styled, type Theme } from "@mui/material/styles";
 import BaseModal from "../../../../components/BaseModal";
 
 export const versionActionPanel = {
-  pt: 2,
   gap: 1,
   flexWrap: "wrap",
-  borderTop: 1,
-  borderColor: "divider",
+  alignItems: "center",
+};
+
+export const versionFooter = {
+  ...versionActionPanel,
+  width: "100%",
+  justifyContent: "flex-end",
 };
 
 export const versionTouchTarget = { minWidth: 44, minHeight: 44 };

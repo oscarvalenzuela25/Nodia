@@ -104,10 +104,11 @@ export const MetricCard = styled(Paper)(({ theme }) => ({
 export const PeriodFilters = styled("form")(({ theme }) => ({
   minWidth: 0,
   display: "grid",
-  gridTemplateColumns: "minmax(0,1fr)",
-  gap: theme.spacing(2),
+  gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
+  gap: theme.spacing(2, 1.5),
   paddingBlock: theme.spacing(1),
-  justifyItems: "start",
+  "& > :is(.MuiAlert-root, button)": { gridColumn: "1 / -1" },
+  "& > button": { justifySelf: "start" },
   [theme.breakpoints.down("sm")]: {
     "& > button": { width: "100%" },
   },

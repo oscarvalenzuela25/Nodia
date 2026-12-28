@@ -17,6 +17,7 @@ import {
   type FinanceSelectionState,
 } from "../FinanceRemoteSelect";
 import { useFinanceSubmit } from "../FinanceCatalogModal/hooks/useFinanceSubmit";
+import { financeCatalogKeyFromName } from "../FinanceCatalogModal/schema";
 import FinanceWriteReview from "../FinanceWriteReview";
 import { useFinanceEditRevision } from "../../infrastructure/FinanceOwnerContext";
 import { groupSchema, type GroupForm } from "./schema";
@@ -46,7 +47,9 @@ function GroupFormModal({
   });
   const {
     control,
+    getValues,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting, isValid },
   } = useForm<GroupForm>({
     resolver: zodResolver(groupSchema),
@@ -134,6 +137,14 @@ function GroupFormModal({
               render={({ field }) => (
                 <TextInput
                   {...field}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    const currentKey = getValues("key");
+                    field.onChange(value);
+                    if (name === "name" && !initialData && (!currentKey || currentKey === financeCatalogKeyFromName(field.value))) {
+                      setValue("key", financeCatalogKeyFromName(value), { shouldDirty: true, shouldValidate: true });
+                    }
+                  }}
                   label={t(`finance:${name}`)}
                   required
                   disabled={busy}

@@ -19,6 +19,8 @@
   "activate": "Activar",
   "deactivate": "Desactivar",
   "register_payment": "Registrar pago",
+  "payment": "Pago",
+  "movement_history": "Ver historial de movimientos",
   "payment_for": "Este pago se registrará en «{{name}}».",
   "view_all_movements": "Ver todos los movimientos",
   "filters": "Filtros",

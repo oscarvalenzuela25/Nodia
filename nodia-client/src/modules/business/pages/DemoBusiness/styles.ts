@@ -38,7 +38,6 @@ export const DemoDetailSurface = styled(CatalogSurface)(({ theme }) => ({
 }));
 
 export const DemoDetailNav = styled(Box)(({ theme }) => ({
-  borderBlockEnd: `1px solid ${theme.palette.divider}`,
   minWidth: 0,
   paddingBlockEnd: theme.spacing(0.5),
   "& .MuiTab-root": { minHeight: 44 },

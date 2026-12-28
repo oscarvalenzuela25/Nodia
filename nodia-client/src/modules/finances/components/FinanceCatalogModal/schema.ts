@@ -18,3 +18,6 @@ export const catalogSchema = z.object({
   is_active: z.boolean(),
 });
 export type CatalogForm = z.infer<typeof catalogSchema>;
+
+export const financeCatalogKeyFromName = (name: string) =>
+  name.trim().toLowerCase().replace(/\s+/g, "-");

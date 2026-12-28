@@ -7,9 +7,12 @@ import type { Theme } from "@mui/material";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import Filter from "../../../../../../components/Filter";
+import FilterChips from "../../../../../../components/Filter/components/FilterChips";
 import BaseModal from "../../../../../../components/BaseModal";
 import InputSearch from "../../../../../../components/inputs/InputSearch";
 import SelectSingleInput from "../../../../../../components/inputs/SelectSingleInput";
+import { TableToolbar } from "../../../../../../components/TableToolbar";
 import MobileRecordCard from "../../../../../../components/MobileRecordCard";
 import { CatalogReasons } from "./CatalogReasons";
 import { storefrontHref } from "./contentSchemas";
@@ -59,6 +62,7 @@ function ListingWorkspace({ scope, busy, writable, publishWritable, publicUrl }:
   const add = useRef<HTMLButtonElement>(null);
   const origin = useRef<HTMLElement | null>(null);
   const [status, setStatus] = useState<ListingStatus>("draft");
+  const [draftStatus, setDraftStatus] = useState<ListingStatus>("draft");
   const [search, setSearch] = useState("");
   const [cursors, setCursors] = useState<string[]>([]);
   const [target, setTarget] = useState<ListingTarget | EditorialTarget>();
@@ -66,6 +70,10 @@ function ListingWorkspace({ scope, busy, writable, publishWritable, publicUrl }:
   const denied = isEcommerceAccessError(listings.error);
   const items = denied ? undefined : listings.data?.items;
   const disabled = busy || listings.isFetching || denied;
+  const applyStatus = (next: ListingStatus) => {
+    setStatus(next);
+    setCursors([]);
+  };
 
   const open = (next: ListingTarget | EditorialTarget) => {
     origin.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -94,28 +102,30 @@ function ListingWorkspace({ scope, busy, writable, publishWritable, publicUrl }:
 
   return (
     <Stack spacing={2} aria-busy={listings.isFetching}>
-      <Stack spacing={1.5} direction={{ xs: "column", sm: "row" }}
-        sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}>
-        <Typography variant="h6" component="h3">{t("business:ecommerce.web_listings")}</Typography>
-        {writable && <Button ref={add} variant="contained" startIcon={<AddOutlined />}
+      <TableToolbar
+        title={<Typography variant="h6" component="h3">{t("business:ecommerce.web_listings")}</Typography>}
+        filter={<Filter disabled={disabled} activeCount={1}
+          onOpen={() => setDraftStatus(status)} onFilter={() => applyStatus(draftStatus)} onClear={() => applyStatus("draft")}>
+          <SelectSingleInput label={t("business:ecommerce.listing_state")} searchable={false} clearable={false}
+            value={draftStatus} disabled={disabled}
+            options={listingStatus.options.map(value => ({ value, label: statusLabel(value) }))}
+            onChange={value => {
+              const parsed = listingStatus.safeParse(value);
+              if (parsed.success) setDraftStatus(parsed.data);
+            }} />
+        </Filter>}
+        selectedFilters={<Box>
+          <FilterChips label={t("business:filter_chips_status", { value: statusLabel(status) })}
+            onAction={status === "archived" ? () => applyStatus("draft") : undefined} disabled={disabled} />
+        </Box>}
+        search={<InputSearch value={search} fullWidth disabled={disabled}
+          ariaLabel={t("business:ecommerce.search_listings")} placeholder={t("business:ecommerce.search_listings")}
+          onChange={value => { setSearch(Array.from(value).slice(0, maxCatalogSearch).join("")); setCursors([]); }} />}
+        actions={writable && <Button ref={add} variant="contained" startIcon={<AddOutlined />}
           disabled={disabled} onClick={() => open({ kind: "new" })}>
           {t("business:ecommerce.create_listing")}
         </Button>}
-      </Stack>
-      <Stack spacing={1.5} direction={{ xs: "column", sm: "row" }}>
-        <InputSearch value={search} fullWidth disabled={disabled}
-          ariaLabel={t("business:ecommerce.search_listings")} placeholder={t("business:ecommerce.search_listings")}
-          onChange={value => { setSearch(Array.from(value).slice(0, maxCatalogSearch).join("")); setCursors([]); }} />
-        <Box sx={{ minWidth: { sm: 180 } }}>
-          <SelectSingleInput label={t("business:ecommerce.listing_state")} searchable={false} clearable={false}
-            value={status}
-            options={listingStatus.options.map(value => ({ value, label: statusLabel(value) }))}
-            disabled={disabled} onChange={value => {
-              const parsed = listingStatus.safeParse(value);
-              if (parsed.success) { setStatus(parsed.data); setCursors([]); }
-            }} />
-        </Box>
-      </Stack>
+      />
 
       <StoreReadFeedback error={listings.error} loading={listings.isLoading}
         fetching={listings.isFetching} retry={listings.refetch} />

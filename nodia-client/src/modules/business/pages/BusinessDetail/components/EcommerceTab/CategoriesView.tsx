@@ -7,9 +7,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Skeleton } from "boneyard-js/react";
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import Filter from "../../../../../../components/Filter";
 import ActiveStatusSelect, { type ActiveFilterStatus } from "../../../../../../components/Filter/components/ActiveStatusSelect";
+import FilterChips from "../../../../../../components/Filter/components/FilterChips";
 import InputSearch from "../../../../../../components/inputs/InputSearch";
 import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
+import { TableToolbar } from "../../../../../../components/TableToolbar";
 import { CategoryDialog, type CategoryAction } from "./CategoryDialog";
 import { isEcommerceAccessError, type EcommerceCategory } from "./infrastructure/services";
 import { ecommerceKeys, useActiveEcommerce, useEcommerceCategories } from "./infrastructure/useServices";
@@ -24,6 +27,7 @@ export function CategoriesView({ scope }: { scope: StoreScope }) {
   const add = useRef<HTMLButtonElement>(null);
   const source = useRef<HTMLElement | null>(null);
   const [status, setStatus] = useState<ActiveFilterStatus>("active");
+  const [draftStatus, setDraftStatus] = useState<ActiveFilterStatus>("active");
   const [search, setSearch] = useState("");
   const [cursors, setCursors] = useState<string[]>([]);
   const [action, setAction] = useState<CategoryAction>();
@@ -32,6 +36,10 @@ export function CategoriesView({ scope }: { scope: StoreScope }) {
   const items = denied ? undefined : query.data?.items;
   const busy = !active || query.isFetching;
   const disabled = busy || denied || (query.isError && !query.data);
+  const applyStatus = (next: ActiveFilterStatus) => {
+    setStatus(next);
+    setCursors([]);
+  };
   const show = (next: CategoryAction, origin: HTMLElement) => {
     source.current = origin;
     setAction(next);
@@ -57,25 +65,25 @@ export function CategoriesView({ scope }: { scope: StoreScope }) {
 
   return (
     <Stack spacing={2} aria-busy={query.isFetching}>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}>
-        <Typography component="h3" variant="h6">{t("business:ecommerce.categories")}</Typography>
-        <Button ref={add} variant="contained" startIcon={<AddOutlined />}
+      <TableToolbar
+        title={<Typography component="h3" variant="h6">{t("business:ecommerce.categories")}</Typography>}
+        filter={<Filter disabled={disabled} activeCount={status === "all" ? 0 : 1}
+          onOpen={() => setDraftStatus(status)} onFilter={() => applyStatus(draftStatus)}
+          onClear={() => { setSearch(""); applyStatus("active"); }}>
+          <ActiveStatusSelect value={draftStatus} disabled={disabled} onChange={setDraftStatus} />
+        </Filter>}
+        selectedFilters={status !== "all" && <Box>
+          <FilterChips label={t("business:filter_chips_status", { value: t(`core:active_filter.${status}`) })}
+            onAction={() => applyStatus("all")} disabled={disabled} />
+        </Box>}
+        search={<InputSearch value={search} fullWidth ariaLabel={t("business:ecommerce.search_categories")}
+          placeholder={t("business:ecommerce.search_categories")} disabled={disabled}
+          onChange={value => { setSearch(value.slice(0, maxCategorySearch)); setCursors([]); }} />}
+        actions={<Button ref={add} variant="contained" startIcon={<AddOutlined />}
           disabled={disabled} onClick={event => show({ kind: "create" }, event.currentTarget)}>
           {t("business:ecommerce.create_category")}
-        </Button>
-      </Stack>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-        <InputSearch value={search} fullWidth ariaLabel={t("business:ecommerce.search_categories")}
-          placeholder={t("business:ecommerce.search_categories")} disabled={disabled}
-          onChange={value => { setSearch(value.slice(0, maxCategorySearch)); setCursors([]); }} />
-        <ActiveStatusSelect value={status} disabled={disabled}
-          onChange={value => { setStatus(value); setCursors([]); }} />
-        <Button type="button" variant="outlined" disabled={disabled || (!search && status === "active")}
-          sx={{ flexShrink: 0 }}
-          onClick={() => { setSearch(""); setStatus("active"); setCursors([]); }}>
-          {t("business:ecommerce.clear_filters")}
-        </Button>
-      </Stack>
+        </Button>}
+      />
 
       {query.isFetching && !query.isPending && <LinearProgress aria-label={t("business:ecommerce.loading")} />}
       {denied

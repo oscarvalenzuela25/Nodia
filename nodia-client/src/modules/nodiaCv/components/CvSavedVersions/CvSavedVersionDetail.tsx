@@ -26,7 +26,7 @@ import CvRequirements from "../CvRequirements/CvRequirements";
 import CvSavedTemplatePreview from "./CvSavedTemplatePreview";
 import CvVersionLanguageSelect from "./CvVersionLanguageSelect";
 import CvVersionRenameButton from "./CvVersionRenameButton";
-import { CvVersionDetailModal, versionActionPanel, versionPanelButton } from "./styles";
+import { CvVersionDetailModal, versionActionPanel, versionFooter, versionPanelButton } from "./styles";
 import { cvPublishedVersionPath, cvVersionLabel } from "./versionPresentation";
 
 type Props = {
@@ -147,21 +147,32 @@ export default function CvSavedVersionDetail({ target, onClose, onMissing, onDup
   }
 
   const publicPath = data && cvPublishedVersionPath(data, language);
+  const title = cvVersionLabel(data ?? target, t);
   const syncTime = data?.synced_at
     ? new Intl.DateTimeFormat(i18n.resolvedLanguage, { dateStyle: "medium", timeStyle: "short" }).format(new Date(data.synced_at))
     : null;
   return (
     <>
-      <CvVersionDetailModal open size="lg" title={cvVersionLabel(data ?? target, t)}
+      <CvVersionDetailModal open size="lg" title={title}
+        titleAction={onRename && data && !unavailable && <CvVersionRenameButton
+          label={title} disabled={!canAct} onClick={() => onRename(data)} />}
         onClose={() => { if (!working) onClose(); }} showCloseButton={!working} disableEscapeKeyDown={working}
         subtitle={t("version_preview_context", {
           profile: (data ?? target).profile_name, language: t(`document_language.${language}`),
         })}
         actions={
-          <Button variant="contained" startIcon={<EditOutlined />}
-            disabled={!canAct} onClick={() => { if (data) onEdit(data, language); }} sx={versionPanelButton}>
-            {t("version_actions.edit")}
-          </Button>
+          <Stack direction="row" useFlexGap sx={versionFooter}>
+            {active && !unavailable && data && <>
+              <Button variant="outlined" startIcon={<ContentCopyOutlined />} disabled={!canAct}
+                onClick={() => ask("duplicate")} sx={versionPanelButton}>{t("version_actions.duplicate")}</Button>
+              <Button variant="outlined" color="error" startIcon={<DeleteOutlined />} disabled={!canAct}
+                onClick={onDelete} sx={versionPanelButton}>{t("version_delete")}</Button>
+            </>}
+            <Button variant="contained" startIcon={<EditOutlined />}
+              disabled={!canAct} onClick={() => { if (data) onEdit(data, language); }} sx={versionPanelButton}>
+              {t("version_actions.edit")}
+            </Button>
+          </Stack>
         }>
         {detail.isLoading && <CvDocumentLoading minHeight={144} />}
         {detail.error && <Alert severity="error" action={!unavailable && (
@@ -169,21 +180,7 @@ export default function CvSavedVersionDetail({ target, onClose, onMissing, onDup
         )}>{cvPdfErrorMessage(detail.error)}</Alert>}
         {active && !unavailable && data && (
           <Stack spacing={2} sx={{ minWidth: 0 }}>
-            <CvVersionLanguageSelect languages={languages} value={language} disabled={pending} onChange={setLanguageChoice} />
-            {localized.isLoading && <LinearProgress aria-label={t("versions_refreshing")} />}
-            {localized.error && <Alert severity="error" action={
-              <Button color="inherit" disabled={pending} onClick={() => void localized.refetch()}>{t("core:retry")}</Button>
-            }>{cvPdfErrorMessage(localized.error)}</Alert>}
-            {selected && (
-              <CvSavedTemplatePreview originalTemplate={selected.template} versionNumber={selected.version_number}
-                queryKey={[...scope, "version-pdf", selected.id, selected.language, selected.sha256]}
-                load={loadPreview} describeError={cvPdfErrorMessage} onError={reportError} disabled={pending} />
-            )}
-            {selected && selected.kind !== "profile" && <CvRequirements analysis={selected.analysis} />}
-            <Stack ref={management} direction="row" useFlexGap sx={{ ...versionActionPanel, alignItems: "center" }}>
-              {onRename && <CvVersionRenameButton label={cvVersionLabel(data, t)} disabled={!canAct} onClick={() => onRename(data)} />}
-              <Button variant="outlined" startIcon={<ContentCopyOutlined />} disabled={!canAct}
-                onClick={() => ask("duplicate")} sx={versionPanelButton}>{t("version_actions.duplicate")}</Button>
+            <Stack ref={management} direction="row" useFlexGap sx={versionActionPanel}>
               {publicPath ? (
                 <Button component={Link} to={publicPath} data-cv-management="publication"
                   variant="outlined" endIcon={<OpenInNewOutlined />} disabled={!canAct}
@@ -206,12 +203,21 @@ export default function CvSavedVersionDetail({ target, onClose, onMissing, onDup
                   {t("version_actions.unpublish")}
                 </Button>
               )}
-              <Button variant="outlined" color="error" startIcon={<DeleteOutlined />} disabled={!canAct}
-                onClick={onDelete} sx={versionPanelButton}>{t("version_delete")}</Button>
             </Stack>
             {data.kind === "profile" && <Typography variant="body2" color="text.secondary">
               {syncTime ? t("version_actions.synced_at", { date: syncTime }) : t("version_actions.never_synced")}
             </Typography>}
+            <CvVersionLanguageSelect languages={languages} value={language} disabled={pending} onChange={setLanguageChoice} />
+            {localized.isLoading && <LinearProgress aria-label={t("versions_refreshing")} />}
+            {localized.error && <Alert severity="error" action={
+              <Button color="inherit" disabled={pending} onClick={() => void localized.refetch()}>{t("core:retry")}</Button>
+            }>{cvPdfErrorMessage(localized.error)}</Alert>}
+            {selected && (
+              <CvSavedTemplatePreview originalTemplate={selected.template} versionNumber={selected.version_number}
+                queryKey={[...scope, "version-pdf", selected.id, selected.language, selected.sha256]}
+                load={loadPreview} describeError={cvPdfErrorMessage} onError={reportError} disabled={pending} />
+            )}
+            {selected && selected.kind !== "profile" && <CvRequirements analysis={selected.analysis} />}
           </Stack>
         )}
       </CvVersionDetailModal>

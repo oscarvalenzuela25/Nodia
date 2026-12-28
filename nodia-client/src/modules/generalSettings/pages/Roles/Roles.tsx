@@ -309,81 +309,85 @@ function RolesCatalogue() {
         <PageSubtitle>{t("roles:subtitle")}</PageSubtitle>
       </PageHeader>
 
-      <CatalogToolbar>
-        <InputSearch
-          variant="outlined"
-          value={searchTerm}
-          onChange={(value) => { setSearchTerm(value); setPage(0); }}
-          placeholder={t("roles:search_placeholder")}
-          fullWidth
-          disabled={isBusy}
-        />
-        <Filter
-          disabled={isBusy}
-          applyDisabled={rolesCatalogue.isFetching || actionsCatalogue.isFetching}
-          onOpen={() => setDraftFilters(filters)}
-          onFilter={() => applyFilters(draftFilters)}
-          onClear={() => { setDraftFilters(initialFilters); applyFilters(initialFilters); }}
-          activeCount={activeFiltersCount}
-          title={t("roles:filter_modal_title")}
-          subtitle={t("roles:filter_modal_subtitle")}
-        >
-          <SelectMultipleInput
-            label={t("roles:table.key")}
-            options={roleOptions}
-            value={draftFilters.keys}
-            onChange={(keys) => setDraftFilters(current => ({ ...current, keys }))}
-            placeholder={t("roles:form.key_placeholder")}
-            disabled={isBusy || rolesCatalogue.isFetching || rolesCatalogue.isError}
-          />
-          {rolesCatalogue.isError && retryAlert(t("roles:catalogue_error"), rolesCatalogue.refetch, rolesCatalogue.isFetching)}
-          <SelectMultipleInput
-            label={t("roles:form.actions")}
-            options={actionOptions}
-            value={draftFilters.actions}
-            onChange={(actions) => setDraftFilters(current => ({ ...current, actions }))}
-            placeholder={t("roles:form.actions_placeholder")}
-            disabled={isBusy || actionsCatalogue.isFetching || actionsCatalogue.isError}
-          />
-          {actionsCatalogue.isError && retryAlert(t("roles:form.actions_error"), actionsCatalogue.refetch, actionsCatalogue.isFetching)}
-          <ActiveStatusSelect
-            value={draftFilters.active === null ? "all" : draftFilters.active ? "active" : "inactive"}
-            onChange={(value) => setDraftFilters(current => ({ ...current, active: value === "all" ? null : value === "active" }))}
+      <CatalogToolbar
+        filter={(
+          <Filter
+            disabled={isBusy}
+            applyDisabled={rolesCatalogue.isFetching || actionsCatalogue.isFetching}
+            onOpen={() => setDraftFilters(filters)}
+            onFilter={() => applyFilters(draftFilters)}
+            onClear={() => { setDraftFilters(initialFilters); applyFilters(initialFilters); }}
+            activeCount={activeFiltersCount}
+            title={t("roles:filter_modal_title")}
+            subtitle={t("roles:filter_modal_subtitle")}
+          >
+            <SelectMultipleInput
+              label={t("roles:table.key")}
+              options={roleOptions}
+              value={draftFilters.keys}
+              onChange={(keys) => setDraftFilters(current => ({ ...current, keys }))}
+              placeholder={t("roles:form.key_placeholder")}
+              disabled={isBusy || rolesCatalogue.isFetching || rolesCatalogue.isError}
+            />
+            {rolesCatalogue.isError && retryAlert(t("roles:catalogue_error"), rolesCatalogue.refetch, rolesCatalogue.isFetching)}
+            <SelectMultipleInput
+              label={t("roles:form.actions")}
+              options={actionOptions}
+              value={draftFilters.actions}
+              onChange={(actions) => setDraftFilters(current => ({ ...current, actions }))}
+              placeholder={t("roles:form.actions_placeholder")}
+              disabled={isBusy || actionsCatalogue.isFetching || actionsCatalogue.isError}
+            />
+            {actionsCatalogue.isError && retryAlert(t("roles:form.actions_error"), actionsCatalogue.refetch, actionsCatalogue.isFetching)}
+            <ActiveStatusSelect
+              value={draftFilters.active === null ? "all" : draftFilters.active ? "active" : "inactive"}
+              onChange={(value) => setDraftFilters(current => ({ ...current, active: value === "all" ? null : value === "active" }))}
+              disabled={isBusy}
+            />
+          </Filter>
+        )}
+        selectedFilters={activeFiltersCount > 0 && (
+          <CatalogFilters>
+            {filters.keys.map(key => (
+              <FilterChips
+                key={"role-" + key}
+                label={t("roles:filter_chips.role", { value: roleOptions.find(option => option.value === key)?.label ?? key })}
+                onAction={() => removeFilter({ ...filters, keys: filters.keys.filter(item => item !== key) })}
+                disabled={isBusy}
+              />
+            ))}
+            {filters.actions.map(key => (
+              <FilterChips
+                key={"action-" + key}
+                label={t("roles:filter_chips.action", { value: nameWithKey(actionLabels.get(key) ?? key, key) })}
+                onAction={() => removeFilter({ ...filters, actions: filters.actions.filter(item => item !== key) })}
+                disabled={isBusy}
+              />
+            ))}
+            {filters.active !== null && (
+              <FilterChips
+                label={t(filters.active ? "roles:filter_chips.active_only" : "roles:filter_chips.inactive_only")}
+                onAction={() => removeFilter({ ...filters, active: null })}
+                disabled={isBusy}
+              />
+            )}
+          </CatalogFilters>
+        )}
+        search={(
+          <InputSearch
+            value={searchTerm}
+            onChange={(value) => { setSearchTerm(value); setPage(0); }}
+            placeholder={t("roles:search_placeholder")}
+            fullWidth
             disabled={isBusy}
           />
-        </Filter>
-        <Button variant="contained" startIcon={<AddModeratorOutlinedIcon />} onClick={openCreate} disabled={isBusy}>
-          {t("roles:new_role")}
-        </Button>
-      </CatalogToolbar>
-
-      {activeFiltersCount > 0 && (
-        <CatalogFilters>
-          {filters.keys.map(key => (
-            <FilterChips
-              key={"role-" + key}
-              label={t("roles:filter_chips.role", { value: roleOptions.find(option => option.value === key)?.label ?? key })}
-              onAction={() => removeFilter({ ...filters, keys: filters.keys.filter(item => item !== key) })}
-              disabled={isBusy}
-            />
-          ))}
-          {filters.actions.map(key => (
-            <FilterChips
-              key={"action-" + key}
-              label={t("roles:filter_chips.action", { value: nameWithKey(actionLabels.get(key) ?? key, key) })}
-              onAction={() => removeFilter({ ...filters, actions: filters.actions.filter(item => item !== key) })}
-              disabled={isBusy}
-            />
-          ))}
-          {filters.active !== null && (
-            <FilterChips
-              label={t(filters.active ? "roles:filter_chips.active_only" : "roles:filter_chips.inactive_only")}
-              onAction={() => removeFilter({ ...filters, active: null })}
-              disabled={isBusy}
-            />
-          )}
-        </CatalogFilters>
-      )}
+        )}
+        actions={(
+          <Button variant="contained" startIcon={<AddModeratorOutlinedIcon />} onClick={openCreate} disabled={isBusy}>
+            {t("roles:new_role")}
+          </Button>
+        )}
+      />
 
       <CatalogTablePanel aria-busy={isBusy}>
         {rolesQuery.isFetching && !rolesQuery.isLoading && (

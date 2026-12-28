@@ -58,21 +58,6 @@ export const PerspectiveControls = styled(ToggleButtonGroup)(({ theme }) => ({
   },
 }));
 
-export const GroupToolbar = styled(Box)(({ theme }) => ({
-  display: "grid",
-  gridTemplateColumns: "minmax(0, 20rem) 1fr auto",
-  alignItems: "center",
-  gap: theme.spacing(1.5),
-  marginBlockEnd: theme.spacing(2),
-  "& > :last-child": { gridColumn: 3 },
-  "& .MuiOutlinedInput-root": { minHeight: 44 },
-  [theme.breakpoints.down("sm")]: {
-    marginBlockEnd: theme.spacing(1.5),
-    gridTemplateColumns: "minmax(0, 1fr)",
-    "& > :last-child": { gridColumn: 1 },
-  },
-}));
-
 export const GroupSectionHeading = styled("h3")(({ theme }) => ({
   fontFamily: "var(--nodia-editorial-display)",
   fontSize: "1.125rem",

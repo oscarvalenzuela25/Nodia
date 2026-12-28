@@ -165,3 +165,22 @@ local, sin puntaje Lighthouse ni INP de campo.
 Se restableció el perfil local de prueba y se cerraron las sesiones,
 los contextos de navegador y los servidores del laboratorio. Las
 capturas, los recibos y los archivos sintéticos quedan en el workspace.
+
+## Ajustes de idiomas y detalle de versiones · 2026-12-27
+
+Chromium y Vitest sobre `codex/docs-tickets-piloto`, base `0d06c929a`.
+En `/nodia-cv`, el alta de perfil y el editor de LinkedIn de demo sitúan
+la X al ras del borde superior y derecho de cada pestaña. El objetivo
+mide 32 px a 320 × 725 con toque y modo oscuro y 26 px a 1573 × 909
+con puntero y modo claro. Cancelar la baja en LinkedIn devuelve el foco
+a la X y conserva el texto del borrador. Las pruebas de traducción
+verifican que las bajas quedan inhabilitadas durante la generación.
+
+En el detalle autenticado sintético a 390 × 844 en oscuro y 1440 × 900
+en claro, Ver CV publicado, Sincronizar perfil y Despublicar CV quedan
+antes de la vista previa. Duplicar CV, Eliminar CV y Editar CV comparten
+el pie. Cambiar nombre queda junto al título y abre su diálogo por
+separado, con el nombre accesible del detalle intacto. El recorrido
+autenticado no envió mutaciones. En la prueba de demo, la baja explícita
+desde el pie cerró el detalle y devolvió el foco al encabezado de
+CV guardados. No hubo inferencias reales en este ajuste.

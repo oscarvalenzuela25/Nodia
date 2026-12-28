@@ -380,7 +380,7 @@ function BusinessDetail({
 
       <EditorialThemeProvider>
         <Skeleton loading={isLoading} fallback={<BusinessDetailHeaderSkeleton expanded={headerExpanded} />}>
-          {business && <BusinessDetailHeaderSurface>
+          {business && <BusinessDetailHeaderSurface data-business-header>
             <BusinessDetailHeading
               name={business.name}
               active={business.is_active}

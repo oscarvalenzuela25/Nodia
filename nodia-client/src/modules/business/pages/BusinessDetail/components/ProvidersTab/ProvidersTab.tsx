@@ -17,6 +17,7 @@ import { sileo } from "sileo";
 import ConfirmDialog from "../../../../../../components/ConfirmDialog";
 import InputSearch from "../../../../../../components/inputs/InputSearch";
 import { RecordCardSkeleton, TableSkeleton } from "../../../../../../components/skeletons";
+import { TableToolbar } from "../../../../../../components/TableToolbar";
 import EditorialThemeProvider from "../../../../../../providers/EditorialThemeProvider";
 import { clientEditorialTypography } from "../../../../../../theme/editorialTypography";
 import { compactTableFrame } from "@nodia/ui-preferences/theme";
@@ -242,32 +243,28 @@ function ProviderCatalog({
     }>
       {t(demo ? (demoSupplierErrorKey(error) ?? "core:demo_storage_errors.failed") : "core:server_error_alert")}
     </Alert>}
-    <BusinessStatusFilter value={status} onChange={(value) => { setStatus(value); setPage(0); }} disabled={disabled} />
-    <Box sx={{ display: "flex", gap: 1.5, flexWrap: "wrap", alignItems: "center" }}>
-      <Box sx={{ width: { xs: "100%", sm: "20rem" }, minWidth: 0, maxWidth: "100%" }}>
+    <TableToolbar
+      filter={<BusinessStatusFilter layout="stacked" value={status} onChange={(value) => { setStatus(value); setPage(0); }} disabled={disabled} />}
+      search={(
         <InputSearch value={search} onChange={(value) => { setSearch(value); setPage(0); }}
           placeholder={t("business:search_providers_placeholder")} fullWidth disabled={disabled} />
-      </Box>
-      <Box sx={{
-        display: "flex", flexWrap: "wrap", gap: 1.5,
-        width: { xs: "100%", sm: "auto" }, ml: { sm: "auto" },
-        "& > button": { minHeight: 44, width: { xs: "100%", sm: "auto" } },
-      }}>
-        {!demo && <Button ref={downloadButton} id={`${focusPrefix}-download-trigger`} variant="outlined" startIcon={<FileDownloadOutlined />} endIcon={<KeyboardArrowDown />}
-          disabled={disabled} onClick={(event) => setDownloadMenu(event.currentTarget)}
-          aria-haspopup="menu" aria-expanded={Boolean(downloadMenu)}
-          aria-controls={downloadMenu ? `${focusPrefix}-downloads` : undefined}
-          data-testid="download-providers-csv-btn"
-        >{t("business:download_csv")}</Button>}
-        <Button ref={manageButton} id={`${focusPrefix}-manage-trigger`} variant="contained" startIcon={demo ? <AddOutlined /> : undefined}
-          endIcon={demo ? undefined : <KeyboardArrowDown />} disabled={disabled}
-          aria-haspopup={demo ? undefined : "menu"} aria-expanded={demo ? undefined : Boolean(manageMenu)}
-          aria-controls={manageMenu ? `${focusPrefix}-manage` : undefined}
-          onClick={(event) => demo ? openManageAction("create") : setManageMenu(event.currentTarget)}
-          data-testid="manage-providers-btn"
-        >{t(demo ? "business:add_single_provider" : "business:manage_providers")}</Button>
-      </Box>
-    </Box>
+      )}
+      actions={<>
+      {!demo && <Button ref={downloadButton} id={`${focusPrefix}-download-trigger`} variant="outlined" startIcon={<FileDownloadOutlined />} endIcon={<KeyboardArrowDown />}
+        disabled={disabled} onClick={(event) => setDownloadMenu(event.currentTarget)}
+        aria-haspopup="menu" aria-expanded={Boolean(downloadMenu)}
+        aria-controls={downloadMenu ? `${focusPrefix}-downloads` : undefined}
+        data-testid="download-providers-csv-btn"
+      >{t("business:download_csv")}</Button>}
+      <Button ref={manageButton} id={`${focusPrefix}-manage-trigger`} variant="contained" startIcon={demo ? <AddOutlined /> : undefined}
+        endIcon={demo ? undefined : <KeyboardArrowDown />} disabled={disabled}
+        aria-haspopup={demo ? undefined : "menu"} aria-expanded={demo ? undefined : Boolean(manageMenu)}
+        aria-controls={manageMenu ? `${focusPrefix}-manage` : undefined}
+        onClick={(event) => demo ? openManageAction("create") : setManageMenu(event.currentTarget)}
+        data-testid="manage-providers-btn"
+      >{t(demo ? "business:add_single_provider" : "business:manage_providers")}</Button>
+      </>}
+    />
     <CatalogResults aria-busy={isLoading || isFetching}
       sx={(theme) => ({ [theme.breakpoints.up("sm")]: compactTableFrame(theme) })}>
       {isFetching && !isLoading && <LinearProgress sx={{ position: "absolute", insetInline: 0, top: 0, zIndex: 2 }} />}

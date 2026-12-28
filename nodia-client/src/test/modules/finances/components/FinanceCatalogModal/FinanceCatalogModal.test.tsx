@@ -7,24 +7,21 @@ import i18n from "../../../../../translate";
 
 describe("FinanceCatalogModal", () => {
   beforeEach(resetFinanceMocks);
-  it("trims fields, sends a single create and closes only after confirmed success", async () => {
+  it("derives the identifier while typing and sends the trimmed name once", async () => {
     const user = userEvent.setup();
     const closed = vi.fn();
     render(<FinanceCatalogModal open onClose={closed} />);
     await user.type(
       screen.getByLabelText(new RegExp(i18n.t("finance:name"))),
-      "  Casa  ",
+      "  Casa  Nueva  ",
     );
-    await user.type(
-      screen.getByLabelText(new RegExp(i18n.t("finance:key"))),
-      " home ",
-    );
+    expect(screen.getByLabelText(new RegExp(i18n.t("finance:key")))).toHaveValue("casa-nueva");
     await user.click(
       screen.getByRole("button", { name: i18n.t("finance:save") }),
     );
     await waitFor(() =>
       expect(financeMock.save).toHaveBeenCalledWith({
-        data: { name: "Casa", key: "home", is_active: true },
+        data: { name: "Casa  Nueva", key: "casa-nueva", is_active: true },
       }),
     );
     expect(closed).toHaveBeenCalledTimes(1);
@@ -45,6 +42,7 @@ describe("FinanceCatalogModal", () => {
     await waitFor(() => expect(financeMock.save).toHaveBeenCalledTimes(1));
     expect(closed).not.toHaveBeenCalled();
     expect(name).toHaveValue("Compras revisadas");
+    expect(screen.getByLabelText(new RegExp(i18n.t("finance:key")))).toHaveValue(category.key);
     await user.click(
       screen.getByRole("button", { name: i18n.t("finance:save") }),
     );

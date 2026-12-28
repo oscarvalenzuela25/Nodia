@@ -11,7 +11,7 @@ import {
   useFinanceMutation,
 } from "../../infrastructure/useServices";
 import FinanceActiveSwitch from "../FinanceActiveSwitch";
-import { catalogSchema, type CatalogForm } from "./schema";
+import { catalogSchema, financeCatalogKeyFromName, type CatalogForm } from "./schema";
 import { useFinanceSubmit } from "./hooks/useFinanceSubmit";
 import FinanceWriteReview from "../FinanceWriteReview";
 import { useFinanceEditRevision } from "../../infrastructure/FinanceOwnerContext";
@@ -37,7 +37,9 @@ function CatalogFormModal({
   const globalBusy = useFinanceBusy();
   const {
     control,
+    getValues,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting, isValid },
   } = useForm<CatalogForm>({
     resolver: zodResolver(catalogSchema),
@@ -113,6 +115,14 @@ function CatalogFormModal({
               render={({ field }) => (
                 <TextInput
                   {...field}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    const currentKey = getValues("key");
+                    field.onChange(value);
+                    if (name === "name" && !initialData && (!currentKey || currentKey === financeCatalogKeyFromName(field.value))) {
+                      setValue("key", financeCatalogKeyFromName(value), { shouldDirty: true, shouldValidate: true });
+                    }
+                  }}
                   label={t(`finance:${name}`)}
                   required
                   disabled={busy}

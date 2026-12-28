@@ -1,7 +1,7 @@
 import type { FC } from "react";
 import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import { IconButton } from "@mui/material";
+import { Box, IconButton } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import ConnectionNotice from "../../pwa/ConnectionNotice";
 import type { BaseModalProps } from "./types";
@@ -20,6 +20,7 @@ const BaseModal: FC<BaseModalProps> = ({
   open,
   onClose,
   title,
+  titleAction,
   subtitle,
   size = "sm",
   children,
@@ -65,7 +66,12 @@ const BaseModal: FC<BaseModalProps> = ({
     >
       <ModalHeader>
         <HeaderContent>
-          <ModalTitle id={titleId}>{title}</ModalTitle>
+          {titleAction ? (
+            <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, minWidth: 0 }}>
+              <ModalTitle id={titleId}>{title}</ModalTitle>
+              {titleAction}
+            </Box>
+          ) : <ModalTitle id={titleId}>{title}</ModalTitle>}
           {subtitle && <ModalSubtitle id={descId}>{subtitle}</ModalSubtitle>}
         </HeaderContent>
         {showCloseButton && (

@@ -2,19 +2,6 @@ import { Box, Button, TableCell, TableContainer, TablePagination } from "@mui/ma
 import { alpha, styled } from "@mui/material/styles";
 import { compactTableColors, compactTableFrame } from "@nodia/ui-preferences/theme";
 
-export const TableTopBar = styled(Box)(({ theme }) => ({
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  gap: theme.spacing(2),
-  flexWrap: "wrap",
-  [theme.breakpoints.down("sm")]: {
-    flexDirection: "column",
-    alignItems: "stretch",
-    "& > *, & button": { width: "100%" },
-  },
-}));
-
 export const CreateButton = styled(Button)(({ theme }) => ({
   minHeight: 44,
   borderRadius: theme.editorial ? 0 :

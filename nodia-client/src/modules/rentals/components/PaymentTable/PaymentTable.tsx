@@ -18,7 +18,7 @@ import RentalFilters from "../RentalFilters";
 
 import PaymentModal from "../PaymentModal";
 import PaymentVoid from "../PaymentVoid";
-import { DetailFields, FilterRow } from "./styles";
+import { DetailFields } from "./styles";
 export type PaymentTableProps = {
   property: RentalProperty;
   reservationId?: string;
@@ -54,26 +54,30 @@ function PaymentHistory({
   );
   return (
     <>
-      <FilterRow>
-        <RentalFilters
-          resource="payments"
-          property={property}
-          query={params}
-          onApply={setParams}
-          disabled={busy}
-        />
-        <Button
-          variant="outlined"
-          disabled={busy}
-          onClick={() => setCapture("refund")}
-        >
-          {t("rental:create_refund")}
-        </Button>
-      </FilterRow>
-      <Typography sx={{ mb: 2 }} variant="body2" color="text.secondary">
-        {t("rental:immutable_payment_hint")}
-      </Typography>
       <RentalTable
+        filters={
+          <RentalFilters
+            resource="payments"
+            property={property}
+            query={params}
+            onApply={setParams}
+            disabled={busy}
+          />
+        }
+        toolbarActions={
+          <Button
+            variant="outlined"
+            disabled={busy}
+            onClick={() => setCapture("refund")}
+          >
+            {t("rental:create_refund")}
+          </Button>
+        }
+        children={
+          <Typography variant="body2" color="text.secondary">
+            {t("rental:immutable_payment_hint")}
+          </Typography>
+        }
         renderMobileRow={(row, cardBusy, actions) => (
           <MobileRecordCard
             title={formatRentalAmount(row.amount, i18n.language)}

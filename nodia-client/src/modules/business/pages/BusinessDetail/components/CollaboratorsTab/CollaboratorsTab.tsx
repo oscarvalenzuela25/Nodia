@@ -18,7 +18,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableContainer,
   TableHead,
   TableRow,
   Typography,
@@ -31,7 +30,11 @@ import MoreVertIcon from "@mui/icons-material/MoreVert";
 import { Skeleton } from "boneyard-js/react";
 
 import ConfirmDialog from "../../../../../../components/ConfirmDialog";
+import { TableToolbar } from "../../../../../../components/TableToolbar";
 import { RecordCardSkeleton, TableSkeleton } from "../../../../../../components/skeletons";
+import EditorialThemeProvider from "../../../../../../providers/EditorialThemeProvider";
+import { compactTableFrame } from "@nodia/ui-preferences/theme";
+import { CatalogResults, CatalogSurface, CatalogTableScroll } from "../../../../../generalSettings/catalogStyles";
 import { useAssignCollaborators } from "../../../../infrastructure/useServices";
 import type { BusinessCollaborator } from "../../../../infrastructure/types";
 import EditCollaboratorModal from "./components/EditCollaboratorModal";
@@ -129,46 +132,32 @@ export const CollaboratorsTab: FC<Props> = ({
   };
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: { xs: 3, sm: 2 } }}>
-      <BusinessStatusFilter
-        layout="stacked"
-        value={status}
-        onChange={setStatus}
-        disabled={isBusy || isMutating}
-      />
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: 2,
-        }}
-      >
-        <Box sx={{ width: { xs: "100%", sm: 320 } }}>
-          <InputSearch
-            value={search}
-            onChange={setSearch}
-            fullWidth
-            disabled={isBusy || isMutating}
-            placeholder={t("business:search_collaborators_placeholder")}
-          />
-        </Box>
-        <Button
+    <EditorialThemeProvider>
+    <CatalogSurface sx={{ display: "grid", gap: { xs: 3, sm: 2 } }}>
+      <TableToolbar
+        filter={<BusinessStatusFilter
+          layout="stacked"
+          value={status}
+          onChange={setStatus}
+          disabled={isBusy || isMutating}
+        />}
+        search={<InputSearch
+          value={search}
+          onChange={setSearch}
+          disabled={isBusy || isMutating}
+          placeholder={t("business:search_collaborators_placeholder")}
+        />}
+        actions={<Button
           variant="contained"
           startIcon={<GroupAddOutlinedIcon />}
           onClick={onOpenAddCollaborator}
           disabled={isActionDisabled}
-          sx={{
-            borderRadius: 2,
-            width: { xs: "100%", sm: "auto" },
-            minHeight: { xs: 44, sm: "auto" },
-          }}
           data-testid="add-collab-tab-btn"
         >
           {t("business:action_add_collaborator")}
-        </Button>
-      </Box>
+        </Button>}
+      />
+      <CatalogResults sx={(theme) => ({ [theme.breakpoints.up("sm")]: compactTableFrame(theme) })}>
       <Skeleton
         loading={Boolean(isLoading)}
         fallback={mobile ? <RecordCardSkeleton rows={2} /> : (
@@ -197,8 +186,11 @@ mobile ? <Box sx={{ display: "grid", gap: 2 }}>
                 { key: "edit", label: t("business:action_update"), icon: <EditOutlinedIcon />, onClick: () => setEditingCollab(collab) },
                 { key: "remove", label: t("business:remove_collaborator"), icon: <DeleteOutlinedIcon />, color: "error", onClick: () => setConfirmRemoveCollab(collab) },
               ]} />)}
-          </Box> : (
-          <TableContainer>
+          </Box> : (<CatalogTableScroll
+            tabIndex={0}
+            role="region"
+            aria-label={t("business:collaborators_title")}
+          >
             <Table>
               <TableHead>
                 <TableRow>
@@ -312,14 +304,12 @@ mobile ? <Box sx={{ display: "grid", gap: 2 }}>
                 ))}
               </TableBody>
             </Table>
-          </TableContainer>)
+          </CatalogTableScroll>)
         ) : (
           <Box
             sx={{
               py: 6,
               textAlign: "center",
-              borderRadius: 2,
-              border: (theme) => `1px dashed ${theme.palette.divider}`,
             }}
           >
             <Typography variant="body2" color="text.secondary">
@@ -331,13 +321,14 @@ mobile ? <Box sx={{ display: "grid", gap: 2 }}>
               startIcon={<GroupAddOutlinedIcon />}
               onClick={onOpenAddCollaborator}
               disabled={isActionDisabled}
-              sx={{ mt: 2, borderRadius: 2 }}
+              sx={{ mt: 2 }}
             >
               {t("business:add_new_collaborator")}
             </Button>
           </Box>
         )}
       </Skeleton>
+      </CatalogResults>
 
       {/* 3-Dots Action Menu */}
       <Menu
@@ -349,9 +340,7 @@ mobile ? <Box sx={{ display: "grid", gap: 2 }}>
         slotProps={{
           paper: {
             sx: (theme) => ({
-              borderRadius: 2,
               minWidth: 180,
-              boxShadow: theme.shadows[3],
               border: `1px solid ${theme.palette.divider}`,
             }),
           },
@@ -367,7 +356,6 @@ mobile ? <Box sx={{ display: "grid", gap: 2 }}>
       >
         <MenuItem
           onClick={handleOpenEdit}
-          sx={{ borderRadius: 1 }}
           data-testid="menu-item-edit-collab"
         >
           <ListItemIcon>
@@ -378,7 +366,6 @@ mobile ? <Box sx={{ display: "grid", gap: 2 }}>
 
         <MenuItem
           onClick={handleOpenConfirmRemove}
-          sx={{ borderRadius: 1 }}
           data-testid="menu-item-remove-collab"
         >
           <ListItemIcon>
@@ -413,7 +400,8 @@ mobile ? <Box sx={{ display: "grid", gap: 2 }}>
           collaborator={editingCollab}
         />
       )}
-    </Box>
+    </CatalogSurface>
+    </EditorialThemeProvider>
   );
 };
 

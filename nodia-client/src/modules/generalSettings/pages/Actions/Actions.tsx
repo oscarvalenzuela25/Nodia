@@ -27,10 +27,10 @@ import ConfirmDialog from "../../../../components/ConfirmDialog";
 import EditorialThemeProvider from "../../../../providers/EditorialThemeProvider";
 import {
   CatalogFilters,
+  CatalogToolbar,
   CatalogSurface,
   CatalogTitle,
   CatalogTitleContainer,
-  CatalogToolbar,
 } from "../../catalogStyles";
 import ActionCatalog from "./components/ActionCatalog";
 import ActionMenu from "./components/ActionMenu";
@@ -127,6 +127,7 @@ const ActionsPage: FC = () => {
   const [appliedBusinessActive, setAppliedBusinessActive] = useState<
     boolean | null
   >(true);
+  const [draftBusinessActive, setDraftBusinessActive] = useState<boolean | null>(true);
 
   // Filter modal draft state for System Actions
   const [draftFilterActionKeys, setDraftFilterActionKeys] = useState<string[]>(
@@ -853,62 +854,40 @@ const ActionsPage: FC = () => {
           </Box>
           <Collapse in={businessExpanded} id="actions-business-content">
             <CatalogToolbar
-              sx={{
-                gridTemplateColumns: { sm: "minmax(0, 20rem) 1fr auto" },
-                "& > :nth-child(2)": {
-                  gridColumn: { xs: "1 / -1", sm: "1 / 3", md: 2 },
-                },
-                "& > :last-child": { gridColumn: { xs: "1 / -1", sm: 3 } },
-                "& > :first-child": { gridColumn: { xs: "1 / -1", md: 1 } },
-              }}
-            >
-              <InputSearch
-                value={searchTermBusiness}
-                onChange={(value) => {
-                  setSearchTermBusiness(value);
-                  setPageBusiness(0);
-                }}
-                placeholder={t("actions:search_business_actions_placeholder")}
-                variant="outlined"
-                fullWidth
+              filter={<Filter
                 disabled={isBusyBusiness}
-              />
-              <ToggleButtonGroup
-                value={
-                  appliedBusinessActive === null
-                    ? "all"
-                    : appliedBusinessActive
-                      ? "active"
-                      : "inactive"
-                }
-                exclusive
-                disabled={isBusyBusiness}
-                aria-label={t("actions:business_status_filter")}
-                onChange={(_, value: string | null) => {
-                  if (!value) return;
-                  setAppliedBusinessActive(
-                    value === "all" ? null : value === "active",
-                  );
-                  setPageBusiness(0);
-                }}
-                sx={{
-                  ...segmentation,
-                  justifySelf: { md: "end" },
-                  "& button": { flex: "1 1 0" },
-                }}
+                activeCount={appliedBusinessActive === null ? 0 : 1}
+                onOpen={() => setDraftBusinessActive(appliedBusinessActive)}
+                onFilter={() => { setAppliedBusinessActive(draftBusinessActive); setPageBusiness(0); }}
+                onClear={() => { setDraftBusinessActive(true); setAppliedBusinessActive(true); setPageBusiness(0); }}
               >
-                <ToggleButton value="active">
-                  {t("actions:status_filter.active")}
-                </ToggleButton>
-                <ToggleButton value="inactive">
-                  {t("actions:status_filter.inactive")}
-                </ToggleButton>
-                <ToggleButton value="all">
-                  {t("actions:status_filter.all")}
-                </ToggleButton>
-              </ToggleButtonGroup>
-              {businessExpanded && businessCreateButton}
-            </CatalogToolbar>
+                <ActiveStatusSelect
+                  value={draftBusinessActive === null ? "all" : draftBusinessActive ? "active" : "inactive"}
+                  onChange={(value) => setDraftBusinessActive(value === "all" ? null : value === "active")}
+                  disabled={isBusyBusiness}
+                />
+              </Filter>}
+              selectedFilters={appliedBusinessActive !== null && <CatalogFilters>
+                <FilterChips
+                  label={t(appliedBusinessActive ? "actions:status_filter.active" : "actions:status_filter.inactive")}
+                  disabled={isBusyBusiness}
+                  onAction={() => { setAppliedBusinessActive(null); setPageBusiness(0); }}
+                />
+              </CatalogFilters>}
+              search={(
+                <InputSearch
+                  value={searchTermBusiness}
+                  onChange={(value) => {
+                    setSearchTermBusiness(value);
+                    setPageBusiness(0);
+                  }}
+                  placeholder={t("actions:search_business_actions_placeholder")}
+                  fullWidth
+                  disabled={isBusyBusiness}
+                />
+              )}
+              actions={businessExpanded && businessCreateButton}
+            />
             <ActionCatalog
               scope="business"
               headingId="actions-heading-business"
@@ -952,103 +931,108 @@ const ActionsPage: FC = () => {
               {t("actions:view_mode_system")}
             </ActionSectionTitle>
           </Box>
-          <CatalogToolbar>
-            <InputSearch
-              value={searchTerm}
-              onChange={(value) => {
-                setSearchTerm(value);
-                setPage(0);
-              }}
-              placeholder={t("actions:search_placeholder")}
-              variant="outlined"
-              fullWidth
-              disabled={isBusySystem}
-            />
-            <Filter
-              disabled={isBusySystem}
-              applyDisabled={isBusySystem}
-              onOpen={() => {
-                setDraftFilterActive(appliedFilterActive);
-                setDraftFilterActionKeys(appliedFilterActionKeys);
-              }}
-              onFilter={handleApplyFilters}
-              onClear={handleClearFilters}
-              activeCount={activeFiltersCount}
-              title={t("actions:filter_modal_title")}
-              subtitle={t("actions:filter_modal_subtitle")}
-            >
-              <SelectMultipleInput
-                label={t("actions:table.key")}
-                options={actionFilterOptions}
-                value={draftFilterActionKeys}
-                onChange={setDraftFilterActionKeys}
-                placeholder={t("actions:form.key_placeholder")}
-                disabled={
-                  isLoadingAllActions || isFetchingAllActions || isBusySystem
-                }
-              />
-              <ActiveStatusSelect
-                value={
-                  draftFilterActive === null
-                    ? "all"
-                    : draftFilterActive
-                      ? "active"
-                      : "inactive"
-                }
-                onChange={(value) =>
-                  setDraftFilterActive(
-                    value === "all" ? null : value === "active",
-                  )
-                }
+          <CatalogToolbar
+            filter={(
+              <Filter
+                disabled={isBusySystem}
+                applyDisabled={isBusySystem}
+                onOpen={() => {
+                  setDraftFilterActive(appliedFilterActive);
+                  setDraftFilterActionKeys(appliedFilterActionKeys);
+                }}
+                onFilter={handleApplyFilters}
+                onClear={handleClearFilters}
+                activeCount={activeFiltersCount}
+                title={t("actions:filter_modal_title")}
+                subtitle={t("actions:filter_modal_subtitle")}
+              >
+                <SelectMultipleInput
+                  label={t("actions:table.key")}
+                  options={actionFilterOptions}
+                  value={draftFilterActionKeys}
+                  onChange={setDraftFilterActionKeys}
+                  placeholder={t("actions:form.key_placeholder")}
+                  disabled={
+                    isLoadingAllActions || isFetchingAllActions || isBusySystem
+                  }
+                />
+                <ActiveStatusSelect
+                  value={
+                    draftFilterActive === null
+                      ? "all"
+                      : draftFilterActive
+                        ? "active"
+                        : "inactive"
+                  }
+                  onChange={(value) =>
+                    setDraftFilterActive(
+                      value === "all" ? null : value === "active",
+                    )
+                  }
+                  disabled={isBusySystem}
+                />
+              </Filter>
+            )}
+            selectedFilters={activeFiltersCount > 0 && (
+              <CatalogFilters>
+                {appliedFilterActionKeys.map((actionKey) => (
+                  <FilterChips
+                    disabled={isBusySystem}
+                    key={actionKey}
+                    label={t("actions:filter_chips.action", {
+                      value:
+                        actionFilterOptions.find(
+                          (option) => option.value === actionKey,
+                        )?.label ?? actionKey,
+                    })}
+                    onAction={() => {
+                      setAppliedFilterActionKeys((keys) =>
+                        keys.filter((key) => key !== actionKey),
+                      );
+                      setPage(0);
+                    }}
+                  />
+                ))}
+                {appliedFilterActive !== null && (
+                  <FilterChips
+                    disabled={isBusySystem}
+                    label={t(
+                      appliedFilterActive
+                        ? "actions:filter_chips.active_only"
+                        : "actions:status_filter.inactive",
+                    )}
+                    onAction={() => {
+                      setAppliedFilterActive(null);
+                      setPage(0);
+                    }}
+                  />
+                )}
+              </CatalogFilters>
+            )}
+            search={(
+              <InputSearch
+                value={searchTerm}
+                onChange={(value) => {
+                  setSearchTerm(value);
+                  setPage(0);
+                }}
+                placeholder={t("actions:search_placeholder")}
+                fullWidth
                 disabled={isBusySystem}
               />
-            </Filter>
-            <Button
-              id="actions-create-system"
-              variant="contained"
-              startIcon={<AddCircleOutlinedIcon />}
-              onClick={handleOpenCreateModal}
-              disabled={isBusySystem}
-            >
-              {t("actions:new_action")}
-            </Button>
-          </CatalogToolbar>
-          {activeFiltersCount > 0 && (
-            <CatalogFilters>
-              {appliedFilterActionKeys.map((actionKey) => (
-                <FilterChips
-                  disabled={isBusySystem}
-                  key={actionKey}
-                  label={t("actions:filter_chips.action", {
-                    value:
-                      actionFilterOptions.find(
-                        (option) => option.value === actionKey,
-                      )?.label ?? actionKey,
-                  })}
-                  onAction={() => {
-                    setAppliedFilterActionKeys((keys) =>
-                      keys.filter((key) => key !== actionKey),
-                    );
-                    setPage(0);
-                  }}
-                />
-              ))}
-              {appliedFilterActive !== null && (
-                <FilterChips
-                  disabled={isBusySystem}
-                  label={t(
-                    appliedFilterActive
-                      ? "actions:filter_chips.active_only"
-                      : "actions:status_filter.inactive",
-                  )}
-                  onAction={() => {
-                    setAppliedFilterActive(null);
-                    setPage(0);
-                  }}
-                />
-              )}
-            </CatalogFilters>
-          )}
+            )}
+            actions={(
+              <Button
+                id="actions-create-system"
+                variant="contained"
+                startIcon={<AddCircleOutlinedIcon />}
+                onClick={handleOpenCreateModal}
+                disabled={isBusySystem}
+              >
+                {t("actions:new_action")}
+              </Button>
+            )}
+          />
           <ActionCatalog
             scope="system"
             headingId="actions-heading-system"

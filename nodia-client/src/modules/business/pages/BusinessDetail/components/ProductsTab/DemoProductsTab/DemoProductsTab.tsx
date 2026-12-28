@@ -16,6 +16,7 @@ import Filter from "../../../../../../../components/Filter";
 import ActiveStatusSelect from "../../../../../../../components/Filter/components/ActiveStatusSelect";
 import type { ActiveFilterStatus } from "../../../../../../../components/Filter/components/ActiveStatusSelect/types";
 import FilterChips from "../../../../../../../components/Filter/components/FilterChips";
+import { TableToolbar } from "../../../../../../../components/TableToolbar";
 import InputSearch from "../../../../../../../components/inputs/InputSearch";
 import SelectSingleInput from "../../../../../../../components/inputs/SelectSingleInput";
 import TextInput from "../../../../../../../components/inputs/TextInput";
@@ -36,7 +37,7 @@ import type { ProductSaveTarget } from "../components/ProductModal/hooks/useDefe
 import ProductSalePrice from "../components/ProductSalePrice";
 import ProductHistoryDrawer from "../components/ProductHistoryDrawer";
 import { ProductCatalog, ProductCatalogHeading, ProductCatalogResults, ProductCatalogTableScroll } from "../catalogStyles";
-import { AppliedCriteria, CatalogFilters, CatalogToolbar, EditorialCatalogToolbar } from "./styles";
+import { AppliedCriteria, CatalogFilters } from "./styles";
 
 type Editor = { kind: "create" } | { kind: "edit" | "rule" | "history" | "activity"; product: ProductEntity };
 type Presence = "present" | "missing" | "all";
@@ -207,7 +208,6 @@ export default function DemoProductsTab({ businessId, invoiceGate }: { businessI
     placeholder={t("business:search_products_placeholder")} ariaLabel={t("business:search_products_label")} disabled={writing} />;
   const addProduct = <Button id={editorial ? createId : undefined} variant="contained" startIcon={<AddOutlined />}
     disabled={busy} onClick={() => open({ kind: "create" }, createId)}>{t("business:add_single_product")}</Button>;
-  const Toolbar = editorial ? EditorialCatalogToolbar : CatalogToolbar;
   const Root = editorial ? ProductCatalog : Stack;
   const TableScroll = editorial ? ProductCatalogTableScroll : TableContainer;
   const align = editorial ? "right" : "inherit";
@@ -239,7 +239,7 @@ export default function DemoProductsTab({ businessId, invoiceGate }: { businessI
     }
   };
 
-  const filters = editorial && <Filter
+  const filters = <Filter
     title={t("business:filter_products_title")}
     activeCount={activeCount} disabled={busy}
     applyDisabled={Boolean(draft.stock.trim()) && parseStockQuantity(draft.stock) === null}
@@ -250,13 +250,9 @@ export default function DemoProductsTab({ businessId, invoiceGate }: { businessI
   return (
     <Root ref={catalog} {...(!editorial && { spacing: 2 })} sx={editorial ? { rowGap: { xs: 1.5, sm: 2 } } : { minWidth: 0 }}>
       {editorial && <ProductCatalogHeading ref={heading} tabIndex={-1}>{resultLabel}</ProductCatalogHeading>}
-      <Toolbar>
-        {searchInput}
-        {filters}
-        {addProduct}
-      </Toolbar>
-      {editorial ? (
-        activeCount > 0 && <AppliedCriteria>
+      <TableToolbar
+        filter={filters}
+        selectedFilters={activeCount > 0 && <AppliedCriteria>
           {status !== "all" && <FilterChips label={t("business:filter_chips_status", { value: t("core:active_filter." + status) })}
             onAction={() => apply({ ...criteria, status: "all" })} disabled={busy} />}
           {(["code", "barcode"] as const).map(key => criteria[key] !== "all" && <FilterChips key={key}
@@ -264,8 +260,10 @@ export default function DemoProductsTab({ businessId, invoiceGate }: { businessI
             onAction={() => apply({ ...criteria, [key]: "all" })} disabled={busy} />)}
           {maximum !== null && <FilterChips label={t("business:filter_chips_stock", { value: "≤ " + formatQuantity(maximum, i18n.language) })}
             onAction={() => apply({ ...criteria, stock: "" })} disabled={busy} />}
-        </AppliedCriteria>
-      ) : filterFields(criteria, apply)}
+        </AppliedCriteria>}
+        search={searchInput}
+        actions={addProduct}
+      />
       {invoiceGate}
       <QueryErrorAlert isError={products.isError} isFetching={products.isFetching} onRetry={products.refetch} />
       {products.isFetching && !products.isPending && <LinearProgress />}

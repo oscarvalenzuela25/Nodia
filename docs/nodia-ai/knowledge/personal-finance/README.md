@@ -177,3 +177,11 @@ registra la nueva jerarquía visual, la navegación del resumen al listado y
 la recuperación local de formularios. El ajuste emplea los agregados y reglas
 financieras existentes. El contexto funcional de NodiaAI sigue siendo
 el definido por los contratos y las fichas publicadas.
+
+## Evaluación de identificadores e historial — 2026-12-27
+
+El [Plan Client 24](../../../mvp/24-personal-finance-client-plan.md#identificador-sugerido-e-historial-de-obligaciones--2026-12-27)
+describe la sugerencia de identificador al crear categorías y grupos, y la
+apertura del historial de una obligación mediante el filtro `obligation_id`.
+Son recorridos de Client sobre los contratos publicados. El historial consulta
+al propietario seleccionado y abarca también los pagos archivados.
