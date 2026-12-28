@@ -95,6 +95,22 @@ describe("FinanceTable", () => {
     expect(callbacks.onToggle).toHaveBeenCalledWith(row);
   });
 
+  it("reaches an obligation's history before its activity action with the keyboard", async () => {
+    const user = userEvent.setup();
+    const callbacks = props({ onViewHistory: vi.fn() });
+    render(<FinanceTable {...callbacks} />);
+
+    await user.click(screen.getByRole("button", { name: "finance:row_actions:Movimiento personal" }));
+    const edit = screen.getByRole("menuitem", { name: "finance:update" });
+    const history = screen.getByRole("menuitem", { name: "finance:movement_history" });
+    edit.focus();
+    await user.keyboard("{ArrowDown}");
+    expect(history).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(callbacks.onViewHistory).toHaveBeenCalledWith(row);
+    expect(callbacks.onToggle).not.toHaveBeenCalled();
+  });
+
   it("retains existing data on a failed refetch and uses soft loading", () => {
     const callbacks = props();
     const view = render(<FinanceTable {...callbacks} />);

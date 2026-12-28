@@ -45,6 +45,15 @@
   "actions": {
     "update": "Actualizar"
   },
+  "assignments": {
+    "view_roles_one": "Ver {{count}} rol",
+    "view_roles_other": "Ver {{count}} roles",
+    "view_modules_one": "Ver {{count}} módulo",
+    "view_modules_other": "Ver {{count}} módulos",
+    "view_for_user": "{{action}} de {{name}}",
+    "roles_title": "Roles asignados",
+    "modules_title": "Módulos asignados"
+  },
   "filter_chips": {
     "name": "Nombre: {{value}}",
     "email": "Email: {{value}}",

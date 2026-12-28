@@ -33,16 +33,16 @@ export const Line = styled("li")(({ theme }) => ({
     gridTemplateAreas: '"picture product product" "controls controls remove" "editor editor editor"',
     backgroundColor: alpha(theme.palette.primary.main, .035),
   },
-  "@container (min-width: 34rem)": {
+  "@container (min-width: 44rem)": {
     "[data-enlarged='false'] &[data-price-editing='false']": {
-      gridTemplateColumns: "40px minmax(0, 1fr) min(48%, 16rem) var(--pos-line-control-size)",
+      gridTemplateColumns: "40px minmax(0, 1fr) min(54%, 24rem) var(--pos-line-control-size)",
       gridTemplateAreas: '"picture copy controls remove"',
       "@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse))": {
         "--pos-line-control-size": "32px",
       },
     },
     "[data-enlarged='false'] &[data-price-editing='true']": {
-      gridTemplateColumns: "40px minmax(0, 1fr) min(48%, 16rem) var(--pos-line-control-size)",
+      gridTemplateColumns: "40px minmax(0, 1fr) min(54%, 24rem) var(--pos-line-control-size)",
       gridTemplateAreas: '"picture product controls remove" ". editor editor editor"',
     },
   },
@@ -54,10 +54,20 @@ export const Picture = styled(Avatar)(({ theme }) => ({
   "& img": { objectFit: "contain" },
 }));
 export const LineControls = styled(Box)(({ theme }) => ({
-  gridArea: "controls", display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "flex-end",
+  gridArea: "controls", display: "grid", gridTemplateColumns: "minmax(0, 1fr)", justifyItems: "end",
   gap: theme.spacing(.5, .75), minWidth: 0,
-  "[data-price-editing='true'] &": { justifyContent: "space-between" },
-  "@container (min-width: 34rem)": { columnGap: theme.spacing(1.5) },
+  "@container (min-width: 32rem)": {
+    "[data-enlarged='false'] &": {
+      gridTemplateColumns: "minmax(0, 1.6fr) minmax(0, 1fr)", columnGap: theme.spacing(1.5),
+      "--pos-subtotal-min-height": "var(--pos-line-control-size)",
+    },
+  },
+  "@container (min-width: 43rem)": {
+    "[data-enlarged='true'] &": {
+      gridTemplateColumns: "minmax(0, 1.4fr) minmax(0, 1fr)", columnGap: theme.spacing(1.5),
+      "--pos-subtotal-min-height": "var(--pos-line-control-size)",
+    },
+  },
 }));
 export const Copy = styled(Box)(({ theme }) => ({
   gridArea: "copy", display: "grid", gap: theme.spacing(.25), minWidth: 0, overflowWrap: "anywhere",
@@ -84,11 +94,15 @@ export const ProductDetails = styled(Box)({
   "[data-price-editing='false'] &": { gridArea: "auto" },
 });
 export const LineTotal = styled(Typography)({
-  position: "relative", minWidth: 0, maxWidth: "100%", textAlign: "end", overflowWrap: "anywhere", fontWeight: 700,
+  position: "relative", display: "grid", alignItems: "center", alignSelf: "start",
+  minHeight: "var(--pos-subtotal-min-height, auto)", minWidth: 0, maxWidth: "100%", textAlign: "end",
+  overflowWrap: "anywhere", fontWeight: 700, lineHeight: 1.3,
   fontSize: "calc(.875rem * var(--sale-font-scale, 1))", fontVariantNumeric: "tabular-nums",
-  "@container (min-width: 17rem)": { minWidth: "4.75rem" },
 });
-export const RemoveAction = styled("span")({ gridArea: "remove", justifySelf: "end", display: "inline-flex" });
+export const RemoveAction = styled("span")({
+  gridArea: "remove", justifySelf: "end", alignSelf: "start", display: "inline-flex",
+  "@container (min-width: 44rem)": { "[data-enlarged='false'] &": { alignSelf: "center" } },
+});
 export const ActionButton = styled(IconButton)(({ theme }) => ({
   width: 44, height: 44, borderRadius: theme.shape.borderRadius, color: theme.palette.text.primary,
   border: `1px solid ${theme.palette.divider}`, backgroundColor: "transparent",

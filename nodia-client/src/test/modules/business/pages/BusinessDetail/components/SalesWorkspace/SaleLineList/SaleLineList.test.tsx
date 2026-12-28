@@ -86,6 +86,23 @@ describe("SaleLineList", () => {
     expect(within(region).queryByRole("heading", { name: "Agrega el primer producto" })).not.toBeInTheDocument();
     expect(within(region).getAllByRole("listitem")).toHaveLength(1);
   });
+  it("keeps the full decimal quantity and exact subtotal editable at maximum text size", async () => {
+    const onStep = vi.fn();
+    const onRemove = vi.fn();
+    render(<SaleLineList {...defaults} lines={[{ ...line, measurement_unit: "kg", quantity: 2147483646.123 }]}
+      quantityDrafts={{ "1": "2147483646,123" }} fontScale={200} onStep={onStep} onRemove={onRemove} />);
+
+    const region = within(screen.getByRole("region", { name: "Productos de la venta" }));
+    const input = region.getByRole("textbox", { name: "Cantidad" });
+    expect(input).toHaveValue("2147483646,123");
+    expect(input).toBeValid();
+    expect(region.getByText("Subtotal: $4.294.967.292.246")).toBeInTheDocument();
+    expect(region.getByRole("button", { name: /Aumentar cantidad/ })).toBeDisabled();
+    await userEvent.click(region.getByRole("button", { name: /Disminuir cantidad/ }));
+    expect(onStep).toHaveBeenCalledExactlyOnceWith("1", -1);
+    await userEvent.click(region.getByRole("button", { name: /Quitar Selected synthetic product/ }));
+    expect(onRemove).toHaveBeenCalledExactlyOnceWith("1");
+  });
   it("renders each selected product once, with frozen offer price, exact subtotal and only the quantity actions", async () => {
     const onStep = vi.fn(), onQuantity = vi.fn();
     render(<SaleLineList {...defaults} onStep={onStep} onQuantity={onQuantity} />);

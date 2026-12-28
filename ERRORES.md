@@ -906,6 +906,100 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
   cambia ambos controles y conserva la misma instancia del SDK de Google.
   [QA de Core](docs/QA/Core.md#casos).
 
+## CLIENT-UI-35 · El historial de una obligación quedaba debajo de Desactivar
+
+- **Detectado en producción sobre `1020e54c`.** Al abrir el menú de una
+  obligación activa, Desactivar aparecía antes de Ver historial de
+  movimientos. La prueba con flecha abajo desde Actualizar recibió el
+  foco en `finance:deactivate` cuando esperaba `finance:movement_history`.
+- **Causa verificada.** `FinanceTable` montaba la acción de historial
+  después del cambio de actividad en el mismo menú.
+- **Corrección.** El historial se monta entre Actualizar y la acción de
+  cambiar la actividad. Conserva el mismo destino y filtro de obligación.
+- **Prueba y prevención.** La prueba navega con flecha abajo desde Actualizar
+  y abre el historial con Enter. Pasaron 17 pruebas de Finanzas. Edge confirmó
+  el orden a 1440 y 390 px y abrió Movimientos desde la demo móvil.
+
+## CLIENT-UI-36 · La importación OCR ocultaba la vista previa y la consola
+
+- **Detectado en producción sobre `1020e54c`.** Las imágenes se reducían
+  a una miniatura de hasta 64 px de alto. Durante la consulta de proveedores,
+  la zona de carga aún invitaba a seleccionar un original. La selección de
+  IA aparecía como cuatro campos y no había consola a la derecha en reposo.
+- **Causa verificada.** El importador montaba el lector de archivo dentro
+  del botón de carga, usaba un indicador de 12 px junto al texto y sólo
+  mostraba `AnalysisConsole` debajo de la configuración al comenzar el
+  análisis. El selector se componía localmente.
+- **Corrección.** El desplegable de NodiaAI recibe la selección de OCR.
+  El importador anuncia la carga inicial de proveedores y muestra la vista
+  previa de una imagen o los datos del PDF. Mantiene visible la consola.
+- **Prueba y prevención.** Pasaron los 65 casos del importador. Edge verificó
+  la consulta de proveedores retenida, arrastre de imagen, vista previa de
+  160 px y retorno de foco del selector con Escape. La consola quedó a la
+  derecha a 1573 px y debajo a 390 px. El recorrido usó respuestas simuladas
+  y registró cero peticiones de análisis o mutación.
+
+## CLIENT-UI-37 · Facturas separaba los totales y las cantidades desplazaban el carrito
+
+- **Detectado en producción sobre `1020e54c`.** Facturas mostraba los
+  totales bajo la barra de búsqueda y un desplegable de ayuda junto a ellos.
+  Las filas repetían el texto Activo. En Edge a 1573 px, el buscador quedó en
+  `y=397.47` y el resumen en `y=452.03`. En POS a 390 px y 110 %, al pasar
+  de 1 a `1000000,123`, el subtotal se movió 37 px y el renglón creció 26 px.
+- **Causa verificada.** El resumen de Facturas se montaba fuera de la barra
+  de tabla y la celda colocaba punto y texto después del código. El selector
+  de cantidad recalculaba su ancho con cada cambio de dígitos y compartía
+  con el subtotal una fila flexible que admitía saltos de línea.
+- **Corrección.** Los totales visibles van entre el buscador y Nueva factura
+  cuando hay espacio. Se retira la ayuda desplegable y se muestra el estado
+  a la izquierda del código con texto al enfocar o pasar el puntero. El
+  carrito reserva el espacio de la cantidad y adapta el subtotal al ancho.
+- **Prueba y prevención.** Pasaron 62 pruebas de Facturas y POS. En Edge se
+  comprobó la barra y el carrito de 320 a 1573 px y con ampliación hasta
+  200 %. El subtotal conservó su posición al incrementar a `2147483646,123`
+  a 390 px y 110 %, y a 1573 px y 200 %.
+- **Carga en Facturas.** A 600 px, la segunda línea del resumen desplazaba
+  4,03 px el inicio del área de resultados porque su separación superaba el
+  espacio reservado. Con 8 px entre líneas y 52 px de reserva, el área
+  conservó su posición al liberar la consulta en los cinco anchos probados.
+  La paginación y la búsqueda por código mantuvieron sus totales exactos.
+
+## CLIENT-UI-38 · Las asignaciones estiraban las filas de Usuarios
+
+- **Detectado sobre `1020e54c`.** En Edge a 1440 px y modo claro, una fila
+  con 9 roles y 12 módulos medía 1121 px de alto. Contenía 22 etiquetas,
+  incluida la del estado. Activo e Inactivo usaban `rgb(0, 0, 0)`.
+- **Causa verificada.** `renderAssignments` montaba una etiqueta por cada
+  relación en un contenedor que pasaba a nuevas filas. `renderStatus`
+  forzaba `text.primary` para ambos estados.
+- **Corrección.** La tabla y la tarjeta muestran recuentos que abren el
+  listado completo de roles o módulos. El estado usa verde o rojo con
+  texto, icono y contraste adaptado a la paleta.
+- **Prueba y prevención.** Edge verificó 9 roles, 12 módulos y devolución
+  de foco con Escape al cambiar de ancho. La fila midió 65 px a 1440 px
+  y la tarjeta 303 px a 390 px. El contraste mínimo medido fue 4.80:1.
+  La cobertura de Client comprueba los listados y la recuperación del foco.
+
+## CLIENT-UI-39 · Los switches de conexión de IA tenían la pista desalineada
+
+- **Detectado sobre `1020e54c`.** En Edge, con API key apagado y Agentic
+  encendido, la raíz de ambos switches medía 44 px. A 1440 px en claro y
+  390 px en oscuro, el centro de la pista quedaba 3 px debajo del pulgar.
+- **Causa verificada.** `StyledFormControlLabel` fijaba 44 px de alto mínimo
+  en `.MuiSwitch-root` y `SwitchWrapper` repetía la regla en móvil. MUI
+  expandía la pista y mantenía el pulgar en su posición nominal.
+- **Corrección.** La etiqueta conserva el alto táctil de 44 px y el switch
+  usa la geometría propia de MUI.
+- **Prueba y prevención.** Edge midió pista de 14 px, pulgar de 20 px y
+  centros alineados en ambos tamaños. La etiqueta activa su control y
+  cerrar sin guardar conserva las opciones. Una prueba de Client cubre
+  la etiqueta y un modo deshabilitado por catálogo.
+
+El importador, los indicadores de Facturas, el carrito y el formulario de
+proveedores cambian de presentación. Se conservan las capacidades y los
+contratos de IA publicados. La validación visual usó datos sintéticos y no
+ejecutó inferencias.
+
 ## REL-012 · La prueba de LinkedIn asumía un prefijo de API fijo
 
 - **Detectado el 2026-12-18.** La CI de producción V1 en `3f55e6d7f`

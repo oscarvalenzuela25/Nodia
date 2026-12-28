@@ -57,6 +57,32 @@ describe("ProviderConnectionForm", () => {
     expect(sileo.success).toHaveBeenCalledOnce();
   });
 
+  it("keeps the native switch dimensions inside a larger clickable label", async () => {
+    const user = userEvent.setup();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = render(
+      <QueryClientProvider client={queryClient}>
+        <ProviderConnectionForm provider={provider} onClose={vi.fn()} />
+      </QueryClientProvider>,
+    );
+    try {
+      const input = screen.getByRole("switch", { name: /^API key$/ });
+      await waitFor(() => expect(input).toBeEnabled());
+      expect(input.closest("label")).toHaveStyle({ minHeight: "44px" });
+      expect(input.closest(".MuiSwitch-root")).not.toHaveStyle({ minHeight: "44px" });
+      expect(input).not.toBeChecked();
+      await user.click(screen.getByText("API key", { exact: true }));
+      expect(input).toBeChecked();
+      await user.keyboard(" ");
+      expect(input).not.toBeChecked();
+      expect(services.updateAiProvider).not.toHaveBeenCalled();
+    } finally {
+      view.unmount();
+      await queryClient.cancelQueries();
+      queryClient.clear();
+    }
+  });
+
   it("creates an OpenAI API connection without offering unsupported subscription modes", async () => {
     const user = userEvent.setup(), close = vi.fn();
     vi.mocked(services.getAiProviderCatalog).mockResolvedValue([{ ...catalog, id: "openai-catalog", key: "openai", name: "OpenAI", can_use_agentic: false, }]);
