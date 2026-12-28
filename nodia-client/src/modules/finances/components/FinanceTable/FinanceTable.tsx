@@ -424,6 +424,14 @@ const FinanceTable = <
           </ListItemIcon>
           <ListItemText primary={t("finance:update")} />
         </MenuItem>
+        {onViewHistory && (
+          <MenuItem disabled={busy} onClick={() => perform(onViewHistory)}>
+            <ListItemIcon>
+              <HistoryOutlinedIcon fontSize="small" color="primary" />
+            </ListItemIcon>
+            <ListItemText primary={t("finance:movement_history")} />
+          </MenuItem>
+        )}
         <MenuItem disabled={busy} onClick={() => perform(onToggle)}>
           <ListItemIcon>
             {action?.record.is_active ? (
@@ -443,14 +451,6 @@ const FinanceTable = <
             )}
           />
         </MenuItem>
-        {onViewHistory && (
-          <MenuItem disabled={busy} onClick={() => perform(onViewHistory)}>
-            <ListItemIcon>
-              <HistoryOutlinedIcon fontSize="small" color="primary" />
-            </ListItemIcon>
-            <ListItemText primary={t("finance:movement_history")} />
-          </MenuItem>
-        )}
         {onPayment && !paymentInline && (
           <MenuItem
             disabled={

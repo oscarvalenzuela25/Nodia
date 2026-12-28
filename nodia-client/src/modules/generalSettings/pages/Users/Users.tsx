@@ -33,12 +33,14 @@ import CheckCircleOutlineOutlinedIcon from "@mui/icons-material/CheckCircleOutli
 import { Skeleton } from "boneyard-js/react";
 import CatalogLoading from "../../CatalogLoading";
 import { sileo } from "sileo";
+import { readableColor } from "@nodia/ui-preferences/contrast";
 
 import Filter from "../../../../components/Filter";
 import ActiveStatusSelect from "../../../../components/Filter/components/ActiveStatusSelect";
 import FilterChips from "../../../../components/Filter/components/FilterChips";
 import InputSearch from "../../../../components/inputs/InputSearch";
 import SelectMultipleInput from "../../../../components/inputs/SelectMultipleInput";
+import BaseModal from "../../../../components/BaseModal";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
 import MobileRecordCard from "../../../../components/MobileRecordCard";
 import EditorialThemeProvider from "../../../../providers/EditorialThemeProvider";
@@ -68,8 +70,11 @@ import {
   PageHeader,
   UserTable,
   UserInfo,
+  AssignmentButton,
   AssignmentList,
 } from "./styles";
+
+type AssignmentScope = "roles" | "modules";
 
 const Users: FC = () => {
   const { t, i18n } = useTranslation(["users", "modules", "roles", "core"]);
@@ -81,6 +86,7 @@ const Users: FC = () => {
   const focusOrigin = useRef<{ element?: HTMLElement; row?: string }>(undefined);
   const menuId = `${catalogId}-menu`;
   const rowActionId = (id: string) => `${catalogId}-actions-${id}`;
+  const assignmentId = (id: string, scope: AssignmentScope) => `${catalogId}-${scope}-${id}`;
 
   const [searchTerm, setSearchTerm] = useState<string>("");
   const [page, setPage] = useState<number>(0);
@@ -107,6 +113,11 @@ const Users: FC = () => {
   // User Create / Edit Modal state
   const [isUserModalOpen, setIsUserModalOpen] = useState<boolean>(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
+  const [assignmentDialog, setAssignmentDialog] = useState<{
+    user: User;
+    scope: AssignmentScope;
+    open: boolean;
+  } | null>(null);
   const initialData = useMemo<UserFormData | null>(() => selectedUser && ({
     id: selectedUser.id,
     name: selectedUser.name,
@@ -455,49 +466,66 @@ const Users: FC = () => {
     setPage(0);
   };
 
-  const renderAssignments = (user: User, scope: "roles" | "modules") => {
-    const values = user[scope];
-    if (!values?.length) return t("users:empty_value");
+  const renderAssignments = (user: User, scope: AssignmentScope) => {
+    const count = user[scope]?.length ?? 0;
+    if (!count) return t("users:empty_value");
 
+    const id = assignmentId(user.id, scope);
+    const action = t(scope === "roles" ? "users:assignments.view_roles" : "users:assignments.view_modules", { count });
+    return (
+      <AssignmentButton
+        id={id}
+        variant="outlined"
+        size="small"
+        disabled={isBusy}
+        aria-haspopup="dialog"
+        aria-label={t("users:assignments.view_for_user", { action, name: user.name?.trim() || user.email })}
+        onClick={(event) => {
+          focusOrigin.current = { element: event.currentTarget, row: id };
+          setAssignmentDialog({ user, scope, open: true });
+        }}
+      >
+        {action}
+      </AssignmentButton>
+    );
+  };
+
+  const renderAssignmentList = (user: User, scope: AssignmentScope) => {
     const options = scope === "roles" ? filterRolesResponse?.data : filterModulesResponse?.data;
     const label = scope === "roles" ? getRoleFilterLabel : getModuleFilterLabel;
     return (
-      <AssignmentList>
-        {values.map((value) => {
+      <AssignmentList tabIndex={0}>
+        {user[scope]?.map((value) => {
           const id = typeof value === "string" ? value : value.id;
           const resolved = typeof value === "string"
             ? options?.find((item) => item.id === value || item.key === value) ?? value
             : value;
-          return (
-            <Chip
-              key={id}
-              label={label(resolved)}
-              size="small"
-              variant="outlined"
-              color={scope === "roles" ? "primary" : "secondary"}
-            />
-          );
+          return <li key={id}>{label(resolved)}</li>;
         })}
       </AssignmentList>
     );
   };
 
-  const renderStatus = (user: User) => (
-    <Chip
-      size="small"
-      label={t(user.is_active ? "users:status.active" : "users:status.inactive")}
-      variant="outlined"
-      icon={user.is_active ? <CheckCircleOutlineOutlinedIcon /> : <BlockOutlinedIcon />}
-      sx={{
-        borderRadius: 0,
-        color: "text.primary",
-        width: "max-content",
-        maxWidth: "none",
-        "& .MuiChip-icon": { fontSize: 14, color: "inherit" },
-        "& .MuiChip-label": { px: 0.75 },
-      }}
-    />
-  );
+  const renderStatus = (user: User) => {
+    const tone = user.is_active ? "success" : "error";
+    return (
+      <Chip
+        size="small"
+        label={t(user.is_active ? "users:status.active" : "users:status.inactive")}
+        variant="outlined"
+        color={tone}
+        icon={user.is_active ? <CheckCircleOutlineOutlinedIcon /> : <BlockOutlinedIcon />}
+        sx={({ palette }) => ({
+          borderRadius: 0,
+          color: readableColor(palette[tone].main, [palette.background.paper], 4.8),
+          width: "max-content",
+          maxWidth: "none",
+          "& .MuiChip-icon": { fontSize: 14, color: "inherit" },
+          "& .MuiChip-label": { px: 0.75 },
+        })}
+      />
+    );
+  };
 
   const hasSearchFilters = Boolean(searchTerm.trim()) ||
     activeFiltersCount > (appliedFilterActive !== null ? 1 : 0) || appliedFilterActive !== true;
@@ -852,6 +880,21 @@ const Users: FC = () => {
           </MenuItem>
         )}
       </Menu>
+
+      {assignmentDialog && (
+        <BaseModal
+          open={assignmentDialog.open}
+          onClose={() => setAssignmentDialog({ ...assignmentDialog, open: false })}
+          onExited={() => {
+            setAssignmentDialog(null);
+            restoreCatalogueFocus();
+          }}
+          title={t(assignmentDialog.scope === "roles" ? "users:assignments.roles_title" : "users:assignments.modules_title")}
+          subtitle={assignmentDialog.user.name?.trim() || assignmentDialog.user.email}
+        >
+          {renderAssignmentList(assignmentDialog.user, assignmentDialog.scope)}
+        </BaseModal>
+      )}
 
       <UserModal
         open={isUserModalOpen}

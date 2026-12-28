@@ -72,7 +72,7 @@ export default function SaleLineList({ lines, images, disabled, imageLoading, im
             <Copy>
               <LineIdentity>
                 <ProductDetails>
-                  <Typography sx={{ fontSize: "calc(1rem * var(--sale-font-scale, 1))", fontWeight: 700 }}>{line.name}</Typography>
+                  <Typography sx={{ fontSize: "calc(1rem * var(--sale-font-scale, 1))", lineHeight: 1.25, fontWeight: 700 }}>{line.name}</Typography>
                   {line.stock_available !== undefined && <Typography id={stockErrorId} variant="body2" color={insufficient ? "error" : "text.secondary"}>
                     {t(insufficient ? "business:stock_tracking.insufficient" : "business:stock_tracking.available_balance", { stock: formatQuantity(line.stock_available, i18n.language) })}
                   </Typography>}

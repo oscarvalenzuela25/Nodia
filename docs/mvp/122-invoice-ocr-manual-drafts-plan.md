@@ -132,6 +132,24 @@ dinámica exacta y las reglas de admisión, presupuesto, inferencia y cierre del
 [contrato vigente](ai-provider-feature-contract.md) y del
 [plan91](91-ai-provider-onboarding-verification.md).
 
+### Selección y actividad del análisis
+
+El compositor de Codex muestra el modelo seleccionado antes de enviar el
+trabajo. El importador reutiliza el selector de NodiaAI para mostrar la
+selección actual antes de **Analizar factura**. La selección de conexión, modo,
+modelo e intensidad se aplica al próximo análisis de esa factura. El selector
+consulta las opciones de la conexión y del modo elegidos y las comprueba antes
+de habilitar el análisis.
+
+La carga vincula un proveedor comercial y admite un solo documento por vez,
+tanto desde el selector de archivos como al arrastrarlo. Las imágenes tienen
+vista previa y los PDF muestran su nombre y tamaño. El importador indica la
+carga inicial de proveedores y conserva la selección durante la recarga.
+**Actividad del análisis** se muestra desde el inicio, a la derecha del
+documento en el espacio de trabajo ancho y debajo de la configuración en el
+estrecho. Los eventos del análisis aparecen en el mismo panel durante la
+ejecución y la revisión.
+
 ## 3. Datos, operaciones y garantías
 
 ### Estado que se recupera

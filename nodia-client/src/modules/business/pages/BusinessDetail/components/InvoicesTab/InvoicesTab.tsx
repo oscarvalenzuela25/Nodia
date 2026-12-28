@@ -7,7 +7,6 @@ import BlockOutlined from "@mui/icons-material/BlockOutlined";
 import CheckCircleOutlineOutlined from "@mui/icons-material/CheckCircleOutlineOutlined";
 import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
-import InfoOutlined from "@mui/icons-material/InfoOutlined";
 import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
 import { Skeleton } from "boneyard-js/react";
 import { sileo } from "sileo";
@@ -234,36 +233,31 @@ function InvoiceCatalog({
         <InputSearch value={search} onChange={(value) => { setSearch(value); setPage(0); }}
           placeholder={t("business:search_invoices_placeholder")} disabled={disabled} fullWidth />
       )}
-      actions={<Button variant="contained" startIcon={<AddOutlined />} disabled={disabled}
-        onClick={(event) => { opener.current = event.currentTarget; setLayer({ kind: "editor" }); }}
-        data-testid="new-invoice-btn">
-        {t("business:new_invoice_btn")}
-      </Button>}
-    />
-    {!unavailable && <Box data-testid="invoices-visible-summary" aria-hidden={!data || undefined} sx={{
-      display: "flex", flexWrap: "wrap", gap: { xs: 1.5, sm: 3 }, alignItems: "baseline",
-      minHeight: 52, pb: 1, fontVariantNumeric: "tabular-nums",
-    }}>
-      {data && <>
-      <Typography variant="body2" color="text.secondary">
-        {t("business:invoices_visible_count_label")}:{" "}
-        <Box component="strong" color="text.primary" data-testid="invoices-visible-count">{invoices.length}</Box>
-      </Typography>
-      <Typography variant="body2" color="text.secondary">
-        {t("business:invoices_visible_total_label")}:{" "}
-        <Box component="strong" color="text.primary" data-testid="invoices-visible-total">
-          {formatClp(summaryTotal.toString(), i18n.language)}
-        </Box>
-      </Typography>
-      <Box component="details" sx={{ "&[open]": { flexBasis: "100%" } }}>
-        <Box component="summary" aria-label={t("business:invoices_visible_info_label")} data-testid="invoices-visible-info-icon"
-          sx={{ cursor: "pointer", width: "fit-content", minHeight: 44, px: 0.75, lineHeight: "44px", color: "text.secondary" }}>
-          <InfoOutlined sx={{ fontSize: 18, verticalAlign: "text-bottom" }} />
-        </Box>
-        <Typography variant="body2" color="text.secondary">{t("business:invoices_visible_info_tooltip")}</Typography>
-      </Box>
+      actions={<>
+        {!unavailable && <Box data-testid="invoices-visible-summary" aria-hidden={!data || undefined} sx={{
+          display: "flex", flexWrap: "wrap", alignItems: "baseline", alignContent: "center", gap: { xs: 1, sm: 2 },
+          inlineSize: { xs: "100%", sm: "17rem", lg: "26rem" }, maxInlineSize: "100%",
+          minBlockSize: { xs: "3.25rem", lg: "2.5rem" },
+          marginInlineEnd: "auto", fontVariantNumeric: "tabular-nums", visibility: data ? "visible" : "hidden",
+        }}>
+          <Typography variant="body2" color="text.secondary">
+            {t("business:invoices_visible_count_label")}:{" "}
+            <Box component="strong" color="text.primary" data-testid="invoices-visible-count">{invoices.length}</Box>
+          </Typography>
+          <Typography variant="body2" color="text.secondary">
+            {t("business:invoices_visible_total_label")}:{" "}
+            <Box component="strong" color="text.primary" data-testid="invoices-visible-total">
+              {formatClp(summaryTotal.toString(), i18n.language)}
+            </Box>
+          </Typography>
+        </Box>}
+        <Button variant="contained" startIcon={<AddOutlined />} disabled={disabled}
+          onClick={(event) => { opener.current = event.currentTarget; setLayer({ kind: "editor" }); }}
+          data-testid="new-invoice-btn">
+          {t("business:new_invoice_btn")}
+        </Button>
       </>}
-    </Box>}
+    />
     <CatalogResults aria-busy={isLoading || isFetching}
       sx={(theme) => ({ [theme.breakpoints.up("sm")]: compactTableFrame(theme) })}>
       {isFetching && !isLoading && <LinearProgress sx={{ position: "absolute", insetInline: 0, top: 0, zIndex: 2 }} />}

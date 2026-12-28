@@ -457,6 +457,19 @@ describe("ProductInvoiceImport Component", () => {
     await user.click(form.getByTestId("save-row-edit"));
     await waitForDraftReady();
   };
+  const aiSelectionTrigger = () => screen.getByRole("button", { name: "Configuración de IA" });
+  const openAiSelection = async () => {
+    await waitFor(() => expect(aiSelectionTrigger()).toBeEnabled());
+    await user.click(aiSelectionTrigger());
+    return screen.getByRole("dialog", { name: "Configuración de IA" });
+  };
+  const closeAiSelection = async () => {
+    const close = within(screen.getByRole("dialog", { name: "Configuración de IA" })).getByRole("button", { name: "Cerrar" });
+    await waitFor(() => expect(close).toBeEnabled());
+    await user.click(close);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Configuración de IA" })).not.toBeInTheDocument());
+  };
+
   const selectProvider = async () => {
     const trigger = screen.getByRole("button", { name: /Proveedor vinculado/i });
     await waitFor(() => expect(trigger).toHaveAttribute("aria-disabled", "false"));
@@ -1093,7 +1106,7 @@ describe("ProductInvoiceImport Component", () => {
     await selectProvider();
     const file = new File(["synthetic"], "synthetic-preserved.pdf", { type: "application/pdf" });
     await user.upload(screen.getByTestId("invoice-file-input"), file);
-    expect(screen.getByRole("button", { name: /Proveedor de IA/ })).toHaveTextContent("Synthetic Gemini selected");
+    expect(aiSelectionTrigger()).toHaveAccessibleDescription(/Synthetic Gemini selected/);
     expect(screen.getByTestId("analyze-invoice-btn")).toBeDisabled();
     expect(screen.getByTestId("analyze-invoice-btn")).toHaveAccessibleName("Analizar factura");
     const availability = screen.getByTestId("check-invoice-ai-availability-btn");
@@ -1105,7 +1118,7 @@ describe("ProductInvoiceImport Component", () => {
     expect(businessServices.verifyIaProviders).toHaveBeenCalledTimes(2);
     expect(businessServices.getInvoiceSelectableModels).toHaveBeenCalledTimes(2);
     expect(screen.getByText(/synthetic-preserved.pdf/)).toBeVisible();
-    expect(screen.getByRole("button", { name: /Proveedor de IA/ })).toHaveTextContent("Synthetic Gemini selected");
+    expect(aiSelectionTrigger()).toHaveAccessibleDescription(/Synthetic Gemini selected/);
     vi.mocked(businessServices.analyzeInvoice).mockResolvedValueOnce(syntheticAnalysis("SYNTHETIC-AFTER-CHECK"));
     await user.click(screen.getByTestId("analyze-invoice-btn"));
     await waitFor(() => expect(businessServices.analyzeInvoice).toHaveBeenCalledOnce());
@@ -1135,7 +1148,7 @@ describe("ProductInvoiceImport Component", () => {
     expect(businessServices.analyzeInvoice).toHaveBeenCalledWith(expect.objectContaining({ file, ai_provider_id: selected.id, model: "synthetic-exact-model", mode: "agentic" }));
     expect(businessServices.analyzeInvoice).toHaveBeenCalledOnce();
     expect(screen.getByText(/synthetic-busy.pdf/)).toBeVisible();
-    expect(screen.getByRole("button", { name: /Proveedor de IA/ })).toHaveTextContent("Synthetic exact Gemini");
+    expect(aiSelectionTrigger()).toHaveAccessibleDescription(/Synthetic exact Gemini/);
   });
   it("does not reuse cached availability after a failed closure-state GET and recovers only on an explicit successful check", async () => {
     const selected = { id: "closure-instance", key: "gemini", name: "Synthetic closure Gemini", mode: "agentic", is_active: true,
@@ -1343,6 +1356,29 @@ describe("ProductInvoiceImport Component", () => {
     expect(screen.getByText("Importadora Andes")).toBeInTheDocument();
   });
 
+  it("shows provider loading in the dropzone until the suppliers are available", async () => {
+    const providers = deferred<Awaited<ReturnType<typeof businessServices.getProviders>>>();
+    vi.mocked(businessServices.getProviders).mockImplementationOnce(() => providers.promise);
+    renderWithClient(<ProductInvoiceImport businessId="biz-123" onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
+
+    const dropzone = screen.getByRole("button", { name: "Cargando proveedores…" });
+    expect(dropzone).toBeDisabled();
+    expect(dropzone).toHaveAttribute("aria-busy", "true");
+    expect(within(dropzone).getByText("Cargando proveedores…")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Proveedor vinculado" })).toHaveAttribute("aria-disabled", "true");
+
+    await act(async () => {
+      providers.resolve({
+        data: [{ id: "prov-1", name: "Distribuidora Central", business_id: "biz-123", tax: 19, use_ocr: true, is_active: true, created_at: "" }],
+        meta: cashPage,
+      });
+    });
+    await waitFor(() => expect(dropzone).toHaveAccessibleName(/Selecciona un proveedor/));
+    await selectProvider();
+    expect(dropzone).toBeEnabled();
+    expect(dropzone).toHaveAttribute("aria-busy", "false");
+  });
+
   it("updates the provider hint when selecting and clearing a provider, and preserves the file", async () => {
     vi.mocked(businessServices.getProviders).mockResolvedValueOnce({
       data: [{ id: "prov-1", name: "Distribuidora Central", business_id: "biz-123", tax: 0, use_ocr: true, is_active: true, created_at: "" }],
@@ -1361,7 +1397,8 @@ describe("ProductInvoiceImport Component", () => {
     expect(dropzone.tagName).toBe("BUTTON");
     const providerHelper = "Debes seleccionar un proveedor para poder cargar y analizar la factura.";
 
-    // Disabled initially
+    // Disabled until a provider is selected
+    await screen.findByText(/Selecciona un proveedor para habilitar la carga de la factura/i);
     expect(fileInput).toBeDisabled();
     expect(dropzone).toHaveAttribute("aria-disabled", "true");
     expect(screen.getByText(providerHelper)).toBeVisible();
@@ -1435,6 +1472,8 @@ describe("ProductInvoiceImport Component", () => {
 
     expect(screen.getByRole("heading", { level: 2, name: "Importar productos desde una factura" })).toHaveFocus();
     expect(screen.getByTestId("invoice-dropzone")).toBeInTheDocument();
+    const activity = screen.getByRole("region", { name: "Actividad del análisis" });
+    expect(within(activity).getByRole("log")).toHaveTextContent("Carga una factura e inicia el análisis para ver aquí su actividad.");
 
     await selectProvider();
 
@@ -1747,15 +1786,17 @@ describe("ProductInvoiceImport Component", () => {
 
     await selectProvider();
 
-    // 1. Upload image
+    // Drop one image before replacing it via the file chooser.
     const imgFile = new File(["fake image content"], "factura-foto.png", {
       type: "image/png",
     });
     const fileInput = screen.getByTestId("invoice-file-input") as HTMLInputElement;
-    await user.upload(fileInput, imgFile);
+    const dropzone = screen.getByRole("button", { name: /Haz clic o arrastra tu factura aquí/i });
+    expect(fileInput.multiple).toBe(false);
+    fireEvent.drop(dropzone, { dataTransfer: { files: [imgFile] } });
 
     // Image preview is rendered
-    const previewImg = screen.getByRole("img", { name: "factura-foto.png" });
+    const previewImg = within(dropzone).getByRole("img", { name: "factura-foto.png" });
     expect(previewImg).toHaveAttribute("src", preview);
     expect(screen.getByText(/Factura cargada: factura-foto.png/i)).toBeInTheDocument();
 
@@ -2209,10 +2250,12 @@ describe("ProductInvoiceImport Component", () => {
     await user.upload(fileInput, file);
 
     // Select Mistral from AI Provider dropdown
+    await openAiSelection();
     const aiProviderTrigger = screen.getByRole("button", { name: /Proveedor de IA/i });
     await user.click(aiProviderTrigger);
     const mistralOption = await screen.findByRole("option", { name: /Gemini Secundario/i });
     await user.click(mistralOption);
+    await closeAiSelection();
 
     const analyzeBtn = screen.getByTestId("analyze-invoice-btn");
     expect(analyzeBtn).toBeInTheDocument();
@@ -2257,10 +2300,12 @@ describe("ProductInvoiceImport Component", () => {
     expect(analyzeBtn).not.toBeDisabled();
 
     // Select Mistral (which is inactive / can_use_model=false)
+    await openAiSelection();
     const aiProviderTrigger = screen.getByRole("button", { name: /Proveedor de IA/i });
     await user.click(aiProviderTrigger);
     const mistralOption = await screen.findByRole("option", { name: /Gemini Secundario/i });
     await user.click(mistralOption);
+    await closeAiSelection();
 
     await waitFor(() => {
       expect(analyzeBtn).toBeDisabled();
@@ -2291,10 +2336,12 @@ describe("ProductInvoiceImport Component", () => {
     });
 
     // Select Mistral (which is active)
+    await openAiSelection();
     const aiProviderTrigger = screen.getByRole("button", { name: /Proveedor de IA/i });
     await user.click(aiProviderTrigger);
     const mistralOption = await screen.findByRole("option", { name: /Gemini Secundario/i });
     await user.click(mistralOption);
+    await closeAiSelection();
 
     await waitFor(() => {
       expect(analyzeBtn).not.toBeDisabled();
@@ -2369,10 +2416,12 @@ describe("ProductInvoiceImport Component", () => {
     });
 
     // Switch to Mistral (disabled and no thinking support)
+    await openAiSelection();
     const aiProviderTrigger = screen.getByRole("button", { name: /Proveedor de IA/i });
     await user.click(aiProviderTrigger);
     const mistralOption = await screen.findByRole("option", { name: /Gemini Secundario/i });
     await user.click(mistralOption);
+    await closeAiSelection();
 
     await waitFor(() => {
       expect(analyzeBtn).toBeDisabled();
@@ -2475,12 +2524,19 @@ describe("ProductInvoiceImport Component", () => {
     renderWithClient(<ProductInvoiceImport businessId="biz-123" onCancel={mockOnCancel} onSuccess={mockOnSuccess} />);
     await selectProvider();
     await user.upload(screen.getByTestId("invoice-file-input"), new File(["synthetic"], "synthetic.pdf", { type: "application/pdf" }));
+    await openAiSelection();
     expect(within(screen.getByTestId("ai-model-select")).getByText(`account-model (${i18n.t("business:default_badge")})`)).toBeInTheDocument();
     expect(within(screen.getByTestId("ai-intensity-select")).getByText(i18n.t("ai_providers:detail.level_high"))).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: i18n.t("business:select_ai_model_label") }));
     await user.click(screen.getByRole("option", { name: "synthetic-alternative-model" }));
     await user.click(screen.getByRole("button", { name: i18n.t("business:select_ai_intensity_label") }));
     await user.click(screen.getByRole("option", { name: i18n.t("ai_providers:detail.level_medium") }));
+    await closeAiSelection();
+    expect(aiSelectionTrigger()).toHaveAccessibleDescription(/synthetic-alternative-model.*API selection/);
+    await openAiSelection();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(aiSelectionTrigger()).toHaveFocus());
+    expect(screen.queryByRole("dialog", { name: "Configuración de IA" })).not.toBeInTheDocument();
     await user.click(screen.getByTestId("analyze-invoice-btn"));
     await waitFor(() => expect(businessServices.analyzeInvoice).toHaveBeenCalledWith(expect.objectContaining({
       ai_provider_id: "api-local-selection", mode: "api_key", model: "synthetic-alternative-model", thinking_level: "medium",
@@ -2543,13 +2599,12 @@ describe("ProductInvoiceImport Component", () => {
     const fileInput = screen.getByTestId("invoice-file-input");
     await user.upload(fileInput, file);
 
-    // AI Provider selector should have Gemini (Predeterminado) selected
+    await openAiSelection();
     await waitFor(() => {
       expect(screen.getByTestId("ai-provider-select")).toBeInTheDocument();
       expect(screen.getByText(/Google Gemini \(Predeterminado\)/i)).toBeInTheDocument();
     });
 
-    // Gemini has 2 modes (agentic and web), so ai-mode-select should be visible!
     expect(screen.getByTestId("ai-mode-select")).toBeInTheDocument();
 
     // Now switch provider to Mistral (which has only 1 mode: use_api_key)
@@ -2561,7 +2616,7 @@ describe("ProductInvoiceImport Component", () => {
     // Now ai-mode-select should remain visible, displaying only the active Api Key mode
     await waitFor(() => {
       expect(screen.getByTestId("ai-mode-select")).toBeInTheDocument();
-      expect(screen.getByText(/API key/i)).toBeInTheDocument();
+      expect(screen.getByTestId("ai-mode-select")).toHaveTextContent(/API key/i);
     });
   });
 
@@ -2603,6 +2658,7 @@ describe("ProductInvoiceImport Component", () => {
     const fileInput = screen.getByTestId("invoice-file-input");
     await user.upload(fileInput, file);
 
+    await openAiSelection();
     await waitFor(() => {
       expect(screen.getByTestId("ai-provider-select")).toBeInTheDocument();
       expect(within(screen.getByTestId("ai-provider-select")).getByText(/Chatgpt pega/i)).toBeInTheDocument();
@@ -2611,7 +2667,7 @@ describe("ProductInvoiceImport Component", () => {
     // The mode selector should be visible right next to the provider selector
     const modeSelect = screen.getByTestId("ai-mode-select");
     expect(modeSelect).toBeInTheDocument();
-    expect(screen.getByText(/API key/i)).toBeInTheDocument();
+    expect(modeSelect).toHaveTextContent(/API key/i);
 
     // Opening the mode selector should only show the Api Key option
     const modeTrigger = screen.getByRole("button", { name: /Método de Conexión/i });
@@ -2672,7 +2728,7 @@ describe("ProductInvoiceImport Component", () => {
     const fileInput = screen.getByTestId("invoice-file-input");
     await user.upload(fileInput, file);
 
-    // Gemini has 2 modes, so mode select is visible
+    await openAiSelection();
     const modeSelectTrigger = await screen.findByRole("button", { name: /Método de Conexión/i });
     await user.click(modeSelectTrigger);
 
@@ -2685,6 +2741,7 @@ describe("ProductInvoiceImport Component", () => {
     // Explicitly select the other supported mode
     const webOption = await screen.findByRole("option", { name: /API key/i });
     await user.click(webOption);
+    await closeAiSelection();
 
     // Click analyze
     const analyzeBtn = screen.getByTestId("analyze-invoice-btn");

@@ -1,5 +1,5 @@
 import { styled } from "@mui/material/styles";
-import { Box, Table } from "@mui/material";
+import { Box, Button, Table } from "@mui/material";
 
 export const PageHeader = styled("header")(({ theme }) => ({
   marginBlockEnd: theme.spacing(2.5),
@@ -30,19 +30,18 @@ export const UserTable = styled(Table)(({ theme }) => ({
   },
 }));
 
-export const AssignmentList = styled(Box)(({ theme }) => ({
-  display: "flex",
-  flexWrap: "wrap",
-  gap: theme.spacing(0.5),
-  "& .MuiChip-root": {
-    maxWidth: "100%", height: "auto", minHeight: 24, borderRadius: 0,
-    color: theme.palette.text.primary,
-    borderColor: theme.palette.divider,
-  },
-  "& .MuiChip-label": {
-    whiteSpace: "normal",
-    overflowWrap: "anywhere",
-    paddingInline: theme.spacing(0.75),
-    paddingBlock: theme.spacing(0.5),
-  },
+export const AssignmentButton = styled(Button)({
+  minHeight: 44,
+  minWidth: 0,
+  maxWidth: "100%",
+  whiteSpace: "normal",
+  overflowWrap: "anywhere",
+});
+
+export const AssignmentList = styled("ul")(({ theme }) => ({
+  display: "grid",
+  gap: theme.spacing(0.75),
+  margin: 0,
+  paddingInlineStart: theme.spacing(2.5),
+  overflowWrap: "anywhere",
 }));

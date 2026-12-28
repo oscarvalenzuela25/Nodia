@@ -1,16 +1,19 @@
 import { Box, Button } from "@mui/material";
 import { alpha, styled } from "@mui/material/styles";
 
-export const Stepper = styled(Box)({
+export const Stepper = styled(Box)(({ theme }) => ({
   "--step-size": "var(--pos-line-control-size, 44px)",
   "--step-font-size": "calc(.9375rem * var(--sale-font-scale, 1))",
-  position: "relative", minWidth: 0, width: "max-content", maxWidth: "100%",
-});
-export const ControlRow = styled(Box)(({ theme }) => ({
-  display: "grid",
-  gridTemplateColumns: "var(--step-size) minmax(0, calc(var(--pos-quantity-chars) * 1ch + 12px)) var(--step-size)",
-  gap: theme.spacing(.25), alignItems: "center", minWidth: 0,
+  position: "relative", containerType: "inline-size", minWidth: 0,
+  width: "min(100%, calc(2 * var(--step-size) + 14ch + 12px))",
   fontFamily: theme.typography.fontFamily, fontSize: "var(--step-font-size)", fontVariantNumeric: "tabular-nums",
+}));
+export const ControlRow = styled(Box)(({ theme }) => ({
+  // Keep the full decimal quantity visible between the two step buttons.
+  "--step-value-font-size": "clamp(.75rem, calc((100cqi - 2 * var(--step-size) - 12px) / 8.5), var(--step-font-size))",
+  display: "grid",
+  gridTemplateColumns: "var(--step-size) minmax(0, 1fr) var(--step-size)",
+  gap: theme.spacing(.25), alignItems: "center", minWidth: 0,
 }));
 export const StepButton = styled(Button)(({ theme, variant }) => {
   const increment = variant === "contained";
@@ -34,6 +37,6 @@ export const InputArea = styled(Box)({
   },
   "&& .MuiOutlinedInput-input": {
     boxSizing: "border-box", width: "100%", height: "100%", textAlign: "center",
-    fontSize: "var(--step-font-size)", fontVariantNumeric: "tabular-nums", fontWeight: 700, padding: "0 4px",
+    fontSize: "var(--step-value-font-size)", fontVariantNumeric: "tabular-nums", fontWeight: 700, padding: "0 4px",
   },
 });
