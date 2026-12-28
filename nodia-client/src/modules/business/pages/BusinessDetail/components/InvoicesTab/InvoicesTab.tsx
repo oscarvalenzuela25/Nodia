@@ -235,9 +235,9 @@ function InvoiceCatalog({
       )}
       actions={<>
         {!unavailable && <Box data-testid="invoices-visible-summary" aria-hidden={!data || undefined} sx={{
-          display: "flex", flexWrap: "wrap", alignItems: "baseline", alignContent: "center", gap: { xs: 1, sm: 2 },
+          display: "flex", flexWrap: "wrap", alignItems: "baseline", alignContent: "center", rowGap: 1, columnGap: { xs: 1, sm: 2 },
           inlineSize: { xs: "100%", sm: "17rem", lg: "26rem" }, maxInlineSize: "100%",
-          minBlockSize: { xs: "3.25rem", lg: "2.5rem" },
+          minBlockSize: "3.25rem",
           marginInlineEnd: "auto", fontVariantNumeric: "tabular-nums", visibility: data ? "visible" : "hidden",
         }}>
           <Typography variant="body2" color="text.secondary">

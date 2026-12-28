@@ -958,6 +958,11 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
   comprobó la barra y el carrito de 320 a 1573 px y con ampliación hasta
   200 %. El subtotal conservó su posición al incrementar a `2147483646,123`
   a 390 px y 110 %, y a 1573 px y 200 %.
+- **Carga en Facturas.** A 600 px, la segunda línea del resumen desplazaba
+  4,03 px el inicio del área de resultados porque su separación superaba el
+  espacio reservado. Con 8 px entre líneas y 52 px de reserva, el área
+  conservó su posición al liberar la consulta en los cinco anchos probados.
+  La paginación y la búsqueda por código mantuvieron sus totales exactos.
 
 ## CLIENT-UI-38 · Las asignaciones estiraban las filas de Usuarios
 
