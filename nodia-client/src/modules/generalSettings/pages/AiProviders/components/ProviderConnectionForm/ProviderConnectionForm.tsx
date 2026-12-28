@@ -1,6 +1,6 @@
 import type { FC } from "react";
 import { useRef, useState } from "react";
-import { Alert, Button, Box, Typography } from "@mui/material";
+import { Alert, Button, Box, Switch, Typography } from "@mui/material";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -21,7 +21,6 @@ import {
   Form,
   SwitchWrapper,
   StyledFormControlLabel,
-  StyledSwitch,
 } from "./styles";
 
 const schema = z.object({
@@ -259,7 +258,8 @@ const ProviderConnectionForm: FC<Props> = ({
                   labelPlacement="start"
                   label={t(`ai_providers:connection.${name}`)}
                   control={
-                    <StyledSwitch
+                    <Switch
+                      color="success"
                       checked={field.value && (name !== "isDefault" || active)}
                       onChange={(_event, checked) => field.onChange(checked)}
                       disabled={

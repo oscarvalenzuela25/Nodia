@@ -206,10 +206,9 @@ describe("Users Page", () => {
       expect(screen.getByText("juan@example.com")).toBeInTheDocument();
       expect(screen.getByText("Maria Lopez")).toBeInTheDocument();
       expect(screen.getByText("maria@example.com")).toBeInTheDocument();
-      expect(screen.getByText("Ajustes (settings)")).toBeInTheDocument();
-      expect(
-        screen.getByText("Super Administrador (admin)"),
-      ).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Ver 1 módulo de Juan Perez" })).toBeVisible();
+      expect(screen.getByRole("button", { name: "Ver 1 rol de Juan Perez" })).toBeVisible();
+      expect(screen.getByText("Inactivo", { exact: true })).toBeVisible();
     });
 
     expect(services.getUsers).toHaveBeenCalledWith({
@@ -229,6 +228,32 @@ describe("Users Page", () => {
       all: true,
       includes: false,
     });
+  });
+
+  it("keeps table assignments compact and shows every role with its key on demand", async () => {
+    const roles = Array.from({ length: 8 }, (_, index) => ({
+      id: `r-${index}`,
+      key: `rol-${index}`,
+      is_active: true,
+      translates: [{ key: "key", es: `Rol asignado ${index}`, en: `Assigned role ${index}` }],
+    }));
+    vi.mocked(services.getUsers).mockResolvedValue({
+      ...mockPaginatedResponse,
+      data: [{ ...mockUsers[0], roles }],
+    });
+    const user = userEvent.setup();
+    renderWithClient(<Users />);
+    const button = await screen.findByRole("button", { name: "Ver 8 roles de Juan Perez" });
+    expect(screen.queryByText("Rol asignado 0 (rol-0)")).not.toBeInTheDocument();
+    button.focus();
+    await user.keyboard("{Enter}");
+    const dialog = screen.getByRole("dialog", { name: "Roles asignados" });
+    expect(dialog).toHaveAccessibleDescription("Juan Perez");
+    expect(within(dialog).getAllByRole("listitem")).toHaveLength(8);
+    expect(within(dialog).getByText("Rol asignado 7 (rol-7)")).toBeVisible();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    expect(button).toHaveFocus();
   });
 
   it("filters users using InputSearch by name", async () => {
@@ -646,8 +671,20 @@ describe("Users Page", () => {
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(within(card).getByText(mockUsers[0].id)).toBeVisible();
     expect(within(card).getByText("juan@example.com")).toBeVisible();
-    expect(within(card).getByText("Super Administrador (admin)")).toBeVisible();
-    expect(within(card).getByText("Ajustes (settings)")).toBeVisible();
+    const roleButton = within(card).getByRole("button", { name: "Ver 1 rol de Juan Perez" });
+    await user.click(roleButton);
+    const roles = screen.getByRole("dialog", { name: "Roles asignados" });
+    expect(within(roles).getByText("Super Administrador (admin)")).toBeVisible();
+    await user.click(within(roles).getByRole("button", { name: "Cerrar" }));
+    await waitFor(() => expect(roles).not.toBeInTheDocument());
+    await waitFor(() => expect(roleButton).toHaveFocus());
+    const moduleButton = within(card).getByRole("button", { name: "Ver 1 módulo de Juan Perez" });
+    await user.click(moduleButton);
+    const modules = screen.getByRole("dialog", { name: "Módulos asignados" });
+    expect(within(modules).getByText("Ajustes (settings)")).toBeVisible();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(modules).not.toBeInTheDocument());
+    await waitFor(() => expect(moduleButton).toHaveFocus());
     await user.click(within(card).getByRole("button", { name: "Actualizar" }));
     expect(screen.getByRole("dialog")).toHaveTextContent("Actualizar Usuario");
     expect(screen.getByDisplayValue("juan@example.com")).toBeVisible();

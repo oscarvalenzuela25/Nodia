@@ -7,12 +7,8 @@ export const InvoiceSetup = styled("section")(({ theme }) => ({
   display: "grid",
   gap: theme.spacing(3),
   "& [data-testid='analysis-console']": {
-    height: "auto",
-    minHeight: 0,
-    maxHeight: 380,
+    minWidth: 0,
     borderRadius: theme.editorial ? 0 : undefined,
-    background: "transparent",
-    "& [role='log']": { flex: "0 1 auto", minHeight: 96 },
     "& .MuiAlert-action": { flexShrink: 0 },
   },
 }));
@@ -40,13 +36,14 @@ export const InvoiceSetupBlock = styled("section")(({ theme }) => ({
 export const InvoiceFileButton = styled(ButtonBase)(({ theme }) => ({
   minWidth: 0,
   width: "100%",
-  minHeight: 104,
+  minHeight: 160,
   padding: theme.spacing(2),
   display: "flex",
+  flexDirection: "column",
   alignItems: "center",
-  justifyContent: "start",
+  justifyContent: "center",
   gap: theme.spacing(1.5),
-  textAlign: "start",
+  textAlign: "center",
   color: theme.palette.text.primary,
   border: `1px dashed ${theme.palette.divider}`,
   borderRadius: theme.editorial ? 0 : theme.shape.borderRadius,
@@ -61,6 +58,13 @@ export const InvoiceFileButton = styled(ButtonBase)(({ theme }) => ({
   "& .MuiSvgIcon-root": { flexShrink: 0 },
   "&:disabled": { color: theme.palette.text.secondary },
 }));
+
+export const InvoiceImagePreview = styled("img")({
+  display: "block",
+  maxWidth: "100%",
+  maxHeight: 180,
+  objectFit: "contain",
+});
 
 export const FormContainer = styled("form")(({ theme }) => ({
   display: "flex",

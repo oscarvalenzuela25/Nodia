@@ -351,17 +351,46 @@ describe("InvoicesTab Component", () => {
     expect((await screen.findByTestId("invoice-code-input")).querySelector("input")).toHaveValue("FAC-MANUAL-001");
   });
 
-  it("renders visible invoices summary next to search with count, total amount, and tooltip info icon", async () => {
+  it("summarizes the visible page with an exact amount", async () => {
+    vi.mocked(businessServices.getInvoices).mockResolvedValue({
+      data: [
+        { ...mockInvoices[0], total_amount: Number.MAX_SAFE_INTEGER },
+        { ...mockInvoices[1], total_amount: 2 },
+      ],
+      meta: { total_items: 59, page: 1, limit: 25, total_pages: 3 },
+    });
     renderWithClient(<InvoicesTab businessId="biz-123" />);
 
     await waitFor(() => {
-      // 2 mock invoices: 550,000 + 1,200,000 = 1,750,000
       expect(screen.getByTestId("invoices-visible-count")).toHaveTextContent("2");
     });
 
-    expect(screen.getByTestId("invoices-visible-summary")).toBeInTheDocument();
-    expect(screen.getByTestId("invoices-visible-total")).toHaveTextContent(/\$1[.,]750[.,]000/);
-    expect(screen.getByTestId("invoices-visible-info-icon")).toBeInTheDocument();
+    expect(screen.getByTestId("invoices-visible-summary")).toHaveTextContent(/Facturas visibles: 2.*Monto visible:/);
+    expect(screen.getByTestId("invoices-visible-total")).toHaveTextContent("$9.007.199.254.740.993");
+    expect(screen.queryByLabelText("Cómo se calcula el total visible")).not.toBeInTheDocument();
+  });
+
+  it("exposes invoice activity through the status dot and its tooltip", async () => {
+    vi.mocked(businessServices.getInvoices).mockResolvedValue({
+      data: [mockInvoices[0], { ...mockInvoices[1], is_active: false }],
+      meta: { total_items: 2, page: 1, limit: 25, total_pages: 1 },
+    });
+    renderWithClient(<InvoicesTab businessId="biz-123" />);
+
+    const active = within(await screen.findByTestId("invoice-row-inv-1"));
+    const inactive = within(screen.getByTestId("invoice-row-inv-2"));
+    expect(active.queryByText("Activo")).not.toBeInTheDocument();
+    expect(inactive.queryByText("Inactivo")).not.toBeInTheDocument();
+
+    await user.hover(active.getByRole("img", { name: "Activo" }));
+    expect(await screen.findByRole("tooltip", { name: "Activo" })).toBeVisible();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("tooltip")).not.toBeInTheDocument());
+
+    const inactiveDot = inactive.getByRole("img", { name: "Inactivo" });
+    act(() => inactiveDot.focus());
+    expect(inactiveDot).toHaveFocus();
+    expect(await screen.findByRole("tooltip", { name: "Inactivo" })).toBeVisible();
   });
 
   it("renders filter modal, allows setting date range, displays active chips, and calls getInvoices with date range", async () => {
