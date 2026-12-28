@@ -45,7 +45,7 @@ export default function InvoiceCatalogFilters({
     }] : []),
   ];
 
-  return <Box sx={{ display: "flex", gap: 1, alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>
+  return <Box sx={{ display: "grid", justifyItems: "start", gap: 1.5, minWidth: 0 }}>
     <Filter
       disabled={disabled}
       onOpen={() => setDraft(value)}
@@ -86,8 +86,12 @@ export default function InvoiceCatalogFilters({
         disabled={disabled}
       />
     </Filter>
-    {applied.map(({ key, label, next }) => <FilterChips
-      key={key} label={label} disabled={disabled} onAction={() => onRemove(next)}
-    />)}
+    {applied.length > 0 && (
+      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1, minWidth: 0 }}>
+        {applied.map(({ key, label, next }) => (
+          <FilterChips key={key} label={label} disabled={disabled} onAction={() => onRemove(next)} />
+        ))}
+      </Box>
+    )}
   </Box>;
 }

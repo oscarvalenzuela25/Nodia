@@ -67,14 +67,16 @@ function CollaboratorContent({ property }: CollaboratorTableProps) {
   );
   return (
     <Content>
-      <RentalFilters
-        resource="collaborators"
-        property={property}
-        query={query}
-        onApply={setQuery}
-        disabled={busy}
-      />
       <RentalTable
+        filters={
+          <RentalFilters
+            resource="collaborators"
+            property={property}
+            query={query}
+            onApply={setQuery}
+            disabled={busy}
+          />
+        }
         renderMobileRow={(row, cardBusy, actions) => (
           <MobileRecordCard
             title={

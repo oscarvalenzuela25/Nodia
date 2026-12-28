@@ -70,6 +70,8 @@ function SalesWorkspaceContent({ businessId, section, businessName }: SalesWorks
   const theme = useTheme();
   const mobile = useMediaQuery(theme.breakpoints.down("sm"));
   const wide = useMediaQuery(theme.breakpoints.up("lg"));
+  const [focusMode, setFocusMode] = useState(false);
+  if (focusMode && section !== "pos") setFocusMode(false);
   const [fontScale, setFontScale] = useState(100);
   const [lookup, setLookup] = useState(false);
   const [priceTargetReview, setPriceTargetReview] = useState<{ target: ProductEntity; next: number; sourcePrice: number } | null>(null);
@@ -521,7 +523,7 @@ function SalesWorkspaceContent({ businessId, section, businessName }: SalesWorks
     const target = cancel && !cancel.matches(":disabled") ? cancel : doc?.getElementById(historyTitleId);
     target?.focus();
   };
-  return <Workspace ref={workspace} tabIndex={-1}>
+  return <Workspace ref={workspace} tabIndex={-1} data-page-layout={focusMode ? "pos-focus" : undefined}>
     {receipt && (section === "sales" || receipt.id !== draft.sale?.id) && <Alert
       severity="success"
       sx={{
@@ -570,7 +572,13 @@ function SalesWorkspaceContent({ businessId, section, businessName }: SalesWorks
         </OpenSalesRail>
         <SalePanels role="tabpanel" id={panelId} aria-labelledby={saleTabId(panelId, draft.activeId)}>
           <CatalogPanel role="region" aria-labelledby={catalogHeadingId}>
-            <SaleHeading ref={catalogHeading} id={catalogHeadingId} tabIndex={-1}>{t("business:pos.sale_number", { number: draft.activeNumber })}</SaleHeading>
+            <Box sx={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
+              <SaleHeading ref={catalogHeading} id={catalogHeadingId} tabIndex={-1}>{t("business:pos.sale_number", { number: draft.activeNumber })}</SaleHeading>
+              <Button type="button" variant="outlined" onClick={() => setFocusMode(enabled => !enabled)}
+                sx={{ minHeight: 44, width: { xs: "100%", sm: "auto" } }}>
+                {t(focusMode ? "business:pos.exit_focus_mode" : "business:pos.focus_mode")}
+              </Button>
+            </Box>
             <SaleJump type="button" variant="outlined" aria-controls={checkoutPanelId} endIcon={<ArrowDownwardOutlined />} onClick={goToCheckout}>
               <span>{t("business:pos.go_to_payment")}</span>
               <span>{t("business:pos.checkout_total")} {displayedTotal}</span>

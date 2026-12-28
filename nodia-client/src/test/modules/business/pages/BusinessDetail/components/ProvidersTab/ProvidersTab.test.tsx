@@ -455,7 +455,8 @@ describe("ProvidersTab Component", () => {
     await user.tab();
     expect(screen.getByRole("button", { name: "Abrir filtros" })).toHaveFocus();
     await user.tab();
-    expect(screen.getByRole("button", { name: i18n.t("core:remove_filter", { label: i18n.t("business:status_active") }) })).toHaveFocus();
+    const activity = i18n.t("business:filter_chips_status", { value: i18n.t("business:status_active") });
+    expect(screen.getByRole("button", { name: i18n.t("core:remove_filter", { label: activity }) })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole("textbox", { name: "Buscar proveedores por nombre o ID..." })).toHaveFocus();
     await user.paste("9007199254740993");

@@ -3,6 +3,7 @@ import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, Button, Typography } from "@mui/material";
+import { darken } from "@mui/material/styles";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
 import FinanceTable from "../FinanceTable";
 import FinanceRecordCard from "../FinanceRecordCard";
@@ -10,6 +11,7 @@ import type { FinanceCardField } from "../FinanceRecordCard";
 import FinanceDeleteDialog from "../FinanceDeleteDialog";
 import type { FinanceColumn } from "../FinanceTable";
 import FinanceFilters from "../FinanceFilters";
+import { FinanceFilterLabelsContext } from "../FinanceFilters/FinanceFilterLabelsContext";
 import FinanceCatalogModal from "../FinanceCatalogModal";
 import FinanceGroupModal from "../FinanceGroupModal";
 import FinanceMovementModal from "../FinanceMovementModal";
@@ -40,6 +42,7 @@ export interface FinanceResourceTabProps {
   showFilters?: boolean;
   titleKey?: string;
   headingAction?: ReactNode;
+  onViewMovements?: (query: FinanceQuery) => void;
   limit?: number;
 }
 
@@ -74,6 +77,7 @@ function ResourceView<R extends FinanceResource>({
   showFilters = true,
   titleKey,
   headingAction,
+  onViewMovements,
   limit = 10,
   columns,
   mobileFields,
@@ -82,6 +86,7 @@ function ResourceView<R extends FinanceResource>({
 }: ResourceViewProps<R>) {
   const { t } = useTranslation();
   const { demo } = useContext(FinanceOwnerContext);
+  const filterLabels = useContext(FinanceFilterLabelsContext);
   const [localQuery, setLocalQuery] = useState<FinanceQuery>({ limit });
   const currentQuery: FinanceQuery = useMemo(
     () =>
@@ -243,6 +248,13 @@ function ResourceView<R extends FinanceResource>({
             : undefined
         }
         canPay={canPay}
+        onViewHistory={resource === "obligations" && onViewMovements ? (record) => {
+          filterLabels?.setLabels((previous) => ({
+            ...previous,
+            [`obligations:${record.id}`]: record.name,
+          }));
+          onViewMovements({ active: "all", obligation_id: record.id });
+        } : undefined}
         meta={listing.data?.meta}
         page={requestedPage}
         limit={currentQuery.limit ?? limit}
@@ -344,11 +356,23 @@ const FinanceResourceTab = (props: FinanceResourceTabProps) => {
       formatFinanceDate(record.created_at, i18n.language),
   };
   const signedAmount = (record: FinanceMovement) => (
-    <strong>
-      {record.type === "income"
-        ? `+${formatFinanceAmount(record.amount, i18n.language)}`
-        : formatFinanceAmount(`-${record.amount}`, i18n.language)}
-    </strong>
+    <Typography
+      component="strong"
+      variant="inherit"
+      sx={(theme) => {
+        const tone = record.type === "income" ? theme.palette.success : theme.palette.error;
+        return {
+          color: theme.palette.mode === "dark" ? tone.light : darken(tone.dark, 0.3),
+          fontWeight: 600,
+          fontVariantNumeric: "tabular-nums",
+        };
+      }}
+    >
+      {formatFinanceAmount(
+        record.type === "income" ? record.amount : `-${record.amount}`,
+        i18n.language,
+      )}
+    </Typography>
   );
   const remainingAmount = (record: FinanceObligation) => (
     <strong>

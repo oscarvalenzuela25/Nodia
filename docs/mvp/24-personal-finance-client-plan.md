@@ -371,3 +371,19 @@ obligación. El recorrido no acredita escritura ni despliegue en producción.
 
 Client pasó 3424 pruebas en 421 archivos, más tipado, lint y build.
 También pasó la compilación y la comprobación del corpus de conocimiento.
+
+## Identificador sugerido e historial de obligaciones — 2026-12-27
+
+Al crear una categoría o un grupo, Client propone un identificador a partir
+del nombre recortado en minúsculas. Cambia cada secuencia de espacios por un
+guion y permite corregir el valor antes de guardar. Editar el nombre de un
+registro existente conserva su identificador.
+
+Desde una obligación, **Ver historial de movimientos** abre Movimientos y
+enfoca el panel con el filtro `obligation_id`, actividad Todos y el mismo
+propietario. El resultado incluye el movimiento inicial y los pagos asociados,
+tanto activos como archivados. La tabla de obligaciones muestra el acceso a
+Registrar pago en una columna junto al saldo pendiente.
+
+[QA de Finanzas](../QA/Finanzas.md#casos) ·
+[Prueba en Edge demo](../evidence/nodia-client-table-toolbar-20261227.md#historial-de-obligaciones-en-finanzas).

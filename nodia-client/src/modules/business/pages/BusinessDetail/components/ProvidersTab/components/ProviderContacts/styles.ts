@@ -12,17 +12,6 @@ export const ContactWorkspace = styled("section")(({ theme }) => ({
   fontFamily: "var(--nodia-editorial-body)",
 }));
 
-export const ContactToolbar = styled("header")(({ theme }) => ({
-  display: "grid",
-  gridTemplateColumns: "minmax(0, 1fr)",
-  alignItems: "end",
-  gap: theme.spacing(1.5, 2),
-  paddingBottom: theme.spacing(2),
-  borderBlockEnd: `1px solid ${theme.palette.divider}`,
-  "& > button": { minHeight: 44 },
-  [theme.breakpoints.up("sm")]: { gridTemplateColumns: "minmax(0, 1fr) auto" },
-}));
-
 export const ContactHeading = styled("h2")(({ theme }) => ({
   margin: 0,
   fontFamily: "var(--nodia-editorial-display)",

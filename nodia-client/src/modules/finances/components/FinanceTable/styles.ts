@@ -15,19 +15,6 @@ export const TableHeading = styled(Box)(({ theme }) => ({
   },
 }));
 
-export const TableTopBar = styled(Box)(({ theme }) => ({
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  gap: theme.spacing(2),
-  flexWrap: "wrap",
-  [theme.breakpoints.down("sm")]: {
-    flexDirection: "column",
-    alignItems: "stretch",
-    "& > *, & button": { width: "100%" },
-  },
-}));
-
 export const CreateButton = styled(Button)(({ theme }) => ({
   flexShrink: 0,
   minHeight: 44,

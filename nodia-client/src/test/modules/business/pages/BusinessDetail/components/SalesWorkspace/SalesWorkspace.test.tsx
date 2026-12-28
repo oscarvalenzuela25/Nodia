@@ -309,6 +309,36 @@ describe("manual point of sale checkout controls", () => {
     expect(screen.getByRole("button", { name: "Efectivo" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("button", { name: "Confirmar venta" })).toBeDisabled();
   });
+  it("toggles point-of-sale mode without losing the scanner value, the cart, or keyboard focus", async () => {
+    state.lines = [line];
+    const { container, rerender } = renderWorkspace();
+    const user = userEvent.setup();
+    const scanner = screen.getByLabelText("Escanear o ingresar código de barras");
+    const toggle = screen.getByRole("button", { name: "Modo punto de venta" });
+    await user.type(scanner, "000123");
+
+    toggle.focus();
+    await user.keyboard("{Enter}");
+    expect(container.firstElementChild).toHaveAttribute("data-page-layout", "pos-focus");
+    expect(screen.getByRole("button", { name: "Salir del modo punto de venta" })).toBe(toggle);
+    expect(toggle).toHaveFocus();
+    expect(screen.getByLabelText("Escanear o ingresar código de barras")).toBe(scanner);
+    expect(scanner).toHaveValue("000123");
+    expect(screen.getByRole("group", { name: "Cantidad de Producto de prueba" })).toBeVisible();
+
+    await user.keyboard("{Enter}");
+    expect(container.firstElementChild).not.toHaveAttribute("data-page-layout");
+    expect(screen.getByRole("button", { name: "Modo punto de venta" })).toHaveFocus();
+    expect(scanner).toHaveValue("000123");
+
+    await user.keyboard("{Enter}");
+    rerender(<MemoryRouter><SalesWorkspace businessId="business-a" section="sales" /></MemoryRouter>);
+    expect(container.firstElementChild).not.toHaveAttribute("data-page-layout");
+    rerender(<MemoryRouter><SalesWorkspace businessId="business-a" section="pos" /></MemoryRouter>);
+    expect(screen.getByRole("button", { name: "Modo punto de venta" })).toBeVisible();
+    expect(state.setLines).not.toHaveBeenCalled();
+    expect(state.checkout).not.toHaveBeenCalled();
+  });
   it("keeps scanner and payment available together on mobile without remounting or losing local inputs", async () => {
     Object.assign(state, { mobile: true, lines: [line], dirty: true });
     state.setPaymentMethod.mockImplementation((value: PaymentMethod) => { state.paymentMethod = value; });
@@ -507,7 +537,7 @@ describe("manual point of sale checkout controls", () => {
     const newSale = screen.getByRole("button", { name: "Nueva venta" });
     const activeSale = screen.getByRole("heading", { name: "Venta 1" });
     const scanner = screen.getByLabelText("Escanear o ingresar código de barras");
-    expect(activeSale.parentElement).toBe(scanner.closest("form")?.parentElement);
+    expect(activeSale.closest('[role="region"]')).toBe(scanner.closest('[role="region"]'));
     expect(activeSale.compareDocumentPosition(scanner) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(newSale.parentElement).toBe(payment.parentElement);
     expect(newSale.compareDocumentPosition(payment) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

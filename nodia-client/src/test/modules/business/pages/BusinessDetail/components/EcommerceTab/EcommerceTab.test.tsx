@@ -1,3 +1,4 @@
+import { createTheme, ThemeProvider } from "@mui/material/styles";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -277,6 +278,72 @@ it.each([true, false])("opens catalog imports only for a delegated writer (%s)",
   } else {
     expect(screen.queryByRole("tab", { name: "Transferencia de catálogo" })).not.toBeInTheDocument();
     expect(screen.getByRole("tab", { name: "Configuración" })).toHaveAttribute("aria-selected", "true");
+  }
+});
+
+it.each([
+  { view: "categories", resource: "categories", initial: "active", label: "Estado de actividad", option: "Inactivo",
+    selected: "inactive", chip: "Estado: Inactivo", search: "Buscar categorías", create: "Nueva categoría" },
+  { view: "publications", resource: "listings", initial: "draft", label: "Estado de la ficha", option: "Archivada",
+    selected: "archived", chip: "Estado: Archivada", search: "Buscar por título o SKU", create: "Nueva ficha" },
+])("applies $view filters from the dialog and returns to the first page", async ({
+  view, resource, initial, label, option, selected, chip, search, create,
+}) => {
+  const user = userEvent.setup();
+  useAuthStore.getState().login({ token: "synthetic-token", expiresAt: Date.now() + 60_000, user: { id: actorId, name: "QA" } });
+  const scope = { businessId, actorId, sessionVersion: useAuthStore.getState().sessionVersion };
+  const reads: Array<{ status: string; cursor?: string }> = [];
+  vi.spyOn(mainInstance, "get").mockImplementation(async (url, config) => {
+    if (url.endsWith("/stores") || url.endsWith(storeId)) return { data: { store: {
+      ...store, capabilities: ["store:read", "catalog:write"],
+    } } };
+    if (!url.endsWith(`/${resource}`)) throw new Error("Unexpected Ecommerce read");
+    const params = config?.params as { status?: unknown; cursor?: unknown } | undefined;
+    const status = params?.status;
+    if (typeof status !== "string") throw new Error("Expected Ecommerce status filter");
+    const cursor = typeof params?.cursor === "string" ? params.cursor : undefined;
+    reads.push({ status, cursor });
+    return { data: { items: [], nextCursor: cursor || status !== initial ? null : "page-two" } };
+  });
+  const router = createMemoryRouter([{
+    path: "/business/:id", element: <EcommerceTab {...scope} businessName={store.displayName} ownerControls />,
+  }], { initialEntries: [`/business/${businessId}?section=ecommerce&ecommerceView=${view}`] });
+  const client = new QueryClient();
+  const rendered = render(<ThemeProvider theme={createTheme()}>
+    <QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>
+  </ThemeProvider>);
+  try {
+    const filter = await screen.findByRole("button", { name: "Abrir filtros" });
+    const searchInput = screen.getByRole("textbox", { name: search });
+    const createButton = screen.getByRole("button", { name: create });
+    expect(filter.compareDocumentPosition(searchInput) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(searchInput.compareDocumentPosition(createButton) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await user.click(await screen.findByRole("button", { name: "Siguiente" }));
+    await waitFor(() => expect(filter).toBeEnabled());
+
+    const selectStatus = async () => {
+      await user.click(filter);
+      const dialog = within(await screen.findByRole("dialog", { name: "Filtrando por" }));
+      await user.click(dialog.getByRole("button", { name: label }));
+      await user.click(await screen.findByRole("option", { name: option }));
+      return dialog;
+    };
+    let dialog = await selectStatus();
+    expect(reads.at(-1)).toEqual({ status: initial, cursor: "page-two" });
+    await user.click(dialog.getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(filter).toHaveFocus());
+    expect(screen.queryByText(chip)).not.toBeInTheDocument();
+
+    dialog = await selectStatus();
+    await user.click(dialog.getByRole("button", { name: "Filtrar" }));
+    await waitFor(() => expect(reads.at(-1)).toEqual({ status: selected, cursor: undefined }));
+    expect(screen.getByText(chip)).toBeVisible();
+    await waitFor(() => expect(filter).toHaveFocus());
+  } finally {
+    rendered.unmount();
+    await client.cancelQueries();
+    client.clear();
+    router.dispose();
   }
 });
 

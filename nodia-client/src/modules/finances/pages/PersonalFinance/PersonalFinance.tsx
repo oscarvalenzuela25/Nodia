@@ -86,6 +86,15 @@ export const FinancePageContent = ({
   const updateQuery = (query: FinanceQuery) => {
     setQueries((previous) => ({ ...previous, [tab]: query }));
   };
+  const viewMovements = (query: FinanceQuery) => {
+    if (busy) return;
+    focusMovementsOnOpen.current = true;
+    setQueries((previous) => ({
+      ...previous,
+      movements: { ...query, page: 1, limit: 10 },
+    }));
+    changeTab(undefined, "movements");
+  };
 
   return (
     <EditorialThemeProvider>
@@ -152,15 +161,7 @@ export const FinancePageContent = ({
               <FinanceOverview
                 query={queries.general}
                 onQueryChange={updateQuery}
-                onViewMovements={(query) => {
-                  if (busy) return;
-                  focusMovementsOnOpen.current = true;
-                  setQueries((previous) => ({
-                    ...previous,
-                    movements: { ...query, page: 1, limit: 10 },
-                  }));
-                  changeTab(undefined, "movements");
-                }}
+                onViewMovements={viewMovements}
               />
             ) : (
               <FinanceResourceTab
@@ -168,6 +169,7 @@ export const FinancePageContent = ({
                 resource={tab}
                 query={queries[tab]}
                 onQueryChange={updateQuery}
+                onViewMovements={viewMovements}
               />
             )}
           </Box>

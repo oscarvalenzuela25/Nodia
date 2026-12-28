@@ -114,6 +114,7 @@ export default function CalendarCategoryDrawer({ categories, busy, onClose, onSa
                     <Tooltip title={editLabel} placement="top">
                       <span>
                         <CalendarCategoryAction type="button" ref={button => { setCategoryButton(category.id, "edit", button); }}
+                          sx={{ "@media (pointer: fine)": { width: 32, height: 32, p: 0 }, "& .MuiSvgIcon-root": { fontSize: 16 } }}
                           aria-label={editLabel} disabled={busy} onClick={() => edit(category)}>
                           <EditOutlined fontSize="small" />
                         </CalendarCategoryAction>

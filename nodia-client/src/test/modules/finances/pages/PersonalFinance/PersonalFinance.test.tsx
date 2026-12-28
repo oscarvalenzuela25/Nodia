@@ -37,16 +37,24 @@ vi.mock(
       resource,
       query,
       onQueryChange,
+      onViewMovements,
     }: {
       resource: string;
       query: FinanceQuery;
       onQueryChange: (query: FinanceQuery) => void;
+      onViewMovements: (query: FinanceQuery) => void;
     }) => (
       <div data-testid="resource-panel">
         {resource}:{query.active}
+        {query.obligation_id && <output>{query.obligation_id}</output>}
         <button onClick={() => onQueryChange({ ...query, active: "inactive" })}>
           Change section filter
         </button>
+        {resource === "obligations" && (
+          <button onClick={() => onViewMovements({ active: "all", obligation_id: "42" })}>
+            Open obligation history
+          </button>
+        )}
       </div>
     ),
   }),
@@ -136,6 +144,17 @@ describe("PersonalFinance", () => {
     expect(screen.getByTestId("location")).toHaveTextContent(
       "other=keep&tab=movements",
     );
+  });
+
+  it("opens the movement list for the chosen obligation and focuses its results", async () => {
+    renderPage("/finances-personal?tab=obligations&other=keep");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Open obligation history" }));
+
+    expect(screen.getByRole("tabpanel", { name: "Movimientos" })).toHaveFocus();
+    expect(screen.getByTestId("resource-panel")).toHaveTextContent("movements:all");
+    expect(screen.getByTestId("resource-panel")).toHaveTextContent("42");
+    expect(screen.getByTestId("location")).toHaveTextContent("tab=movements&other=keep");
   });
 });
 

@@ -54,35 +54,39 @@ export default function ReservationTable({
   );
   return (
     <Stack spacing={3}>
-      <Filters>
-        <SelectSingleInput
-          label={t("rental:search_by")}
-          value={searchBy}
-          clearable={false}
-          disabled={busy}
-          options={[
-            { value: "guest_name_cont", label: t("rental:guest_name") },
-            {
-              value: "external_reference_cont",
-              label: t("rental:external_reference"),
-            },
-          ]}
-          onChange={(value) => {
-            if (value) {
-              setSearchBy(value);
-              update({ page: 1, q: search ? { [value]: search } : undefined });
-            }
-          }}
-        />
-      </Filters>
-      <RentalFilters
-        resource="reservations"
-        property={property}
-        query={queryParams}
-        onApply={setQueryParams}
-        disabled={busy}
-      />
       <RentalTable
+        filters={
+          <Stack spacing={1.5}>
+            <RentalFilters
+              resource="reservations"
+              property={property}
+              query={queryParams}
+              onApply={setQueryParams}
+              disabled={busy || query.isFetching}
+            />
+            <Filters>
+              <SelectSingleInput
+                label={t("rental:search_by")}
+                value={searchBy}
+                clearable={false}
+                disabled={busy || query.isFetching}
+                options={[
+                  { value: "guest_name_cont", label: t("rental:guest_name") },
+                  {
+                    value: "external_reference_cont",
+                    label: t("rental:external_reference"),
+                  },
+                ]}
+                onChange={(value) => {
+                  if (value) {
+                    setSearchBy(value);
+                    update({ page: 1, q: search ? { [value]: search } : undefined });
+                  }
+                }}
+              />
+            </Filters>
+          </Stack>
+        }
         title={t("rental:tabs.reservations")}
         busy={busy}
         rows={query.data?.data ?? []}

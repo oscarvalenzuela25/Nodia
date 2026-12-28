@@ -616,6 +616,18 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
   antes de informar que la selección está ausente.
   [Recibo](docs/evidence/nodia-client-editorial-nodia-ai-20261225.md).
 
+- **Ajuste del 2026-12-27.** En Chromium a 320 × 568 px, después de
+  llevar el compositor al pie, su borde inferior quedó en y=439 px.
+  El botón de bloqueo de la barra móvil empezaba en y=421,75 px. La
+  altura mínima fija de 72 px del historial del chat agotaba el espacio
+  disponible y empujaba el formulario hacia la navegación.
+- **Corrección y prevención.** Limitar el mínimo del área de mensajes
+  según la altura del viewport móvil y conservar el desplazamiento de
+  la página para alturas extremas. Repetir a 320 × 568 px con un chat
+  vacío y uno con mensajes anteriores. El compositor quedó en y=412,44 px
+  y el historial desplazó 4.605 px sin mover el formulario.
+  [Comprobación](docs/evidence/nodia-client-editorial-nodia-ai-20261225.md#ajuste-de-historial-y-compositor--2026-12-27).
+
 ## CLIENT-UI-26 · Teacher perdía el foco durante búsquedas y cambios de capa
 
 - **Detectado en QA local del 2026-12-25, base `c25b496e9317845493276a79`.**
@@ -877,6 +889,22 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
   En Editar Proveedor, Tab y clic abrieron la ayuda. Escape cerró
   el tooltip y conservó el diálogo. El valor 101 mostró el error
   del impuesto. Pasaron 49 pruebas focalizadas, ESLint y compilación.
+
+## CLIENT-UI-34 · Login omitía el selector de paleta y el padding de Volver al inicio
+
+- **Detectado en la vista local sobre `890ffdcbc`.** En Edge a 1573 × 909 px,
+  «Volver al inicio» tenía `0px` de padding en ambos lados y el encabezado
+  carecía del botón «Elegir tema».
+- **Causa verificada.** `BackButton` anulaba el padding de `ActionButton`.
+  `PublicLayout` montaba únicamente el selector de idioma y el interruptor
+  de modo. La prueba de Login reprodujo la ausencia de «Elegir tema».
+- **Corrección.** `BackButton` usa el padding de `ActionButton`. El encabezado
+  público monta el selector de paleta compartido entre idioma y modo.
+- **Prueba y prevención.** Edge midió `16px` por lado a 320, 390 y 1573 px.
+  En ES y EN comprobó el retorno del foco con Escape, la persistencia de
+  paleta y modo por separado y la navegación a Inicio. La prueba de Login
+  cambia ambos controles y conserva la misma instancia del SDK de Google.
+  [QA de Core](docs/QA/Core.md#casos).
 
 ## REL-012 · La prueba de LinkedIn asumía un prefijo de API fijo
 
@@ -1263,6 +1291,21 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
 - **Prueba.** En el navegador de GPT a 597 px, un clic en la zona del
   botón cubierta por el aviso registró una sola solicitud de reembolso.
   [Verificación](docs/features/nodia-ecommerce/implementation/verification-and-rollout.md#primer-clic-de-reembolso-y-mensaje-de-sku-suspendido).
+
+## REL-020 · Las notas de interfaz alteraron fichas firmadas
+
+- **Detectado el 2026-12-27, base `0d06c929a`.** `npm --prefix nodia-server
+  run knowledge:check` devolvió `{"task":"AI-06","error":"approval_hash_mismatch"}`.
+- **Causa verificada.** Dos notas de la interfaz de Finanzas quedaron en el
+  cuerpo aprobado de las fichas de categorías y obligaciones, revisión 5.
+  Sus aprobaciones siguen vinculadas al cuerpo de esa revisión.
+- **Corrección.** Registrar los recorridos en el
+  [Plan Client 24](docs/mvp/24-personal-finance-client-plan.md#identificador-sugerido-e-historial-de-obligaciones--2026-12-27)
+  y su evaluación en el índice de Finanzas. Se restauró el cuerpo aprobado.
+- **Prueba y prevención.** `knowledge:check` pasó con 48 documentos y 50
+  fragmentos. `git diff --exit-code` confirmó ambas fichas idénticas a la base.
+  Las notas de interfaz se documentan en el plan y el índice cuando el
+  contrato firmado sigue vigente. Verificar el corpus al cambiar sus fuentes.
 
 ## REL-019 · El bloqueo de reintegro aparece como error de consulta
 

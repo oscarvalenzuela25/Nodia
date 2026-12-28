@@ -5,6 +5,7 @@ import VisibilityOutlined from "@mui/icons-material/VisibilityOutlined";
 import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
 import useAuth from "../../../../../../hooks/useAuth";
+import { TableToolbar } from "../../../../../../components/TableToolbar";
 import InputSearch from "../../../../../../components/inputs/InputSearch";
 import SelectSingleInput from "../../../../../../components/inputs/SelectSingleInput";
 import MobileRecordCard from "../../../../../../components/MobileRecordCard";
@@ -19,7 +20,7 @@ import { demoSaleQueryOptions, notifySaleError, useDemoSalePort } from "../../..
 import { formatClp } from "../../../../infrastructure/salesPolicies";
 import type { Sale } from "../../../../infrastructure/salesTypes";
 import { emptySalesRecordFilters, isSalesRecordPaymentMethod, isSalesRecordStatus, SALES_RECORD_PAYMENT_METHODS, SALES_RECORD_STATUSES, salesRecordFilterParams, salesRecordsRegionId } from "./salesRecordFilters";
-import { AppliedFilterRow, FilterDates, FilteredTotal, FilteredTotalAmount, RecordsLayout, RecordsPanel, RecordsScroll, SaleStatusLabel, TableTopBar } from "./salesRecordsStyles";
+import { AppliedFilterRow, FilterDates, FilteredTotal, FilteredTotalAmount, RecordsLayout, RecordsPanel, RecordsScroll, SaleStatusLabel } from "./salesRecordsStyles";
 
 interface Props { businessId: string; onOpen: (sale: Sale, triggerId: string) => void }
 
@@ -129,54 +130,58 @@ function ScopedSalesRecords({ businessId, onOpen, actorId, sessionVersion, enabl
   const recordsLabel = t("business:pos.sales_history");
   const status = (value: Sale["status"]) => <SaleStatusLabel data-status={value}>{t(`business:pos.status_${value}`)}</SaleStatusLabel>;
   return <RecordsLayout id={regionId} ref={recordsArea} tabIndex={-1} aria-label={recordsLabel}>
-    <TableTopBar>
-      <Box ref={searchArea}><InputSearch value={search} onChange={(value) => { setSearch(value); setPage(0); }} disabled={busy} variant="outlined"
-        ariaLabel={t("business:pos.sales_search_label")} placeholder={t("business:pos.sales_search_placeholder")} /></Box>
-      <Box ref={filterArea}>
-      <Filter title={t("business:pos.sales_filter_title")} disabled={busy} activeCount={count} applyDisabled={invalidDraftPeriod}
-        onOpen={() => setDraft({ ...applied })}
-        onFilter={() => { if (!invalidDraftPeriod) { setApplied({ ...draft }); setPage(0); } }}
-        onClear={() => { const empty = emptySalesRecordFilters(); setDraft(empty); setApplied(empty); setPage(0); }}>
-        <SelectSingleInput label={t("business:pos.sale_status")} placeholder={t("business:pos.sales_status_default")} value={draft.status} disabled={busy}
-          options={SALES_RECORD_STATUSES.map((value) => ({ value, label: t(`business:pos.status_${value}`) }))}
-          onChange={(value) => { if (value === null || isSalesRecordStatus(value)) setDraft((current) => ({ ...current, status: value })); }} />
-        <SelectSingleInput
-          label={t("business:pos.payment_method")}
-          value={draft.paymentMethod ?? ALL_PAYMENT_METHODS}
-          options={[
-            { value: ALL_PAYMENT_METHODS, label: t("business:pos.payment_all") },
-            ...SALES_RECORD_PAYMENT_METHODS.map((method) => ({ value: method, label: paymentLabel(method) })),
-          ]}
-          clearable={false}
-          searchable={false}
-          disabled={busy}
-          onChange={(value) => {
-            if (value === ALL_PAYMENT_METHODS || isSalesRecordPaymentMethod(value)) {
-              setDraft((current) => ({ ...current, paymentMethod: value === ALL_PAYMENT_METHODS ? null : value }));
-            }
-          }}
-        />
-        <FilterDates>
-          <DateInput label={t("business:pos.from")} value={draft.from} onChange={(from) => setDraft((current) => ({ ...current, from }))} disabled={busy} error={invalidDraftPeriod} />
-          <DateInput label={t("business:pos.sales_through")} value={draft.through} onChange={(through) => setDraft((current) => ({ ...current, through }))} disabled={busy} error={invalidDraftPeriod} />
-        </FilterDates>
-        <Typography variant="caption" color="text.secondary">{t("business:pos.sales_period_help")}</Typography>
-        {invalidDraftPeriod && <Alert severity="error">{t("business:pos.invalid_period")}</Alert>}
-      </Filter>
-      </Box>
-      {filteredTotal !== undefined && <FilteredTotal role="status">
+    <TableToolbar
+      filter={(
+        <Box ref={filterArea}>
+          <Filter title={t("business:pos.sales_filter_title")} disabled={busy} activeCount={count} applyDisabled={invalidDraftPeriod}
+            onOpen={() => setDraft({ ...applied })}
+            onFilter={() => { if (!invalidDraftPeriod) { setApplied({ ...draft }); setPage(0); } }}
+            onClear={() => { const empty = emptySalesRecordFilters(); setDraft(empty); setApplied(empty); setPage(0); }}>
+            <SelectSingleInput label={t("business:pos.sale_status")} placeholder={t("business:pos.sales_status_default")} value={draft.status} disabled={busy}
+              options={SALES_RECORD_STATUSES.map((value) => ({ value, label: t(`business:pos.status_${value}`) }))}
+              onChange={(value) => { if (value === null || isSalesRecordStatus(value)) setDraft((current) => ({ ...current, status: value })); }} />
+            <SelectSingleInput
+              label={t("business:pos.payment_method")}
+              value={draft.paymentMethod ?? ALL_PAYMENT_METHODS}
+              options={[
+                { value: ALL_PAYMENT_METHODS, label: t("business:pos.payment_all") },
+                ...SALES_RECORD_PAYMENT_METHODS.map((method) => ({ value: method, label: paymentLabel(method) })),
+              ]}
+              clearable={false}
+              searchable={false}
+              disabled={busy}
+              onChange={(value) => {
+                if (value === ALL_PAYMENT_METHODS || isSalesRecordPaymentMethod(value)) {
+                  setDraft((current) => ({ ...current, paymentMethod: value === ALL_PAYMENT_METHODS ? null : value }));
+                }
+              }}
+            />
+            <FilterDates>
+              <DateInput label={t("business:pos.from")} value={draft.from} onChange={(from) => setDraft((current) => ({ ...current, from }))} disabled={busy} error={invalidDraftPeriod} />
+              <DateInput label={t("business:pos.sales_through")} value={draft.through} onChange={(through) => setDraft((current) => ({ ...current, through }))} disabled={busy} error={invalidDraftPeriod} />
+            </FilterDates>
+            <Typography variant="caption" color="text.secondary">{t("business:pos.sales_period_help")}</Typography>
+            {invalidDraftPeriod && <Alert severity="error">{t("business:pos.invalid_period")}</Alert>}
+          </Filter>
+        </Box>
+      )}
+      selectedFilters={count > 0 && (
+        <AppliedFilterRow>
+          {applied.status !== null && <FilterChips label={t("business:filter_chips_status", { value: t(`business:pos.status_${applied.status}`) })} disabled={busy}
+            onAction={() => removeFilter({ status: null })} />}
+          {applied.paymentMethod !== null && <FilterChips label={t("business:pos.payment_filter", { value: paymentLabel(applied.paymentMethod) })} disabled={busy}
+            onAction={() => removeFilter({ paymentMethod: null })} />}
+          {hasPeriod && <FilterChips label={t("business:pos.sales_period_filter", { from: applied.from, through: applied.through })} disabled={busy}
+            onAction={() => removeFilter({ from: "", through: "" })} />}
+        </AppliedFilterRow>
+      )}
+      search={<Box ref={searchArea}><InputSearch value={search} onChange={(value) => { setSearch(value); setPage(0); }} disabled={busy}
+        ariaLabel={t("business:pos.sales_search_label")} placeholder={t("business:pos.sales_search_placeholder")} /></Box>}
+      actions={filteredTotal !== undefined && <FilteredTotal role="status">
         <Typography variant="body2" color="text.secondary">{t("business:pos.filtered_total")}</Typography>
         <FilteredTotalAmount>{formatClp(filteredTotal, i18n.language)}</FilteredTotalAmount>
       </FilteredTotal>}
-    </TableTopBar>
-    {count > 0 && <AppliedFilterRow>
-      {applied.status !== null && <FilterChips label={t("business:filter_chips_status", { value: t(`business:pos.status_${applied.status}`) })} disabled={busy}
-        onAction={() => removeFilter({ status: null })} />}
-      {applied.paymentMethod !== null && <FilterChips label={t("business:pos.payment_filter", { value: paymentLabel(applied.paymentMethod) })} disabled={busy}
-        onAction={() => removeFilter({ paymentMethod: null })} />}
-      {hasPeriod && <FilterChips label={t("business:pos.sales_period_filter", { from: applied.from, through: applied.through })} disabled={busy}
-        onAction={() => removeFilter({ from: "", through: "" })} />}
-    </AppliedFilterRow>}
+    />
     {query.isError && <Box ref={errorArea}>
       <QueryErrorAlert isError isFetching={busy} onRetry={() => {
         if (!busy) {

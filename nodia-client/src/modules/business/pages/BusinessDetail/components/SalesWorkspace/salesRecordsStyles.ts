@@ -14,19 +14,6 @@ export const RecordsLayout = styled("section")(({ theme }) => ({
   "&:focus-visible": { outline: "2px solid CanvasText", outlineOffset: 2 },
 }));
 
-export const TableTopBar = styled(Box)(({ theme }) => ({
-  display: "grid",
-  gridTemplateColumns: "minmax(0, 23rem) auto minmax(0, 1fr)",
-  alignItems: "center",
-  gap: theme.spacing(1.5),
-  "& > *": { minWidth: 0 },
-  "& .MuiOutlinedInput-root, & > div > button": { minHeight: 44 },
-  [theme.breakpoints.down("sm")]: {
-    gridTemplateColumns: "minmax(0, 1fr)",
-    "& > div > button": { width: "100%" },
-  },
-}));
-
 export const AppliedFilterRow = styled(Box)(({ theme }) => ({
   display: "flex",
   flexWrap: "wrap",

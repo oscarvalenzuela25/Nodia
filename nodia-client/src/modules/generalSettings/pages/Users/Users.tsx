@@ -57,8 +57,8 @@ import {
   CatalogSurface,
   CatalogTitleContainer,
   CatalogTitle,
-  CatalogToolbar,
   CatalogFilters,
+  CatalogToolbar,
   CatalogTablePanel,
   CatalogTableScroll,
   CatalogPagination,
@@ -531,123 +531,127 @@ const Users: FC = () => {
         <PageSubtitle>{t("users:subtitle")}</PageSubtitle>
       </PageHeader>
 
-      <CatalogToolbar>
-        <InputSearch
-          value={searchTerm}
-          onChange={(value) => {
-            setSearchTerm(value);
-            setPage(0);
-          }}
-          variant="outlined"
-          placeholder={t("users:search_placeholder")}
-          fullWidth
-          disabled={isBusy}
-        />
-        <Filter
-          disabled={isBusy}
-          applyDisabled={isBusy}
-          onOpen={handleOpenFilters}
-          onFilter={handleApplyFilters}
-          onClear={handleClearFilters}
-          activeCount={activeFiltersCount}
-          title={t("users:filter_modal_title")}
-          subtitle={t("users:filter_modal_subtitle")}
-        >
-          <SelectMultipleInput
-            label={t("users:form.name")}
-            options={userNameOptions}
-            value={draftFilterNames}
-            onChange={setDraftFilterNames}
-            placeholder={t("users:form.name_placeholder")}
-            disabled={isBusy || isLoadingFilterUsers || isFetchingFilterUsers}
-          />
-          <SelectMultipleInput
-            label={t("users:form.email")}
-            options={userEmailOptions}
-            value={draftFilterEmails}
-            onChange={setDraftFilterEmails}
-            placeholder={t("users:form.email_placeholder")}
-            disabled={isBusy || isLoadingFilterUsers || isFetchingFilterUsers}
-          />
-          <SelectMultipleInput
-            label={t("users:form.roles")}
-            options={roleFilterOptions}
-            value={draftFilterRoles}
-            onChange={setDraftFilterRoles}
-            placeholder={t("users:form.roles_placeholder")}
-            disabled={isBusy || isLoadingFilterRoles || isFetchingFilterRoles}
-          />
-          <SelectMultipleInput
-            label={t("users:form.modules")}
-            options={moduleFilterOptions}
-            value={draftFilterModules}
-            onChange={setDraftFilterModules}
-            placeholder={t("users:form.modules_placeholder")}
-            disabled={isBusy || isLoadingFilterModules || isFetchingFilterModules}
-          />
-          <ActiveStatusSelect
-            value={draftFilterActive === null ? "all" : draftFilterActive ? "active" : "inactive"}
-            onChange={(value) => setDraftFilterActive(value === "all" ? null : value === "active")}
+      <CatalogToolbar
+        filter={(
+          <Filter
+            disabled={isBusy}
+            applyDisabled={isBusy}
+            onOpen={handleOpenFilters}
+            onFilter={handleApplyFilters}
+            onClear={handleClearFilters}
+            activeCount={activeFiltersCount}
+            title={t("users:filter_modal_title")}
+            subtitle={t("users:filter_modal_subtitle")}
+          >
+            <SelectMultipleInput
+              label={t("users:form.name")}
+              options={userNameOptions}
+              value={draftFilterNames}
+              onChange={setDraftFilterNames}
+              placeholder={t("users:form.name_placeholder")}
+              disabled={isBusy || isLoadingFilterUsers || isFetchingFilterUsers}
+            />
+            <SelectMultipleInput
+              label={t("users:form.email")}
+              options={userEmailOptions}
+              value={draftFilterEmails}
+              onChange={setDraftFilterEmails}
+              placeholder={t("users:form.email_placeholder")}
+              disabled={isBusy || isLoadingFilterUsers || isFetchingFilterUsers}
+            />
+            <SelectMultipleInput
+              label={t("users:form.roles")}
+              options={roleFilterOptions}
+              value={draftFilterRoles}
+              onChange={setDraftFilterRoles}
+              placeholder={t("users:form.roles_placeholder")}
+              disabled={isBusy || isLoadingFilterRoles || isFetchingFilterRoles}
+            />
+            <SelectMultipleInput
+              label={t("users:form.modules")}
+              options={moduleFilterOptions}
+              value={draftFilterModules}
+              onChange={setDraftFilterModules}
+              placeholder={t("users:form.modules_placeholder")}
+              disabled={isBusy || isLoadingFilterModules || isFetchingFilterModules}
+            />
+            <ActiveStatusSelect
+              value={draftFilterActive === null ? "all" : draftFilterActive ? "active" : "inactive"}
+              onChange={(value) => setDraftFilterActive(value === "all" ? null : value === "active")}
+              disabled={isBusy}
+            />
+          </Filter>
+        )}
+        selectedFilters={activeFiltersCount > 0 && (
+          <CatalogFilters>
+            {appliedFilterNames.map((name) => (
+              <FilterChips
+                disabled={isBusy}
+                key={`name-${name}`}
+                label={t("users:filter_chips.name", { value: name })}
+                onAction={() => removeFilter(() => setAppliedFilterNames((prev) => prev.filter((item) => item !== name)))}
+              />
+            ))}
+            {appliedFilterEmails.map((email) => (
+              <FilterChips
+                disabled={isBusy}
+                key={`email-${email}`}
+                label={t("users:filter_chips.email", { value: email })}
+                onAction={() => removeFilter(() => setAppliedFilterEmails((prev) => prev.filter((item) => item !== email)))}
+              />
+            ))}
+            {appliedFilterRoles.map((roleId) => (
+              <FilterChips
+                disabled={isBusy}
+                key={`role-${roleId}`}
+                label={t("users:filter_chips.role", {
+                  value: roleFilterOptions.find((role) => role.value === roleId)?.label ?? roleId,
+                })}
+                onAction={() => removeFilter(() => setAppliedFilterRoles((prev) => prev.filter((item) => item !== roleId)))}
+              />
+            ))}
+            {appliedFilterModules.map((moduleId) => (
+              <FilterChips
+                disabled={isBusy}
+                key={`module-${moduleId}`}
+                label={t("users:filter_chips.module", {
+                  value: moduleFilterOptions.find((module) => module.value === moduleId)?.label ?? moduleId,
+                })}
+                onAction={() => removeFilter(() => setAppliedFilterModules((prev) => prev.filter((item) => item !== moduleId)))}
+              />
+            ))}
+            {appliedFilterActive !== null && (
+              <FilterChips
+                disabled={isBusy}
+                label={t(appliedFilterActive ? "users:filter_chips.active_only" : "users:filter_chips.inactive_only")}
+                onAction={() => removeFilter(() => setAppliedFilterActive(null))}
+              />
+            )}
+          </CatalogFilters>
+        )}
+        search={(
+          <InputSearch
+            value={searchTerm}
+            onChange={(value) => {
+              setSearchTerm(value);
+              setPage(0);
+            }}
+            placeholder={t("users:search_placeholder")}
+            fullWidth
             disabled={isBusy}
           />
-        </Filter>
-        <Button
-          variant="contained"
-          startIcon={<PersonAddAlt1OutlinedIcon />}
-          onClick={handleOpenCreateModal}
-          disabled={isBusy}
-        >
-          {t("users:new_user")}
-        </Button>
-      </CatalogToolbar>
-
-      {activeFiltersCount > 0 && (
-        <CatalogFilters>
-          {appliedFilterNames.map((name) => (
-            <FilterChips
-              disabled={isBusy}
-              key={`name-${name}`}
-              label={t("users:filter_chips.name", { value: name })}
-              onAction={() => removeFilter(() => setAppliedFilterNames((prev) => prev.filter((item) => item !== name)))}
-            />
-          ))}
-          {appliedFilterEmails.map((email) => (
-            <FilterChips
-              disabled={isBusy}
-              key={`email-${email}`}
-              label={t("users:filter_chips.email", { value: email })}
-              onAction={() => removeFilter(() => setAppliedFilterEmails((prev) => prev.filter((item) => item !== email)))}
-            />
-          ))}
-          {appliedFilterRoles.map((roleId) => (
-            <FilterChips
-              disabled={isBusy}
-              key={`role-${roleId}`}
-              label={t("users:filter_chips.role", {
-                value: roleFilterOptions.find((role) => role.value === roleId)?.label ?? roleId,
-              })}
-              onAction={() => removeFilter(() => setAppliedFilterRoles((prev) => prev.filter((item) => item !== roleId)))}
-            />
-          ))}
-          {appliedFilterModules.map((moduleId) => (
-            <FilterChips
-              disabled={isBusy}
-              key={`module-${moduleId}`}
-              label={t("users:filter_chips.module", {
-                value: moduleFilterOptions.find((module) => module.value === moduleId)?.label ?? moduleId,
-              })}
-              onAction={() => removeFilter(() => setAppliedFilterModules((prev) => prev.filter((item) => item !== moduleId)))}
-            />
-          ))}
-          {appliedFilterActive !== null && (
-            <FilterChips
-              disabled={isBusy}
-              label={t(appliedFilterActive ? "users:filter_chips.active_only" : "users:filter_chips.inactive_only")}
-              onAction={() => removeFilter(() => setAppliedFilterActive(null))}
-            />
-          )}
-        </CatalogFilters>
-      )}
+        )}
+        actions={(
+          <Button
+            variant="contained"
+            startIcon={<PersonAddAlt1OutlinedIcon />}
+            onClick={handleOpenCreateModal}
+            disabled={isBusy}
+          >
+            {t("users:new_user")}
+          </Button>
+        )}
+      />
 
       <CatalogTablePanel aria-busy={isBusy}>
         {isFetching && !isLoading && (

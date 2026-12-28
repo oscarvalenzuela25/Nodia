@@ -44,7 +44,6 @@ export const StyledTab = styled(MuiTab)(({ theme }) => ({
 
 export const MarketTabs = styled(StyledTabs)(({ theme }) => ({
   paddingInline: theme.spacing(2),
-  borderTop: `1px solid ${theme.palette.divider}`,
 }));
 
 export const StatusDot = styled("span", {

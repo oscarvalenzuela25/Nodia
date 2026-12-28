@@ -524,8 +524,8 @@ function DemoBusinessDetail({ id, loginState, explicitMarket }: { id: string; lo
   ));
 
   return <Stack spacing={3}>
-    {explicitMarket ? <>{top}{header}</> : <EditorialThemeProvider>
-      <DemoDetailSurface>{top}{header}{editorDialog}</DemoDetailSurface>
+    {explicitMarket ? <Box data-business-header sx={{ display: "contents" }}>{top}{header}</Box> : <EditorialThemeProvider>
+      <DemoDetailSurface data-business-header>{top}{header}{editorDialog}</DemoDetailSurface>
     </EditorialThemeProvider>}
     {business && !removed && <>
       <Box role={mobile ? "region" : "tabpanel"} id={`${region}-panel`} aria-label={mobile ? t(selected.label) : undefined}

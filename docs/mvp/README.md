@@ -409,10 +409,9 @@ Facturas y confirmación OCR con recibo recuperable. El
 sigue propuesto. Ese contrato sirvió de base para CASH-02 en
 `codex/business-cash-ledger`.
 
-**Cierre de cuatro entregas — 2026-11-17.** Por instrucción del usuario, el
-[TODO](TODO.md#entregas-cerradas-por-alcance) cierra PCON-001, OCR-001, BIZ-042
-y TUX-03/05. Se comprobó su integración en `development` y `master`. Los
-[cierres de Contactos](31-provider-contacts-proposal.md#cierre-de-pcon-001--2026-11-17),
+**Cierre de cuatro entregas — 2026-11-17.** El usuario pidió cerrar PCON-001,
+OCR-001, BIZ-042 y TUX-03/05. Se comprobó su integración en `development` y
+`master`. Los [cierres de Contactos](31-provider-contacts-proposal.md#cierre-de-pcon-001--2026-11-17),
 [Negocios](94-business-point-of-sale-and-product-refactor.md#43-cierre-de-ocr-001-y-biz-042--2026-11-17)
 y [Teacher](106-nodia-teacher-guided-ux-redesign.md#16-cierre-de-tux-0305--2026-11-17)
 conservan el alcance de la evidencia funcional.

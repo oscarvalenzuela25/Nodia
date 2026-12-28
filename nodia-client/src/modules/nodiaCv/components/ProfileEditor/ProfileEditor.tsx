@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { Alert, Box, Button, Checkbox, FormControlLabel, IconButton, Paper, Stack, Tab, Tabs, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, Button, Checkbox, FormControlLabel, IconButton, Paper, Stack, Tooltip, Typography } from "@mui/material";
 import AddOutlined from "@mui/icons-material/AddOutlined";
-import CloseOutlined from "@mui/icons-material/CloseOutlined";
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import ArrowUpwardOutlined from "@mui/icons-material/ArrowUpwardOutlined";
 import ArrowDownwardOutlined from "@mui/icons-material/ArrowDownwardOutlined";
@@ -17,6 +16,7 @@ import { profileEditorSchema, profileEditorValues, profileRowLimit, type Profile
 import { cvAddProfileLanguage, cvProfileLanguages, cvRemoveProfileLanguage, type CvContentLanguage } from "../../infrastructure/profileLocales";
 import { getProjectStatus, projectStatusLabel, projectStatuses, type ProjectStatus } from "../../infrastructure/projectStatus";
 import { describeHttpProfileFailure, type ProfileWriteFailure } from "../../infrastructure/profileWriteFeedback";
+import CvLanguageTabs from "../CvLanguageTabs";
 import { collections, contactFields, personalFields, type ProfileCollection, type ProfileField } from "./profileFields";
 import ProfileContactPhone from "./ProfileContactPhone";
 import { ProfileEditorModal } from "./styles";
@@ -423,33 +423,9 @@ export default function ProfileEditor({ title, values, editing, onClose, onSave,
           borderBottom: 1, borderColor: "divider", alignItems: { xs: "stretch", sm: "center" },
           justifyContent: "space-between", gap: 2, pb: { xs: bilingual ? 2 : 0, sm: 0 },
         }}>
-          <Box sx={{ position: "relative", width: bilingual ? "min(100%, 15rem)" : "fit-content", minWidth: 0 }}>
-            <Tabs value={activeLanguage} selectionFollowsFocus aria-label={t("profile_language_tabs")}
-              onChange={(_, language: CvContentLanguage) => selectLanguage(language)}
-              sx={{ "& .MuiTab-root": {
-                minHeight: 44,
-                ...(bilingual && { flex: "1 1 0", minWidth: 0, pl: 1, pr: 5.5 }),
-              } }}>
-              {languages.map(language => <Tab key={language} value={language} id={localeTabId(language)} type="button"
-                aria-controls={`${id}-panel-${language}`}
-                disabled={disabled} label={t(`document_language.${language}`)} />)}
-            </Tabs>
-            {bilingual && (
-              <Box sx={{ position: "absolute", inset: 0, display: "grid", gridAutoFlow: "column", gridAutoColumns: "1fr", pointerEvents: "none" }}>
-                {languages.map(language => {
-                  const label = t("profile_remove_language", { language: t(`document_language.${language}`) });
-                  return <Tooltip key={language} title={label}>
-                    <IconButton type="button" aria-label={label} disabled={disabled} size="small"
-                      onClick={() => { setActiveHelp(null); setLanguageRemoval({ language, open: true }); }}
-                      sx={{ justifySelf: "end", alignSelf: "start", pointerEvents: "auto", color: "text.secondary",
-                        width: 44, height: 44, "&:hover": { color: "error.main" } }}>
-                      <CloseOutlined fontSize="small" />
-                    </IconButton>
-                  </Tooltip>;
-                })}
-              </Box>
-            )}
-          </Box>
+          <CvLanguageTabs languages={languages} active={activeLanguage} disabled={disabled}
+            tabId={localeTabId} panelId={language => `${id}-panel-${language}`} onSelect={selectLanguage}
+            onRemove={language => { setActiveHelp(null); setLanguageRemoval({ language, open: true }); }} />
           {!bilingual && (
             <Button type="button" variant="outlined" disabled={disabled} startIcon={<AddOutlined />} sx={{ ...target, mb: 1.5 }}
               onClick={() => changeLanguages(cvAddProfileLanguage(getValues(), otherLanguage), otherLanguage)}>

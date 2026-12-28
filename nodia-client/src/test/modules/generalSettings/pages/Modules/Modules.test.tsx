@@ -554,7 +554,8 @@ describe("Modules Page", () => {
       expect(screen.getByText("users")).toBeInTheDocument();
     });
 
-    const filterBtn = screen.getByRole("button", { name: /Abrir filtros/i });
+    const moduleCatalog = within(screen.getByRole("heading", { name: "Catálogo de módulos" }).closest("section")!);
+    const filterBtn = moduleCatalog.getByRole("button", { name: "Abrir filtros" });
     await user.click(filterBtn);
 
     expect(screen.getByText("Filtros de módulos")).toBeInTheDocument();
@@ -575,7 +576,8 @@ describe("Modules Page", () => {
     renderWithClient(<Modules />);
     await screen.findByText("users");
 
-    const filter = screen.getByRole("button", { name: /Abrir filtros/i });
+    const moduleCatalog = within(screen.getByRole("heading", { name: "Catálogo de módulos" }).closest("section")!);
+    const filter = moduleCatalog.getByRole("button", { name: "Abrir filtros" });
     await user.click(filter);
     await user.click(screen.getByRole("button", { name: "Grupo" }));
     await user.click(await screen.findByText("Administración (administration)"));
@@ -597,10 +599,18 @@ describe("Modules Page", () => {
     });
     renderWithClient(<Modules />);
     await screen.findAllByText("administration");
-    expect(screen.getByRole("button", { name: "Activos" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    const groups = within(screen.getByRole("heading", { name: "Grupos de Módulos" }).closest("section")!);
+    expect(groups.getByRole("button", { name: "Quitar filtro: Activos" })).toBeVisible();
+    const filter = groups.getByRole("button", { name: "Abrir filtros" });
+    const applyActivity = async (label: string) => {
+      await waitFor(() => expect(filter).toBeEnabled());
+      await user.click(filter);
+      const dialog = within(screen.getByRole("dialog"));
+      await user.click(dialog.getByRole("button", { name: "Estado de actividad" }));
+      await user.click(await screen.findByRole("option", { name: label }));
+      await user.click(dialog.getByRole("button", { name: "Filtrar" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    };
     await user.click(
       screen.getAllByRole("button", { name: "Página siguiente" })[0],
     );
@@ -609,7 +619,7 @@ describe("Modules Page", () => {
         expect.objectContaining({ page: 2 }),
       ),
     );
-    await user.click(screen.getByRole("button", { name: "Inactivos" }));
+    await applyActivity("Inactivo");
     await waitFor(() =>
       expect(services.getModuleGroups).toHaveBeenCalledWith({
         page: 1,
@@ -628,7 +638,7 @@ describe("Modules Page", () => {
         }),
       ),
     );
-    await user.click(screen.getByRole("button", { name: "Todos" }));
+    await applyActivity("Todos");
     await waitFor(() =>
       expect(services.getModuleGroups).toHaveBeenCalledWith({
         page: 1,
@@ -636,11 +646,9 @@ describe("Modules Page", () => {
         q: { key_cont: "report" },
       }),
     );
-    await user.click(screen.getByRole("button", { name: "Todos" }));
-    expect(screen.getByRole("button", { name: "Todos" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(groups.queryByRole("button", { name: /Quitar filtro/ })).not.toBeInTheDocument();
+    await user.click(filter);
+    expect(within(screen.getByRole("dialog")).getByRole("button", { name: "Estado de actividad" })).toHaveTextContent("Todos");
   });
 
   async function requestDeletion(kind: "module" | "group") {

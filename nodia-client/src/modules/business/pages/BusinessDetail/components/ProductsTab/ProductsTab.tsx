@@ -51,6 +51,7 @@ import { isAxiosError } from "axios";
 import EditorialThemeProvider from "../../../../../../providers/EditorialThemeProvider";
 import { clientEditorialTypography } from "../../../../../../theme/editorialTypography";
 import { RecordCardSkeleton, TableSkeleton } from "../../../../../../components/skeletons";
+import { TableToolbar } from "../../../../../../components/TableToolbar";
 import InputSearch from "../../../../../../components/inputs/InputSearch";
 import SelectSingleInput from "../../../../../../components/inputs/SelectSingleInput";
 import SelectMultipleInput from "../../../../../../components/inputs/SelectMultipleInput";
@@ -716,7 +717,7 @@ export const ProductsTab: FC<Props> = ({
   );
 
   const appliedFilters = activeFiltersCount > 0 && (
-        <ActiveFilters sx={{ mb: 2 }}>
+        <ActiveFilters>
           {codePresence && <FilterChips label={`${t("business:product_code_presence")}: ${t(`business:product_presence_${codePresence}`)}`}
             disabled={isBusy} onAction={() => { setCodePresence(null); setDraftCodePresence(null); setPage(0); }} />}
           {barcodePresence && <FilterChips label={`${t("business:product_barcode_presence")}: ${t(`business:product_presence_${barcodePresence}`)}`}
@@ -790,38 +791,10 @@ export const ProductsTab: FC<Props> = ({
         <ProductCatalogHeading ref={catalogueHeading} tabIndex={-1}>{t("business:tab_products")}</ProductCatalogHeading>
       )}
       <QueryErrorAlert isError={isError} isFetching={isFetching} onRetry={refetch} />
-      {/* Filter Row */}
-      {!editorial && (
-        <>
-          <Box sx={{ display: "flex", alignItems: "center", mb: 2 }}>{filter}</Box>
-          {appliedFilters}
-        </>
-      )}
-
-      {/* Action Toolbar */}
-      <Box
-        sx={{
-          ...(editorial ? {
-            display: "grid",
-            gridTemplateColumns: {
-              xs: "minmax(0, 1fr) auto",
-              sm: "minmax(130px, 1fr) auto minmax(180px, 1.5fr)",
-              md: "minmax(160px, 20rem) auto minmax(0, 1fr)",
-            },
-            "& > :last-child": { gridColumn: { xs: "1 / -1", sm: "auto" } },
-            gap: 1.5,
-            mb: { xs: 1.5, sm: 2 },
-          } : {
-            display: "flex",
-            justifyContent: "space-between",
-            flexWrap: "wrap",
-            gap: 2,
-            mb: 2,
-          }),
-          alignItems: "center",
-        }}
-      >
-        <Box sx={editorial ? { minWidth: 0 } : { width: { xs: "100%", sm: 320 } }}>
+      <TableToolbar
+        filter={filter}
+        selectedFilters={appliedFilters}
+        search={(
           <InputSearch
             value={search}
             onChange={(val: string) => {
@@ -834,37 +807,8 @@ export const ProductsTab: FC<Props> = ({
             fullWidth
             disabled={controlsDisabled}
           />
-        </Box>
-
-        {editorial && filter}
-        <Box
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "flex-end",
-            flexWrap: { xs: "nowrap", sm: "wrap" },
-            gap: 1.5,
-            flexDirection: { xs: "column", sm: "row" },
-            width: { xs: "100%", sm: "auto" },
-            "& > button": {
-              width: { xs: "100%", sm: "auto" },
-              minHeight: editorial ? 44 : { xs: 44, sm: "auto" },
-            },
-          }}
-        >
-          {editorial && !mobile && (
-            <Tooltip title={columnsLabel}>
-              <IconButton
-                aria-label={columnsLabel}
-                aria-expanded={showAdditionalColumns}
-                onClick={() => setShowAdditionalColumns(shown => !shown)}
-                disabled={controlsDisabled}
-                sx={{ minWidth: 44, minHeight: 44 }}
-              >
-                {showAdditionalColumns ? <RemoveRoundedIcon fontSize="small" /> : <AddRoundedIcon fontSize="small" />}
-              </IconButton>
-            </Tooltip>
-          )}
+        )}
+        actions={<>
           <Button
             ref={downloadButton}
             variant={editorial ? "text" : "outlined"}
@@ -961,13 +905,11 @@ export const ProductsTab: FC<Props> = ({
               {t("business:add_invoice_products")}
             </MenuItemWithHelp>
           </MenuWithHelp>
-        </Box>
-      </Box>
+        </>}
+      />
 
-      {/* Active Filters Chips */}
-      {editorial && appliedFilters}
       {/* Products Table */}
-      <ProductCatalogResults aria-busy={isFetching}>
+      <ProductCatalogResults aria-busy={isFetching} sx={{ mt: { xs: 1.5, sm: 2 } }}>
         {editorial && isFetching && !isLoading && (
           <LinearProgress sx={{ position: "absolute", inset: "0 0 auto", height: 2 }} />
         )}
@@ -1062,28 +1004,26 @@ export const ProductsTab: FC<Props> = ({
                     <TableCell align="right">
                       {t("business:product_cost_tax")}
                     </TableCell>
-                    <TableCell align="right">
-                      <Box component="span" sx={{ display: "inline-flex", alignItems: "center", justifyContent: "flex-end", gap: .5 }}>
-                        {t("business:product_sale_price")}
-                        {!editorial && <Tooltip title={columnsLabel}>
+                    <TableCell align="right">{t("business:product_sale_price")}</TableCell>
+                    <TableCell align="right" aria-label={t("business:product_stock")}>
+                      <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.5 }}>
+                        {t("business:product_stock")}
+                        <Tooltip title={columnsLabel}>
                           <Box component="span" sx={{ display: "inline-flex" }}>
-                          <IconButton
-                            color="inherit"
-                            size="small"
-                            aria-label={t(showAdditionalColumns ? "product:table_hide_additional_columns" : "product:table_show_additional_columns")}
-                            aria-expanded={showAdditionalColumns}
-                            disabled={isBusy}
-                            onClick={() => setShowAdditionalColumns((shown) => !shown)}
-                            sx={{ width: 44, height: 44, flexShrink: 0 }}
-                          >
-                            {showAdditionalColumns ? <RemoveRoundedIcon fontSize="small" /> : <AddRoundedIcon fontSize="small" />}
-                          </IconButton>
+                            <IconButton
+                              color="inherit"
+                              size="small"
+                              aria-label={columnsLabel}
+                              aria-expanded={showAdditionalColumns}
+                              disabled={controlsDisabled}
+                              onClick={() => setShowAdditionalColumns((shown) => !shown)}
+                              sx={{ width: 44, height: 44, flexShrink: 0 }}
+                            >
+                              {showAdditionalColumns ? <RemoveRoundedIcon fontSize="small" /> : <AddRoundedIcon fontSize="small" />}
+                            </IconButton>
                           </Box>
-                        </Tooltip>}
+                        </Tooltip>
                       </Box>
-                    </TableCell>
-                    <TableCell align="right">
-                      {t("business:product_stock")}
                     </TableCell>
                     {showAdditionalColumns && <>
                     <AdditionalColumnHeader align="center">

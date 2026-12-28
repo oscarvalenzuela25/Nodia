@@ -4,7 +4,6 @@ export const BusinessDetailNavigation = styled("nav")(({ theme }) => ({
   display: "grid",
   gridTemplateColumns: "minmax(0, 1fr)",
   minWidth: 0,
-  borderBlock: "1px solid var(--catalog-rule)",
   "& .MuiTab-root": {
     paddingInline: theme.spacing(1.5),
     fontFamily: "var(--nodia-editorial-body)",

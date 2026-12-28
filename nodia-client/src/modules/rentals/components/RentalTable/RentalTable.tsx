@@ -23,6 +23,7 @@ import AddCircleOutlined from "@mui/icons-material/AddCircleOutlined";
 import { Skeleton } from "boneyard-js/react";
 import InputSearch from "../../../../components/inputs/InputSearch";
 import { RecordCardSkeleton, TableSkeleton } from "../../../../components/skeletons";
+import { TableToolbar } from "../../../../components/TableToolbar";
 import type { RentalPageMeta } from "../../types";
 import {
   CreateButton,
@@ -31,7 +32,6 @@ import {
   ScrollContainer,
   TableHeading,
   TablePanel,
-  TableTopBar,
 } from "./styles";
 
 export type RentalColumn<T> = {
@@ -63,6 +63,8 @@ export type RentalTableProps<T extends { id: string }> = {
   };
   search?: string;
   onSearchChange?: (search: string) => void;
+  filters?: ReactNode;
+  toolbarActions?: ReactNode;
   onCreate?: () => void;
   actions?: (row: T, cardLayout: boolean) => RentalRowAction[];
   rowActionName?: (row: T) => string;
@@ -90,6 +92,8 @@ export default function RentalTable<T extends { id: string }>({
   query,
   search,
   onSearchChange,
+  filters,
+  toolbarActions,
   onCreate,
   actions,
   rowActionName,
@@ -174,34 +178,34 @@ export default function RentalTable<T extends { id: string }>({
   const colspan = columns.length + (actions ? 1 : 0);
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-      {title && !hideTitle && (
-        <TableHeading>{title}</TableHeading>
-      )}
-      {(onSearchChange || onCreate) && (
-        <TableTopBar>
-          {onSearchChange && (
-            <Box sx={{ width: { xs: "100%", sm: 360 } }}>
-              <InputSearch
-                value={search ?? ""}
-                onChange={onSearchChange}
-                placeholder={t("rental:search")}
+      <TableToolbar
+        title={title && !hideTitle ? <TableHeading>{title}</TableHeading> : undefined}
+        filter={filters}
+        search={onSearchChange && (
+          <InputSearch
+            value={search ?? ""}
+            onChange={onSearchChange}
+            placeholder={t("rental:search")}
+            disabled={busy}
+            fullWidth
+          />
+        )}
+        actions={(onCreate || toolbarActions) && (
+          <>
+            {toolbarActions}
+            {onCreate && (
+              <CreateButton
+                variant="contained"
+                startIcon={<AddCircleOutlined />}
                 disabled={busy}
-                fullWidth
-              />
-            </Box>
-          )}
-          {onCreate && (
-            <CreateButton
-              variant="contained"
-              startIcon={<AddCircleOutlined />}
-              disabled={busy}
-              onClick={onCreate}
-            >
-              {createLabel ?? t("rental:create")}
-            </CreateButton>
-          )}
-        </TableTopBar>
-      )}
+                onClick={onCreate}
+              >
+                {createLabel ?? t("rental:create")}
+              </CreateButton>
+            )}
+          </>
+        )}
+      />
       {children}
       {query.isError && (
         <Alert
@@ -249,7 +253,7 @@ export default function RentalTable<T extends { id: string }>({
           {showCards ? (
             <Box
               ref={results}
-              role="list"
+              role={rows.length ? "list" : "group"}
               aria-label={title ?? t("rental:records")}
               tabIndex={-1}
               sx={{
@@ -274,7 +278,7 @@ export default function RentalTable<T extends { id: string }>({
                 </Box>
               ))}
               {!query.isLoading && !rows.length && (
-                <Typography sx={{ py: 6, textAlign: "center" }}>
+                <Typography sx={{ gridColumn: "1 / -1", py: 6, textAlign: "center" }}>
                   {t(query.isError ? "rental:load_error" : "rental:empty")}
                 </Typography>
               )}

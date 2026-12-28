@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 import {
-  duplicateDemoCvVersion, listDemoCvVersions, readDemoCvPreview, readDemoCvVersion, syncDemoCvVersion,
+  deleteDemoCvVersion, duplicateDemoCvVersion, listDemoCvVersions, readDemoCvPreview, readDemoCvVersion, syncDemoCvVersion,
   type DemoCvVersion,
 } from "../../../../../modules/nodiaCv/infrastructure/demoCvVersions";
 import type { CvPdfDescription, CvPdfTemplate, CvVerifiedBytes } from "../../../../../modules/nodiaCv/infrastructure/pdfVersions";
@@ -21,6 +21,7 @@ vi.mock("../../../../../modules/nodiaCv/infrastructure/demoCvVersions", async im
   listDemoCvVersions: vi.fn(),
   readDemoCvPreview: vi.fn(),
   readDemoCvVersion: vi.fn(),
+  deleteDemoCvVersion: vi.fn(),
   duplicateDemoCvVersion: vi.fn(),
   syncDemoCvVersion: vi.fn(),
 }));
@@ -35,7 +36,7 @@ vi.mock("../../../../../modules/nodiaCv/components/CvSavedVersions/CvSavedTempla
   },
 }));
 
-it("confirms demo copy and sync, resolves a removed language, and opens the editor for the selected locale", async () => {
+it("confirms copy, sync and deletion from the demo detail and edits the selected locale", async () => {
   await i18n.changeLanguage("es");
   const t = i18n.getFixedT("es", "nodiaCv");
   const user = userEvent.setup();
@@ -81,8 +82,10 @@ it("confirms demo copy and sync, resolves a removed language, and opens the edit
     bytes: { buffer: pdfBytes, sha256 },
   };
   let current = version;
-  vi.mocked(listDemoCvVersions).mockImplementation(async () => [current]);
+  let deleted = false;
+  vi.mocked(listDemoCvVersions).mockImplementation(async () => deleted ? [] : [current]);
   vi.mocked(readDemoCvVersion).mockImplementation(async () => current);
+  vi.mocked(deleteDemoCvVersion).mockImplementation(async () => { deleted = true; });
   vi.mocked(readDemoCvPreview).mockImplementation(async (_saved, language) => ({
     description: { ...version, extracted_text: language },
     bytes: version.bytes,
@@ -126,6 +129,15 @@ it("confirms demo copy and sync, resolves a removed language, and opens the edit
 
   await user.click(reopened.getByRole("button", { name: t("version_actions.edit") }));
   expect(onEdit).toHaveBeenCalledWith(version.id, "en", 1);
+
+  const deleteLabel = t("version_delete");
+  await user.click(reopened.getByRole("button", { name: deleteLabel }));
+  const confirmation = await screen.findByRole("dialog", { name: deleteLabel });
+  expect(deleteDemoCvVersion).not.toHaveBeenCalled();
+  await user.click(within(confirmation).getByRole("button", { name: deleteLabel }));
+  await waitFor(() => expect(screen.queryAllByRole("dialog")).toHaveLength(0));
+  expect(deleteDemoCvVersion).toHaveBeenCalledWith(version.id, expect.any(AbortSignal));
+  await waitFor(() => expect(screen.getByRole("heading", { name: t("versions_title") })).toHaveFocus());
   view.unmount();
   await queryClient.cancelQueries();
   queryClient.clear();

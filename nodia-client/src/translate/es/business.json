@@ -2621,6 +2621,8 @@
     "decrease_quantity": "Disminuir cantidad de {{name}}",
     "quantity_for": "Cantidad de {{name}}",
     "sale_number": "Venta {{number}}",
+    "focus_mode": "Modo punto de venta",
+    "exit_focus_mode": "Salir del modo punto de venta",
     "selected_products": "Productos de la venta",
     "sale_empty": "Sin productos en esta venta",
     "sale_empty_title": "Agrega el primer producto",

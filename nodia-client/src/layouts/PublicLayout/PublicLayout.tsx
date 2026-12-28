@@ -1,6 +1,7 @@
 import { Suspense, useRef, type FC } from "react";
 import Stack from "@mui/material/Stack";
 import LanguageSelector from "../../components/LanguageSelector";
+import ThemePresetSelector from "../../components/ThemePresetSelector";
 import ThemeSelector from "../../components/ThemeSelector";
 import RouteLoader from "../../components/RouteLoader";
 import useAuth from "../../hooks/useAuth";
@@ -29,6 +30,7 @@ const PublicLayout: FC<PublicLayoutProps> = ({ children, standalone = false, edi
         <ControlsWrapper>
           <Stack direction="row" spacing={2} sx={{ alignItems: "center" }}>
             <LanguageSelector />
+            <ThemePresetSelector />
             <ThemeSelector />
           </Stack>
         </ControlsWrapper>

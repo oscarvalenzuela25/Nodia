@@ -324,6 +324,13 @@ La [ficha candidata del panel](features/product-history-panel.md) recoge la
 consulta nativa por producto, la comparación de valores registrados y el
 ámbito local en modo demo. [Plan94 §55](../../../mvp/94-business-point-of-sale-and-product-refactor.md#55-historial-de-cambios-desde-productos--2026-12-01).
 
+## Evaluación de presentación del modo punto de venta
+
+El [Plan 94 §63](../../../mvp/94-business-point-of-sale-and-product-refactor.md#63-modo-punto-de-venta)
+describe cómo ampliar el espacio de trabajo del POS manual ocultando la
+navegación de Client. La evaluación de contexto abarca la presentación del
+lector, el carrito y el cobro en modo normal y enfocado.
+
 ## Productos, inventario y POS sin sesión — candidato 2026-11-30
 
 En la demo de Client es posible crear negocios de prueba, gestionar productos

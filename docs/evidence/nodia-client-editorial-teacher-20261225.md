@@ -168,3 +168,18 @@ campo quedan fuera de esta medición.
   las dos suites de Negocios. `client-tests-r3.log` y
   `business-repeat-r3.log`. La batería de Teacher y sus recorridos de
   teclado en el navegador pasaron.
+
+## Ajuste de edición de categorías · 2026-12-27
+
+Chromium sobre `codex/docs-tickets-piloto`, base `0d06c929a`, con datos
+de demo aislados. En `/nodia-teacher`, el recorrido de Calendario de estudio
+creó una categoría sintética, abrió su edición con Enter y canceló. El
+foco volvió al botón de la categoría en ambos tamaños.
+
+| Ventana | Tema | Área del botón | Icono | Desfase vertical respecto de la fila |
+| --- | --- | --- | --- | --- |
+| 390 × 844 táctil | Oscuro | 44 × 44 px | 16 px | 0 px |
+| 1573 × 909 con puntero | Claro | 32 × 32 px | 16 px | 0 px |
+
+`CalendarCategoryDrawer.test.tsx` conserva las comprobaciones de edición,
+retorno de foco y cambio de actividad.

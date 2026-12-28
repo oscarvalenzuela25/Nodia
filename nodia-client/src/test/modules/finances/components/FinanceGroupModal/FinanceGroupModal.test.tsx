@@ -68,20 +68,17 @@ describe("FinanceGroupModal", () => {
     render(<FinanceGroupModal open onClose={vi.fn()} />);
     await user.type(
       screen.getByLabelText(new RegExp(i18n.t("finance:name"))),
-      "Vacío",
+      "Grupo Vacío",
     );
-    await user.type(
-      screen.getByLabelText(new RegExp(i18n.t("finance:key"))),
-      "empty",
-    );
+    expect(screen.getByLabelText(new RegExp(i18n.t("finance:key")))).toHaveValue("grupo-vacío");
     await user.click(
       screen.getByRole("button", { name: i18n.t("finance:save") }),
     );
     await waitFor(() =>
       expect(financeMock.save).toHaveBeenCalledWith({
         data: {
-          name: "Vacío",
-          key: "empty",
+          name: "Grupo Vacío",
+          key: "grupo-vacío",
           is_active: true,
           category_ids: [],
         },

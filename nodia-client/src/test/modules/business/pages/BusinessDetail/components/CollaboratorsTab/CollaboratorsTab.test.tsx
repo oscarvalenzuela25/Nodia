@@ -227,7 +227,15 @@ describe("CollaboratorsTab Component", () => {
     const user = userEvent.setup();
     renderWithClient(<CollaboratorsTab businessId="biz-1" collaborators={mockCollaborators} onOpenAddCollaborator={vi.fn()} />);
     expect(screen.queryByText("Ana Gomez")).not.toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Abrir filtros" }));
+    const filter = screen.getByRole("button", { name: "Abrir filtros" });
+    filter.focus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Quitar filtro: Estado: Activo" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("textbox", { name: /Buscar por nombre/ })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByTestId("add-collab-tab-btn")).toHaveFocus();
+    await user.click(filter);
     await user.click(screen.getByRole("button", { name: "Estado de actividad" }));
     await user.click(await screen.findByRole("option", { name: "Inactivo" }));
     await user.click(screen.getByRole("button", { name: "Filtrar" }));

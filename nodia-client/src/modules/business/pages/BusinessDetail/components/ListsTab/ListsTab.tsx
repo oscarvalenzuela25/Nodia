@@ -18,6 +18,7 @@ import { sileo } from "sileo";
 import BaseModal from "../../../../../../components/BaseModal";
 import InputSearch from "../../../../../../components/inputs/InputSearch";
 import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
+import { TableToolbar } from "../../../../../../components/TableToolbar";
 import { TableSkeleton } from "../../../../../../components/skeletons";
 import EditorialThemeProvider from "../../../../../../providers/EditorialThemeProvider";
 import { clientEditorialTypography } from "../../../../../../theme/editorialTypography";
@@ -35,7 +36,7 @@ import ListActivityDialog from "./ListActivityDialog";
 import ListChecklist from "./ListChecklist";
 import ListEditor from "./ListEditor";
 import { listClipboardText } from "./listDraft";
-import { ListMobileCard, ListName, ListTableScroll, ListToolbar, TouchIconButton } from "./styles";
+import { ListMobileCard, ListName, ListTableScroll, TouchIconButton } from "./styles";
 
 type ListOverlay =
   | { kind: "new" }
@@ -78,6 +79,7 @@ function ListCatalog(scope: ShoppingListScope) {
   const activityAction = visibleMenu?.selected.is_active ? "business:market_lists.deactivate" : "business:market_lists.activate";
   const locale = i18n.resolvedLanguage ?? i18n.language;
   const title = t("business:market_lists.title");
+  const titleId = `${id}-title`;
   const createId = `${id}-create`;
   const menuId = `${id}-actions`;
   const emptyMessage = t(search.trim() ? "business:market_lists.no_results" : "business:market_lists.empty");
@@ -85,7 +87,7 @@ function ListCatalog(scope: ShoppingListScope) {
     { header: t("business:market_lists.name") },
     { header: t("business:tab_products"), align: "right" as const },
     { header: t("business:market_lists.status"), align: "left" as const },
-    { header: t("business:market_lists.actions"), align: "right" as const },
+    { header: t("business:market_lists.actions"), align: "center" as const },
   ];
 
   useEffect(() => {
@@ -204,18 +206,21 @@ function ListCatalog(scope: ShoppingListScope) {
     </Stack>;
   };
 
-  return <CatalogSurface ref={surface} role="group" aria-label={title} tabIndex={-1}
+  return <CatalogSurface ref={surface} role="group" aria-labelledby={titleId} tabIndex={-1}
     sx={{ display: "grid", gap: { xs: 1.5, sm: 2 }, "&:focus-visible": { outline: "2px solid CanvasText", outlineOffset: 2 } }}>
-    <ListToolbar>
-      <Box sx={{ width: { xs: "100%", sm: 320 }, minWidth: 0 }}>
+    <TableToolbar
+      title={<Typography id={titleId} component="h2" variant="h5">{title}</Typography>}
+      search={(
         <InputSearch value={search} onChange={value => { setSearch(value); setPage(0); }}
           placeholder={t("business:market_lists.search")} disabled={disabled} />
-      </Box>
-      <Button id={createId} variant="contained" startIcon={<AddOutlinedIcon />} disabled={disabled}
-        onClick={() => open({ kind: "new" }, createId)}>
-        {t("business:market_lists.create")}
-      </Button>
-    </ListToolbar>
+      )}
+      actions={(
+        <Button id={createId} variant="contained" startIcon={<AddOutlinedIcon />} disabled={disabled}
+          onClick={() => open({ kind: "new" }, createId)}>
+          {t("business:market_lists.create")}
+        </Button>
+      )}
+    />
     <QueryErrorAlert isError={result.isError} isFetching={result.isFetching} onRetry={result.refetch} />
     <CatalogResults aria-busy={result.isFetching || copying}
       sx={(theme) => ({ [theme.breakpoints.up("sm")]: compactTableFrame(theme) })}>

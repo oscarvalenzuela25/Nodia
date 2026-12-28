@@ -65,14 +65,16 @@ export default function TurnoverTable({
 
   return (
     <Wrapper>
-      <RentalFilters
-        resource="turnovers"
-        property={property}
-        query={params}
-        onApply={setParams}
-        disabled={controlsDisabled}
-      />
       <RentalTable
+        filters={
+          <RentalFilters
+            resource="turnovers"
+            property={property}
+            query={params}
+            onApply={setParams}
+            disabled={controlsDisabled}
+          />
+        }
         renderMobileRow={(r, cardBusy, actions) => (
           <MobileRecordCard
             title={t("rental:configuration_view.preparation_for", {

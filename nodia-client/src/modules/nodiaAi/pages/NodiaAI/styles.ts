@@ -98,7 +98,7 @@ export const DrawerHistory = styled(ScrollArea)(({ theme }) => ({
 }));
 export const History = styled(ScrollArea)(({ theme }) => ({
   ...contentPanel(theme),
-  width: 244,
+  width: 280,
   flexShrink: 0,
   padding: theme.spacing(1),
   "&[data-collapsed=true]": { width: 56, padding: theme.spacing(1, 0.5) },
@@ -111,8 +111,6 @@ export const Chat = styled("div")(({ theme }) => ({
   minHeight: 0,
   flex: 1,
   background: theme.palette.background.default,
-  "&[data-empty=true] > [data-chat-messages]": { flex: "0 1 auto", marginTop: "auto" },
-  "&[data-empty=true] > form": { marginBottom: "auto" },
 }));
 export const ChatNotices = styled("div")(({ theme }) => ({
   "&:empty": { display: "none" },
@@ -128,7 +126,7 @@ export const ChatNotices = styled("div")(({ theme }) => ({
   gap: theme.spacing(1),
 }));
 export const Messages = styled(ScrollArea)(({ theme }) => ({
-  flex: 1,
+  flex: "1 1 0",
   width: "100%", maxWidth: "var(--nodia-ai-reading-width)", alignSelf: "center", boxSizing: "border-box",
   overflowAnchor: "none",
   minHeight: 0,
@@ -138,8 +136,9 @@ export const Messages = styled(ScrollArea)(({ theme }) => ({
   gap: theme.spacing(3),
   "& > *": { flexShrink: 0, minWidth: 0 },
   "& [data-message-id] + [data-message-id]": { marginTop: theme.spacing(3) },
+  [theme.breakpoints.up("md")]: { overscrollBehaviorY: "contain" },
   [theme.breakpoints.down("md")]: {
-    minHeight: "4.5rem",
+    minHeight: "clamp(2rem, 8dvh, 4.5rem)",
     // The conversation can scroll as a whole on short screens. Loaded history
     // still belongs to this scroll region and must not size that outer scroll.
     "&:has([data-message-id])": { contain: "size" },

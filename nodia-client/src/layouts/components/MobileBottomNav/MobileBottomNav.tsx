@@ -78,7 +78,7 @@ function DemoShortcuts({ keyboardOpen }: { keyboardOpen: boolean }) {
   };
 
   return (
-    <NavRoot sx={keyboardOpen ? { display: "none" } : undefined} data-testid="mobile-bottom-nav">
+    <NavRoot sx={keyboardOpen ? { display: "none" } : undefined} data-layout-dock data-testid="mobile-bottom-nav">
       <Dock aria-label={t("mobile_nav.navigation")}>
         {demoShortcuts.slice(0, 2).map(renderShortcut)}
         <MobileHomeShortcut active={pathname === "/"} />
@@ -173,7 +173,7 @@ function SessionShortcuts({ keyboardOpen }: { keyboardOpen: boolean }) {
     </Slot>;
   };
   return <>
-    <NavRoot sx={keyboardOpen ? { display: "none" } : undefined} data-testid="mobile-bottom-nav">
+    <NavRoot sx={keyboardOpen ? { display: "none" } : undefined} data-layout-dock data-testid="mobile-bottom-nav">
       {(editorLoading || editorFailed || readError || context.isError || busy || !preferences.locked) && (
         <DockStatus role={editorFailed ? "alert" : editorLoading ? "status" : undefined} variant="caption"
           sx={{ color: readError || editorFailed ? "error.main" : "text.secondary" }}>

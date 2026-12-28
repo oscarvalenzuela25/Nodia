@@ -123,10 +123,11 @@ describe("FinanceResourceTab", () => {
           ],
         },
       });
-      render(<FinanceResourceTab resource="obligations" />);
+      const onViewMovements = vi.fn();
+      render(<FinanceResourceTab resource="obligations" onViewMovements={onViewMovements} />);
       expect(screen.getAllByText(expected).length).toBeGreaterThan(0);
       const action = screen.getByRole("button", { name: "finance:register_payment" });
-      expect(action.closest("td")).toHaveTextContent(expected);
+      expect(action.closest("td")?.previousElementSibling).toHaveTextContent(expected);
       if (canPay) expect(action).toBeEnabled();
       else expect(action).toBeDisabled();
       await userEvent.click(
@@ -137,6 +138,8 @@ describe("FinanceResourceTab", () => {
       expect(screen.queryByRole("menuitem", {
         name: "finance:register_payment",
       })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole("menuitem", { name: "finance:movement_history" }));
+      expect(onViewMovements).toHaveBeenCalledWith({ active: "all", obligation_id: "30" });
     },
   );
   beforeEach(() => {

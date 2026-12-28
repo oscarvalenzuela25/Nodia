@@ -127,7 +127,8 @@ it("applies a translation as a draft, asks before replacement, and locks the edi
   expect(requests[1]).toMatchObject({ source_language: "en", source: { headline: "Developer" } });
   expect(screen.getByRole("textbox", { name: "Titular" })).toBeDisabled();
   expect(screen.getByRole("tab", { name: "Español" })).toBeDisabled();
-  expect(screen.getByRole("button", { name: "Gestionar idiomas" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Quitar Español" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "Quitar Inglés" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Enlace de Acerca de" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "Guardar cambios" })).toBeDisabled();
   await user.keyboard("{Escape}");
@@ -160,15 +161,15 @@ it("manages languages from the toolbar and preserves the editable link when it f
     { path: "/", element: <CvLinkedInContentDialog profile={profile} demo={false} onClose={vi.fn()} /> },
   ]);
   render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
-  const manageLanguages = await screen.findByRole("button", { name: "Gestionar idiomas" });
-  await waitFor(() => expect(manageLanguages).toBeEnabled());
-  await user.click(manageLanguages);
-  await user.click(await screen.findByRole("menuitem", { name: "Agregar Inglés" }));
+  const addLanguage = await screen.findByRole("button", { name: "Agregar Inglés" });
+  await waitFor(() => expect(addLanguage).toBeEnabled());
+  await user.click(addLanguage);
   expect(screen.getByRole("tab", { name: "Inglés" })).toHaveAttribute("aria-selected", "true");
-  await user.click(manageLanguages);
-  await user.click(await screen.findByRole("menuitem", { name: "Quitar Español" }));
+  const removeSpanish = screen.getByRole("button", { name: "Quitar Español" });
+  await user.click(removeSpanish);
   const confirm = await screen.findByRole("dialog", { name: "Quitar Español" });
   await user.click(within(confirm).getByRole("button", { name: "Cancelar" }));
+  await waitFor(() => expect(removeSpanish).toHaveFocus());
   await user.click(screen.getByRole("tab", { name: "Español" }));
   expect(screen.getByRole("textbox", { name: "Titular" })).toHaveValue("Desarrolladora");
 

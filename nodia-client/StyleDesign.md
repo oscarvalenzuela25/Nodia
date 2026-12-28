@@ -125,8 +125,14 @@ una capa, el foco vuelve al disparador o al título de Movimientos si
 el filtro retira el registro.
 [QA de Caja](../docs/evidence/nodia-client-editorial-business-cash-20261225.md).
 
-En Productos de Market, búsqueda y filtros comparten la barra del
-catálogo. El nombre lleva el estado de actividad y las cifras de costo,
+Las tablas de Negocios, Configuración, Finanzas personales y Arriendos
+usan el orden de Colaboradores. El título es opcional, seguido del filtro,
+los criterios aplicados y una fila con el buscador y las acciones.
+[Patrón de `TableToolbar`](DESIGN.md#67-barras-de-herramientas-de-tablas-tabletoolbar).
+[QA del orden de filtros y acciones](../docs/evidence/nodia-client-table-toolbar-20261227.md).
+
+En Productos de Market, el encabezado de Stock incluye el control de
+columnas adicionales. El nombre lleva el estado de actividad y las cifras de costo,
 venta y stock se alinean. La tabla desplaza sus columnas en un carril
 propio y fija las acciones al borde disponible. Las tarjetas presentan
 los importes junto al nombre y usan los mismos disparadores de
@@ -203,8 +209,9 @@ En Finanzas personales, General separa los movimientos del período de
 los saldos de obligaciones. Cada cifra pertenece al criterio que la
 produjo y el resumen reserva su espacio al consultarlo por primera vez.
 **Ver todos los movimientos** traslada los filtros y sus etiquetas
-y enfoca la lista. El importe con signo acompaña a cada movimiento.
-**Registrar pago** queda junto al saldo en tabla y tarjeta. Los editores
+y enfoca la lista. Los ingresos muestran el importe en verde sin prefijo `+`
+y los egresos se distinguen en rojo. **Registrar pago** ocupa la columna
+siguiente al saldo en la tabla y queda junto al saldo en las tarjetas. Los editores
 mantienen la ayuda y los errores junto a su campo. Si se rechaza un borrado
 en móvil, el diálogo deja espacio para el aviso sin tapar sus controles.
 [QA de Finanzas personales](../docs/evidence/nodia-client-editorial-personal-finance-20261225.md).
@@ -220,8 +227,8 @@ efectivo del período y los pendientes de toda la casa.
 
 NodiaAI usa una cabecera compacta con la marca de producto, un carril de
 historial y una columna de lectura con ancho acotado. La visita en móvil
-presenta el acceso antes del fondo inerte. El compositor conserva su
-posición. El selector separa la tupla aplicada de los controles editables
+presenta el acceso antes del fondo inerte. El compositor queda al pie
+del panel y el hilo se desplaza dentro de su área. El selector separa la tupla aplicada de los controles editables
 y reorganiza los campos según el ancho disponible. El historial y las
 salidas usan filetes ligeros y estados por texto. Las tablas y el código
 tienen desplazamiento y foco propios.

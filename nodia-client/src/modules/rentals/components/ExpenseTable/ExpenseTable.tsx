@@ -11,7 +11,6 @@ import RentalFilters from "../RentalFilters";
 
 import ExpenseModal from "../ExpenseModal";
 import ExpenseActions from "../ExpenseActions";
-import { FilterRow } from "./styles";
 export type ExpenseTableProps = {
   property: RentalProperty;
   reservationId?: string;
@@ -43,16 +42,16 @@ function ExpenseHistory({
   const busy = globalBusy || list.isFetching;
   return (
     <>
-      <FilterRow>
-        <RentalFilters
-          resource="expenses"
-          property={property}
-          query={params}
-          onApply={setParams}
-          disabled={busy}
-        />
-      </FilterRow>
       <RentalTable
+        filters={
+          <RentalFilters
+            resource="expenses"
+            property={property}
+            query={params}
+            onApply={setParams}
+            disabled={busy}
+          />
+        }
         renderMobileRow={(row, cardBusy, actions) => (
           <MobileRecordCard
             title={row.name}
