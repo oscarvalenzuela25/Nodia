@@ -33,14 +33,16 @@ export default function BlockTable({
   const busy = useRentalBusy(property.id);
   return (
     <Wrapper>
-      <RentalFilters
-        resource="blocks"
-        property={property}
-        query={params}
-        onApply={setParams}
-        disabled={busy}
-      />
       <RentalTable
+        filters={
+          <RentalFilters
+            resource="blocks"
+            property={property}
+            query={params}
+            onApply={setParams}
+            disabled={busy}
+          />
+        }
         renderMobileRow={(r, cardBusy, actions) => (
           <MobileRecordCard
             title={r.reason}

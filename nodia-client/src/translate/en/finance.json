@@ -19,6 +19,8 @@
   "activate": "Activate",
   "deactivate": "Deactivate",
   "register_payment": "Record payment",
+  "payment": "Payment",
+  "movement_history": "View movement history",
   "payment_for": "This payment will be linked to “{{name}}”.",
   "view_all_movements": "View all movements",
   "filters": "Filters",

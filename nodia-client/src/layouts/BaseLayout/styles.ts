@@ -5,7 +5,7 @@ import {
   DRAWER_COLLAPSED_WIDTH,
 } from "../components/Sidenav/styles";
 
-export const LayoutWrapper = styled("div")({
+export const LayoutWrapper = styled("div")(({ theme }) => ({
   display: "flex",
   minHeight: "100vh",
   width: "100%",
@@ -14,7 +14,14 @@ export const LayoutWrapper = styled("div")({
     height: "calc(100dvh - var(--nodia-keyboard-inset, 0px))",
     minHeight: 0,
   },
-});
+  "&:has([data-page-layout='pos-focus'])": {
+    "& > .MuiDrawer-docked, & > main > header, & > main > [data-layout-dock], & [data-business-header]": {
+      display: "none",
+    },
+    "& > main": { width: "100%", transition: "none" },
+    "& [data-page-content]": { paddingBottom: `calc(${theme.spacing(2)} + env(safe-area-inset-bottom, 0px))` },
+  },
+}));
 
 export const MainContainer = styled("main", {
   shouldForwardProp: (prop) => prop !== "collapsed",

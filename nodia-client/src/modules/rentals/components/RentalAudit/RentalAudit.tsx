@@ -30,14 +30,16 @@ function Audit({ property }: RentalAuditProps) {
       <Typography sx={{ mb: 2 }} color="text.secondary">
         {t("rental:audit_safe_hint")}
       </Typography>
-      <RentalFilters
-        resource="audit-events"
-        property={property}
-        query={params}
-        onApply={setParams}
-        disabled={busy}
-      />
       <RentalTable
+        filters={
+          <RentalFilters
+            resource="audit-events"
+            property={property}
+            query={params}
+            onApply={setParams}
+            disabled={busy}
+          />
+        }
         renderMobileRow={(row, cardBusy, actions) => (
           <MobileRecordCard
             title={t("rental:audit_actions." + row.action.replaceAll(".", "_"))}

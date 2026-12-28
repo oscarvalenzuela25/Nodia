@@ -13,7 +13,7 @@ export const FilterTrigger = styled(ButtonBase, {
     alignItems: "center",
     gap: theme.spacing(1),
     padding: theme.spacing(0.75, 2),
-    borderRadius: theme.editorial ? editorialBorderRadius : 24,
+    borderRadius: editorialBorderRadius,
     fontFamily: theme.editorial ? theme.typography.button.fontFamily : undefined,
     fontSize: "0.875rem",
     fontWeight: 600,

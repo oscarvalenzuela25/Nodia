@@ -8,6 +8,7 @@ import { isAxiosError } from "axios";
 import useAuth from "../../../../../../hooks/useAuth";
 import { canUseDemoMarketData } from "../../../../../../demo/demoQuerySync";
 import QueryErrorAlert from "../../../../../../components/QueryErrorAlert";
+import { TableToolbar } from "../../../../../../components/TableToolbar";
 import InputSearch from "../../../../../../components/inputs/InputSearch";
 import BusinessPagination from "../../../../components/BusinessPagination";
 import type { CashScope, CashMovement, CashMovementType } from "../../../../infrastructure/cashTypes";
@@ -20,7 +21,7 @@ import { CashRecords, CashTotals } from "./CashRecords";
 import { cashFilterCriteria, defaultCashFilters, validCashSearch } from "./cashFilters";
 import { cashPeriodLabel } from "./cashLabels";
 import type { CashFilters } from "./cashFilters";
-import { CashLayout, CashLedger, CashLedgerHeader, CashLedgerHeading, CashRecordsPanel, CashToolbar, CashToolbarActions, SearchArea } from "./styles";
+import { CashLayout, CashLedger, CashLedgerHeading, CashRecordsPanel } from "./styles";
 
 interface CashTabProps {
   businessId: string;
@@ -138,47 +139,12 @@ function ScopedCashTab({
       role={theme.editorial ? undefined : "region"}
       aria-label={theme.editorial ? undefined : t("business:tab_cash")}
     >
-      <CashToolbar>
-        <CashFiltersButton scope={scope} applied={applied} onApply={applyFilters} disabled={busy} />
-        <CashToolbarActions>
-          <Button
-            variant="contained"
-            color={theme.editorial ? "primary" : "success"}
-            startIcon={<CallReceivedOutlined />}
-            onClick={(event) => startMovement("income", event.currentTarget)}
-            disabled={busy}
-          >
-            {t("business:cash.add_income")}
-          </Button>
-          <Button
-            variant={theme.editorial ? "outlined" : "contained"}
-            color={theme.editorial ? "primary" : "error"}
-            startIcon={<CallMadeOutlined />}
-            onClick={(event) => startMovement("expense", event.currentTarget)}
-            disabled={busy}
-          >
-            {t("business:cash.add_expense")}
-          </Button>
-          <Button
-            variant={theme.editorial ? "text" : "contained"}
-            startIcon={<CategoryOutlined />}
-            onClick={(event) => {
-              opener.current = { trigger: event.currentTarget };
-              setCategoriesOpen(true);
-            }}
-            disabled={busy}
-          >
-            {t("business:cash.categories")}
-          </Button>
-        </CashToolbarActions>
-      </CashToolbar>
-      <CashAppliedFilters applied={applied} period={period} onApply={applyFilters} disabled={busy} />
-      <QueryErrorAlert isError={query.isError} isFetching={!active || query.isFetching} onRetry={() => query.refetch()} />
-      <CashTotals summary={snapshot?.summary} loading={query.isLoading} period={period} />
       <CashLedger>
-        <CashLedgerHeader>
-          <CashLedgerHeading ref={ledgerHeading} tabIndex={-1}>{t("business:cash.movements")}</CashLedgerHeading>
-          <SearchArea>
+        <TableToolbar
+          title={<CashLedgerHeading ref={ledgerHeading} tabIndex={-1}>{t("business:cash.movements")}</CashLedgerHeading>}
+          filter={<CashFiltersButton scope={scope} applied={applied} onApply={applyFilters} disabled={busy} />}
+          selectedFilters={<CashAppliedFilters applied={applied} period={period} onApply={applyFilters} disabled={busy} />}
+          search={(
             <InputSearch
               value={search.draft}
               onChange={(value) => {
@@ -191,9 +157,43 @@ function ScopedCashTab({
               disabled={busy}
               fullWidth
             />
-            {!validCashSearch(search.draft) && <Alert severity="warning">{t("business:cash.search_invalid")}</Alert>}
-          </SearchArea>
-        </CashLedgerHeader>
+          )}
+          actions={<>
+            <Button
+              variant="contained"
+              color={theme.editorial ? "primary" : "success"}
+              startIcon={<CallReceivedOutlined />}
+              onClick={(event) => startMovement("income", event.currentTarget)}
+              disabled={busy}
+            >
+              {t("business:cash.add_income")}
+            </Button>
+            <Button
+              variant={theme.editorial ? "outlined" : "contained"}
+              color={theme.editorial ? "primary" : "error"}
+              startIcon={<CallMadeOutlined />}
+              onClick={(event) => startMovement("expense", event.currentTarget)}
+              disabled={busy}
+            >
+              {t("business:cash.add_expense")}
+            </Button>
+            <Button
+              variant={theme.editorial ? "text" : "contained"}
+              startIcon={<CategoryOutlined />}
+              onClick={(event) => {
+                opener.current = { trigger: event.currentTarget };
+                setCategoriesOpen(true);
+              }}
+              disabled={busy}
+            >
+              {t("business:cash.categories")}
+            </Button>
+          </>}
+        />
+
+        {!validCashSearch(search.draft) && <Alert severity="warning">{t("business:cash.search_invalid")}</Alert>}
+        <QueryErrorAlert isError={query.isError} isFetching={!active || query.isFetching} onRetry={() => query.refetch()} />
+        <CashTotals summary={snapshot?.summary} loading={query.isLoading} period={period} />
         <CashRecordsPanel aria-busy={query.isFetching}>
           {query.isFetching && !query.isLoading && <LinearProgress sx={{ position: "absolute", top: 0, left: 0, right: 0, height: 2 }} />}
           <CashRecords

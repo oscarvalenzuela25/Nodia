@@ -36,6 +36,7 @@ import { Skeleton } from "boneyard-js/react";
 import { isAxiosError } from "axios";
 import { sileo } from "sileo";
 import InputSearch from "../../../../../../../../components/inputs/InputSearch";
+import { TableToolbar } from "../../../../../../../../components/TableToolbar";
 import ConfirmDialog from "../../../../../../../../components/ConfirmDialog";
 import { whatsAppClickToChatUrl } from "../../../../../../../../utils/whatsApp";
 import { demoSupplierErrorKey } from "../../../../../../infrastructure/demoSuppliers";
@@ -54,7 +55,6 @@ import {
   ContactPanel,
   ContactSchedule,
   ContactTableContainer,
-  ContactToolbar,
   ContactWorkspace,
 } from "./styles";
 
@@ -351,22 +351,11 @@ export default function ProviderContacts({
       >
         {t("provider_contacts:back")}
       </Button>
-      <ContactToolbar>
-        <ContactHeading id={viewId} ref={heading} tabIndex={-1}>
+      <TableToolbar
+        title={<ContactHeading id={viewId} ref={heading} tabIndex={-1}>
           {t("provider_contacts:title", { name: providerName })}
-        </ContactHeading>
-        <Button
-          id={actionId("new")}
-          variant="contained"
-          startIcon={<AddOutlinedIcon />}
-          onClick={() => openEditor(null)}
-          disabled={controlsDisabled}
-        >
-          {t("provider_contacts:new")}
-        </Button>
-      </ContactToolbar>
-      <Box sx={{ width: { xs: "100%", sm: 320 }, maxWidth: "100%" }}>
-        <InputSearch
+        </ContactHeading>}
+        search={<InputSearch
           value={search}
           onChange={(value) => {
             setSearch(value);
@@ -374,8 +363,17 @@ export default function ProviderContacts({
           }}
           disabled={controlsDisabled}
           placeholder={t("provider_contacts:search")}
-        />
-      </Box>
+        />}
+        actions={<Button
+          id={actionId("new")}
+          variant="contained"
+          startIcon={<AddOutlinedIcon />}
+          onClick={() => openEditor(null)}
+          disabled={controlsDisabled}
+        >
+          {t("provider_contacts:new")}
+        </Button>}
+      />
       {query.isError && (
         <Alert
           severity="error"

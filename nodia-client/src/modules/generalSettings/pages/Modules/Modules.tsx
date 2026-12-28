@@ -41,17 +41,18 @@ import { sileo } from "sileo";
 import EditorialThemeProvider from "../../../../providers/EditorialThemeProvider";
 import {
   CatalogFilters,
+  CatalogToolbar,
   CatalogSurface,
   CatalogTableScroll,
   CatalogTitle,
   CatalogTitleContainer,
-  CatalogToolbar,
 } from "../../catalogStyles";
 import { PageSubtitle } from "../../styles";
 
 import Filter from "../../../../components/Filter";
 import ActiveStatusSelect from "../../../../components/Filter/components/ActiveStatusSelect";
 import FilterChips from "../../../../components/Filter/components/FilterChips";
+import { TableToolbar } from "../../../../components/TableToolbar";
 import InputSearch from "../../../../components/inputs/InputSearch";
 import SelectMultipleInput from "../../../../components/inputs/SelectMultipleInput";
 import ConfirmDialog from "../../../../components/ConfirmDialog";
@@ -98,7 +99,6 @@ import {
   CatalogDataTable,
   CatalogSectionHeading,
   CatalogSectionTitle,
-  GroupToolbar,
   PerspectiveControls,
   GroupSectionHeading,
   DragOrderTableRow,
@@ -146,6 +146,7 @@ const ModulesPage: FC = () => {
   const [groupActiveFilter, setGroupActiveFilter] = useState<
     "active" | "inactive" | "all"
   >("active");
+  const [groupActivityDraft, setGroupActivityDraft] = useState<typeof groupActiveFilter>("active");
   const [moduleToDelete, setModuleToDelete] = useState<ModuleEntity | null>(
     null,
   );
@@ -1041,7 +1042,7 @@ const ModulesPage: FC = () => {
               </Box>
               <Typography variant="body2" color="text.secondary">{t("modules:groups.subtitle")}</Typography>
             </Box>
-            {!isOrdering && (
+            {!isOrdering && !groupsExpanded && (
             <Button variant="contained" startIcon={<AddCircleOutlinedIcon />} onClick={handleOpenCreateGroupModal}
               disabled={isCrudBusyGroups} sx={createSize}>
               {t("modules:groups.new_group")}
@@ -1067,29 +1068,35 @@ const ModulesPage: FC = () => {
 
           <Collapse id="module-catalog-group-content" in={groupsExpanded} timeout={reducedMotion ? 0 : undefined}>
             {!isOrdering && (
-              <GroupToolbar>
-                <InputSearch
-                  variant="outlined"
+              <CatalogToolbar
+                filter={<Filter
+                  disabled={isCrudBusyGroups}
+                  activeCount={groupActiveFilter === "all" ? 0 : 1}
+                  onOpen={() => setGroupActivityDraft(groupActiveFilter)}
+                  onFilter={() => { setGroupActiveFilter(groupActivityDraft); setPageGroups(0); }}
+                  onClear={() => { setGroupActivityDraft("active"); setGroupActiveFilter("active"); setPageGroups(0); }}
+                >
+                  <ActiveStatusSelect value={groupActivityDraft} onChange={setGroupActivityDraft} disabled={isCrudBusyGroups} />
+                </Filter>}
+                selectedFilters={groupActiveFilter !== "all" && <CatalogFilters>
+                  <FilterChips
+                    label={t(groupActiveFilter === "active" ? "modules:status.active_only" : "modules:status.inactive_only")}
+                    disabled={isCrudBusyGroups}
+                    onAction={() => { setGroupActiveFilter("all"); setPageGroups(0); }}
+                  />
+                </CatalogFilters>}
+                search={<InputSearch
                   value={searchTermGroups}
                   onChange={(value) => { setSearchTermGroups(value); setPageGroups(0); }}
                   placeholder={t("modules:groups.search_placeholder")}
                   fullWidth
                   disabled={isCrudBusyGroups}
-                />
-                <PerspectiveControls
-                  value={groupActiveFilter}
-                  exclusive
-                  disabled={isCrudBusyGroups}
-                  aria-label={t("modules:groups.status_filter")}
-                  onChange={(_, value: typeof groupActiveFilter | null) => {
-                    if (value) { setGroupActiveFilter(value); setPageGroups(0); }
-                  }}
-                >
-                  <ToggleButton value="active">{t("modules:status.active_only")}</ToggleButton>
-                  <ToggleButton value="inactive">{t("modules:status.inactive_only")}</ToggleButton>
-                  <ToggleButton value="all">{t("modules:status.all")}</ToggleButton>
-                </PerspectiveControls>
-              </GroupToolbar>
+                />}
+                actions={groupsExpanded && <Button variant="contained" startIcon={<AddCircleOutlinedIcon />}
+                  onClick={handleOpenCreateGroupModal} disabled={isCrudBusyGroups} sx={createSize}>
+                  {t("modules:groups.new_group")}
+                </Button>}
+              />
             )}
             <ModuleCatalogResults
               mobile={isMobile}
@@ -1203,79 +1210,81 @@ const ModulesPage: FC = () => {
       {renderModules && (
         <CatalogSection aria-labelledby={moduleHeading}>
           <CatalogSectionTitle id={moduleHeading} tabIndex={-1}>{t("modules:catalog_title")}</CatalogSectionTitle>
-          {!isOrdering && <CatalogToolbar sx={{ marginBlockEnd: 0 }}>
+          {!isOrdering && <TableToolbar
+            filter={(
+              <Filter
+                disabled={isCrudBusyModules}
+                applyDisabled={isBusyModules}
+                onOpen={() => {
+                  setDraftFilterKeys(appliedFilterKeys);
+                  setDraftFilterGroupIds(appliedFilterGroupIds);
+                  setDraftFilterActive(appliedFilterActive);
+                }}
+                onFilter={handleApplyFilters}
+                onClear={handleClearFilters}
+                activeCount={activeFiltersCount}
+                title={t("modules:filter_modal_title")}
+                subtitle={t("modules:filter_modal_subtitle")}
+              >
+                <SelectMultipleInput
+                  label={t("modules:table.key")}
+                  options={keyFilterOptions}
+                  value={draftFilterKeys}
+                  onChange={setDraftFilterKeys}
+                  placeholder={t("modules:form.key_placeholder")}
+                  disabled={isBusyModules || isLoadingAllModules || isFetchingAllModules}
+                />
+                <SelectMultipleInput
+                  label={t("modules:form.group")}
+                  options={groupFilterOptions}
+                  value={draftFilterGroupIds}
+                  onChange={setDraftFilterGroupIds}
+                  placeholder={t("modules:form.group_placeholder")}
+                  disabled={isBusyModules || isLoadingAllGroups || isFetchingAllGroups}
+                />
+                <ActiveStatusSelect
+                  value={draftFilterActive === null ? "all" : draftFilterActive ? "active" : "inactive"}
+                  onChange={(value) => setDraftFilterActive(value === "all" ? null : value === "active")}
+                  disabled={isCrudBusyModules}
+                />
+              </Filter>
+            )}
+            selectedFilters={activeFiltersCount > 0 && (
+              <CatalogFilters>
+                {appliedFilterKeys.map((key) => {
+                  const option = keyFilterOptions.find((entry) => entry.value === key);
+                  return <FilterChips key={key} disabled={isCrudBusyModules} label={t("modules:filter_chips.key", { value: option?.label ?? key })}
+                    onAction={() => { setAppliedFilterKeys((items) => items.filter((item) => item !== key)); setPage(0); }} />;
+                })}
+                {appliedFilterGroupIds.map((id) => {
+                  const option = groupFilterOptions.find((entry) => entry.value === id);
+                  const group = groupsList.find((entry) => entry.id === id);
+                  return <FilterChips key={`group-${id}`} disabled={isCrudBusyModules} label={t("modules:filter_chips.group", { value: option?.label ?? (group ? getGroupDisplayName(group) : id) })}
+                    onAction={() => { setAppliedFilterGroupIds((items) => items.filter((item) => item !== id)); setPage(0); }} />;
+                })}
+                {appliedFilterActive !== null && (
+                  <FilterChips
+                    disabled={isCrudBusyModules}
+                    label={t(appliedFilterActive ? "modules:filter_chips.active_only" : "modules:status.inactive_only")}
+                    onAction={() => { setAppliedFilterActive(null); setPage(0); }}
+                  />
+                )}
+              </CatalogFilters>
+            )}
+            search={(
               <InputSearch
-                variant="outlined"
                 value={searchTerm}
                 onChange={(value) => { setSearchTerm(value); setPage(0); }}
                 placeholder={t("modules:search_placeholder")}
                 fullWidth
                 disabled={isCrudBusyModules}
               />
-            <Box>
-                <Filter
-                  disabled={isCrudBusyModules}
-                  applyDisabled={isBusyModules}
-                  onOpen={() => {
-                    setDraftFilterKeys(appliedFilterKeys);
-                    setDraftFilterGroupIds(appliedFilterGroupIds);
-                    setDraftFilterActive(appliedFilterActive);
-                  }}
-                  onFilter={handleApplyFilters}
-                  onClear={handleClearFilters}
-                  activeCount={activeFiltersCount}
-                  title={t("modules:filter_modal_title")}
-                  subtitle={t("modules:filter_modal_subtitle")}
-                >
-                  <SelectMultipleInput
-                    label={t("modules:table.key")}
-                    options={keyFilterOptions}
-                    value={draftFilterKeys}
-                    onChange={setDraftFilterKeys}
-                    placeholder={t("modules:form.key_placeholder")}
-                    disabled={isBusyModules || isLoadingAllModules || isFetchingAllModules}
-                  />
-                  <SelectMultipleInput
-                    label={t("modules:form.group")}
-                    options={groupFilterOptions}
-                    value={draftFilterGroupIds}
-                    onChange={setDraftFilterGroupIds}
-                    placeholder={t("modules:form.group_placeholder")}
-                    disabled={isBusyModules || isLoadingAllGroups || isFetchingAllGroups}
-                  />
-                  <ActiveStatusSelect
-                    value={draftFilterActive === null ? "all" : draftFilterActive ? "active" : "inactive"}
-                    onChange={(value) => setDraftFilterActive(value === "all" ? null : value === "active")}
-                    disabled={isCrudBusyModules}
-                  />
-                </Filter>
-            </Box>
-            <Button variant="contained" startIcon={<AddCircleOutlinedIcon />} onClick={handleOpenCreateModal}
+            )}
+            actions={(
+              <Button variant="contained" startIcon={<AddCircleOutlinedIcon />} onClick={handleOpenCreateModal}
               disabled={isCrudBusyModules} sx={createSize}>{t("modules:new_module")}</Button>
-          </CatalogToolbar>}
-
-          {!isOrdering && activeFiltersCount > 0 && (
-            <CatalogFilters sx={{ marginBlockEnd: 0 }}>
-              {appliedFilterKeys.map((key) => {
-                const option = keyFilterOptions.find((entry) => entry.value === key);
-                return <FilterChips key={key} disabled={isCrudBusyModules} label={t("modules:filter_chips.key", { value: option?.label ?? key })}
-                  onAction={() => { setAppliedFilterKeys((items) => items.filter((item) => item !== key)); setPage(0); }} />;
-              })}
-              {appliedFilterGroupIds.map((id) => {
-                const option = groupFilterOptions.find((entry) => entry.value === id);
-                const group = groupsList.find((entry) => entry.id === id);
-                return <FilterChips key={`group-${id}`} disabled={isCrudBusyModules} label={t("modules:filter_chips.group", { value: option?.label ?? (group ? getGroupDisplayName(group) : id) })}
-                  onAction={() => { setAppliedFilterGroupIds((items) => items.filter((item) => item !== id)); setPage(0); }} />;
-              })}
-              {appliedFilterActive !== null && (
-                <FilterChips
-                  disabled={isCrudBusyModules}
-                  label={t(appliedFilterActive ? "modules:filter_chips.active_only" : "modules:status.inactive_only")}
-                  onAction={() => { setAppliedFilterActive(null); setPage(0); }}
-                />
-              )}
-            </CatalogFilters>
-          )}
+            )}
+          />}
 
           <ModuleCatalogResults
             mobile={isMobile}

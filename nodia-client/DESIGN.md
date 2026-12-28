@@ -270,7 +270,7 @@ Si la persona ya movió el foco a otro control, ese destino tiene prioridad.
 - **Inputs en vertical** (solicitud del 2026-10-10): cada input de filtros ocupa una fila completa, en una sola columna en todos los breakpoints. No emparejar inputs en una misma fila. Referencia implementada: RentalFilters para todos los recursos de Reservas y período de Caja. Las barras de acciones/chips mantienen sus reglas propias.
 - **Estado de actividad normalizado**: usar `ActiveStatusSelect` basado en `SelectSingleInput`, con exactamente Activo / Inactivo / Todos (ES/EN). Activo desde la primera consulta y tras Limpiar; Todos elimina el criterio de actividad. Prohibido switch/checkbox/select local para actividad dentro de Filter. Estados comerciales y switches de edición conservan sus contratos. Reabrir refleja estado aplicado; aplicar/quitar reinicia página, sin perder búsqueda; controles bloqueados durante su petición. Ver AGENTS.md.
 
-- **Trigger**: Botón redondeado con icono `TuneOutlinedIcon`, texto "Filtro" y badge contador de filtros activos.
+- **Trigger**: Botón de esquinas rectas con icono `TuneOutlinedIcon`, texto «Filtro» y contador de filtros activos.
 - **Acciones del Modal de Filtros en Móvil**:
   - En desktop: "Limpiar filtros" a la izquierda, "Cancelar" y "Filtrar" a la derecha.
   - En móvil (`xs`): Contenedor apilado (`flexDirection: "column-reverse"`):
@@ -278,13 +278,17 @@ Si la persona ya movió el foco a otro control, ese destino tiene prioridad.
     - Botones "Cancelar" y "Filtrar": Fila horizontal superior, cada uno ocupando `flex: 1` (50% de ancho).
     - Esto previene cualquier corte, desbordamiento o texto quebrado en pantallas angostas.
 
-### 6.7 Barras de Herramientas (`TableTopBar`, `FilterBar`)
-- **Desktop (`sm`+)**: Disposición horizontal `justifyContent: "space-between"`, buscador a la izquierda (320px) y botón CTA a la derecha.
-- **Móvil (`xs`)**:
-  - Disposición vertical apilada (`flexDirection: "column"`, `alignItems: "stretch"`).
-  - Buscador `InputSearch`: Ocupa el `100%` del ancho.
-  - Botón CTA principal ("+ Nuevo ..."): Ocupa el `100%` del ancho (`width: "100%"`), ofreciendo un área táctil amplia y accesible para el pulgar.
-  - Grupos de botones (`ToggleButtonGroup` de Activos/Inactivos): Ocupan el `100%` de ancho con `flex: 1` para cada botón.
+### 6.7 Barras de herramientas de tablas (`TableToolbar`)
+
+Usar el orden de Colaboradores de Negocios. Mostrar el título si la sección
+lo necesita, el botón `Filter` que abre el diálogo y, debajo, los criterios
+aplicados. La fila siguiente alinea `InputSearch` en su variante estándar a
+la izquierda y las acciones de la tabla a la derecha. Cada sección aporta
+los controles que requiere su contrato y conserva el orden al navegar con Tab.
+
+Desde `sm`, el buscador ocupa hasta 320 px. Cuando el ancho disponible no
+alcanza, la fila admite reflujo. En `xs`, el buscador y los botones de texto
+ocupan el ancho disponible. El área de scroll horizontal pertenece a la tabla.
 
 ### 6.8 Estados de Carga, Vacío y Error
 - **Carga inicial**: Skeleton con `boneyard-js` replicando la geometría exacta de las cards o tablas.

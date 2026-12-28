@@ -119,7 +119,12 @@ export const OverviewTab: FC<Props> = ({
             <Indicator>
               <OverviewHeader>
                 <OverviewHeading>{t("business:kpi_products_label")}</OverviewHeading>
-                <Inventory2Outlined aria-hidden color="primary" fontSize="small" />
+                {onOpenNewProduct ? (
+                  <Button variant="outlined" startIcon={<AddOutlined />} onClick={onOpenNewProduct}
+                    disabled={products.isLoading || products.isFetching || products.isError}>
+                    {t("business:quick_action_new_product")}
+                  </Button>
+                ) : <Inventory2Outlined aria-hidden color="primary" fontSize="small" />}
               </OverviewHeader>
               <IndicatorValue>
                 {hasProductCount ? productCount.toLocaleString(locale) : "—"}
@@ -139,13 +144,6 @@ export const OverviewTab: FC<Props> = ({
                     <Chip size="small" variant="outlined" label={`${t("business:stock_tracking.untracked")}: ${untracked.toLocaleString(locale)}`} />
                   </Box>
                 </>
-              )}
-              {onOpenNewProduct && (
-                <Button variant="outlined" startIcon={<AddOutlined />} onClick={onOpenNewProduct}
-                  disabled={products.isLoading || products.isFetching || products.isError}
-                  sx={{ minHeight: 44, mt: 0.75, alignSelf: { xs: "stretch", sm: "flex-start" } }}>
-                  {t("business:quick_action_new_product")}
-                </Button>
               )}
             </Indicator>
           </Skeleton>

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { Fragment, useEffect, useId, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -26,16 +26,17 @@ import EditOutlinedIcon from "@mui/icons-material/EditOutlined";
 import BlockOutlinedIcon from "@mui/icons-material/BlockOutlined";
 import CheckCircleOutlineOutlinedIcon from "@mui/icons-material/CheckCircleOutlineOutlined";
 import PaymentsOutlinedIcon from "@mui/icons-material/PaymentsOutlined";
+import HistoryOutlinedIcon from "@mui/icons-material/HistoryOutlined";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import { Skeleton } from "boneyard-js/react";
 import { RecordCardSkeleton, TableSkeleton } from "../../../../components/skeletons";
 import InputSearch from "../../../../components/inputs/InputSearch";
+import { TableToolbar } from "../../../../components/TableToolbar";
 import type { FinancePage } from "../../types";
 import {
   ScrollContainer,
   TableHeading,
   TablePanel,
-  TableTopBar,
   ResponsivePagination,
   CreateButton,
 } from "./styles";
@@ -72,6 +73,7 @@ export interface FinanceTableProps<
   onDelete?: (record: T) => void;
   renderMobileRow?: (record: T, actions: FinanceRowActions) => ReactNode;
   onPayment?: (record: T) => void;
+  onViewHistory?: (record: T) => void;
   canPay?: (record: T) => boolean;
   meta?: FinancePage<T>["meta"];
   page: number;
@@ -104,6 +106,7 @@ const FinanceTable = <
   onDelete,
   renderMobileRow,
   onPayment,
+  onViewHistory,
   canPay,
   meta,
   page,
@@ -174,6 +177,7 @@ const FinanceTable = <
     closeMenu();
   };
   const paymentInline = columns.some((column) => column.key === "remaining");
+  const hasPaymentColumn = paymentInline && Boolean(onPayment);
   const registerPayment = (record: T) => {
     if (layerOpen !== undefined) restore.current = { target: idForAction(record, "payment"), waitForLayer: true };
     onPayment?.(record);
@@ -186,10 +190,8 @@ const FinanceTable = <
       disabled={busy || Boolean(canPay && !canPay(record))}
       onClick={() => registerPayment(record)}
       sx={{
-        display: "flex",
         minHeight: 44,
-        mt: 0.5,
-        ml: "auto",
+        mt: cardLayout ? 0.5 : undefined,
         whiteSpace: "nowrap",
         width: cardLayout ? "100%" : undefined,
       }}
@@ -215,16 +217,17 @@ const FinanceTable = <
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
-      {titleKey && (
-        <TableHeading>
-          <Typography id={headingId} component="h2" variant="h6" sx={{ fontFamily: "var(--nodia-editorial-display)", fontWeight: 600 }}>
-            {t(titleKey)}
-          </Typography>
-          {headingAction}
-        </TableHeading>
-      )}
-      <TableTopBar>
-        <Box sx={{ width: { xs: "100%", sm: 360 } }}>
+      <TableToolbar
+        title={titleKey && (
+          <TableHeading>
+            <Typography id={headingId} component="h2" variant="h6" sx={{ fontFamily: "var(--nodia-editorial-display)", fontWeight: 600 }}>
+              {t(titleKey)}
+            </Typography>
+            {headingAction}
+          </TableHeading>
+        )}
+        filter={filters}
+        search={
           <InputSearch
             value={search}
             onChange={onSearchChange}
@@ -232,22 +235,23 @@ const FinanceTable = <
             disabled={busy}
             fullWidth
           />
-        </Box>
-        <CreateButton
-          variant="contained"
-          color="primary"
-          startIcon={<AddCircleOutlinedIcon />}
-          id={`${headingId}-create`}
-          onClick={() => {
-            if (layerOpen !== undefined) restore.current = { target: `${headingId}-create`, waitForLayer: true };
-            onCreate();
-          }}
-          disabled={busy}
-        >
-          {t(createLabelKey)}
-        </CreateButton>
-      </TableTopBar>
-      {filters}
+        }
+        actions={
+          <CreateButton
+            variant="contained"
+            color="primary"
+            startIcon={<AddCircleOutlinedIcon />}
+            id={`${headingId}-create`}
+            onClick={() => {
+              if (layerOpen !== undefined) restore.current = { target: `${headingId}-create`, waitForLayer: true };
+              onCreate();
+            }}
+            disabled={busy}
+          >
+            {t(createLabelKey)}
+          </CreateButton>
+        }
+      />
       {isError && (
         <Alert
           severity="error"
@@ -281,9 +285,15 @@ const FinanceTable = <
           fallback={cardLayout ? <RecordCardSkeleton /> : (
             <Box aria-hidden="true">
               <TableSkeleton
-                columns={[...columns.map((column) => ({ header: t(column.labelKey), align: column.align })), {
-                  header: t("finance:actions"), align: "right", width: 80,
-                }]}
+                columns={[
+                  ...columns.flatMap((column) => {
+                    const placeholder = { header: t(column.labelKey), align: column.align };
+                    return hasPaymentColumn && column.key === "remaining"
+                      ? [placeholder, { header: t("finance:payment"), align: "center" as const }]
+                      : [placeholder];
+                  }),
+                  { header: t("finance:actions"), align: "right", width: 80 },
+                ]}
               />
             </Box>
           )}
@@ -327,9 +337,12 @@ const FinanceTable = <
                 <TableHead>
                   <TableRow>
                     {columns.map((column) => (
-                      <TableCell key={column.key} align={column.align}>
-                        {t(column.labelKey)}
-                      </TableCell>
+                      <Fragment key={column.key}>
+                        <TableCell align={column.align}>{t(column.labelKey)}</TableCell>
+                        {hasPaymentColumn && column.key === "remaining" && (
+                          <TableCell align="center">{t("finance:payment")}</TableCell>
+                        )}
+                      </Fragment>
                     ))}
                     <TableCell align="right" data-finance-actions>{t("finance:actions")}</TableCell>
                   </TableRow>
@@ -338,12 +351,16 @@ const FinanceTable = <
                   {rows.map((record) => (
                     <TableRow key={record.id} hover>
                       {columns.map((column) => (
-                        <TableCell key={column.key} align={column.align}
-                          component={column.key === "name" ? "th" : "td"}
-                          scope={column.key === "name" ? "row" : undefined}>
-                          {column.render(record)}
-                          {column.key === "remaining" && onPayment && paymentButton(record)}
-                        </TableCell>
+                        <Fragment key={column.key}>
+                          <TableCell align={column.align}
+                            component={column.key === "name" ? "th" : "td"}
+                            scope={column.key === "name" ? "row" : undefined}>
+                            {column.render(record)}
+                          </TableCell>
+                          {hasPaymentColumn && column.key === "remaining" && (
+                            <TableCell align="center">{paymentButton(record)}</TableCell>
+                          )}
+                        </Fragment>
                       ))}
                       <TableCell align="right" data-finance-actions>
                         {trigger(record)}
@@ -353,7 +370,7 @@ const FinanceTable = <
                   {!isLoading && !isError && rows.length === 0 && (
                     <TableRow>
                       <TableCell
-                        colSpan={columns.length + 1}
+                        colSpan={columns.length + 1 + Number(hasPaymentColumn)}
                         align="center"
                         sx={{ py: 6 }}
                       >
@@ -426,6 +443,14 @@ const FinanceTable = <
             )}
           />
         </MenuItem>
+        {onViewHistory && (
+          <MenuItem disabled={busy} onClick={() => perform(onViewHistory)}>
+            <ListItemIcon>
+              <HistoryOutlinedIcon fontSize="small" color="primary" />
+            </ListItemIcon>
+            <ListItemText primary={t("finance:movement_history")} />
+          </MenuItem>
+        )}
         {onPayment && !paymentInline && (
           <MenuItem
             disabled={

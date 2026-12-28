@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import BaseModal from "../../../../../../components/BaseModal";
 import MobileRecordCard from "../../../../../../components/MobileRecordCard";
 import InputSearch from "../../../../../../components/inputs/InputSearch";
+import { TableToolbar } from "../../../../../../components/TableToolbar";
 import { StoreActionDialog } from "./StoreActionDialog";
 import { StoreReadFeedback, StoreLoading } from "./StoreReadFeedback";
 import { maxCatalogSearch } from "./listingSchemas";
@@ -50,15 +51,14 @@ export function CollectionsPanel({ scope, busy, writable, publishWritable }: Org
 
   return (
     <Stack spacing={2} aria-busy={listing.isFetching}>
-      <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}
-        sx={{ alignItems: { sm: "center" }, justifyContent: "space-between" }}>
-        <Typography variant="h6" component="h3">{t("business:ecommerce.collections")}</Typography>
-        {writable && <Button variant="contained" startIcon={<AddOutlined />} disabled={disabled}
+      <TableToolbar
+        title={<Typography variant="h6" component="h3">{t("business:ecommerce.collections")}</Typography>}
+        search={<InputSearch value={search} fullWidth disabled={disabled} ariaLabel={t("business:ecommerce.collection_search")}
+          placeholder={t("business:ecommerce.collection_search")}
+          onChange={value => { setSearch(Array.from(value).slice(0, maxCatalogSearch).join("")); setCursors([]); }} />}
+        actions={writable && <Button variant="contained" startIcon={<AddOutlined />} disabled={disabled}
           onClick={() => setTarget({ kind: "create" })}>{t("business:ecommerce.collection_create")}</Button>}
-      </Stack>
-      <InputSearch value={search} fullWidth disabled={disabled} ariaLabel={t("business:ecommerce.collection_search")}
-        placeholder={t("business:ecommerce.collection_search")}
-        onChange={value => { setSearch(Array.from(value).slice(0, maxCatalogSearch).join("")); setCursors([]); }} />
+      />
       <StoreReadFeedback error={listing.error} loading={listing.isLoading} fetching={listing.isFetching} retry={listing.refetch} />
       {items?.length === 0 && <Alert severity="info">{t(search.trim()
         ? "business:ecommerce.collection_no_matches" : "business:ecommerce.collection_no_items")}</Alert>}

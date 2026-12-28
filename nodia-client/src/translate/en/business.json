@@ -2621,6 +2621,8 @@
     "decrease_quantity": "Decrease quantity of {{name}}",
     "quantity_for": "Quantity for {{name}}",
     "sale_number": "Sale {{number}}",
+    "focus_mode": "Point-of-sale mode",
+    "exit_focus_mode": "Exit point-of-sale mode",
     "selected_products": "Sale products",
     "sale_empty": "No products in this sale",
     "sale_empty_title": "Add the first product",

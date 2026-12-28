@@ -1,4 +1,4 @@
-import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter } from "react-router";
 import { RouterProvider } from "react-router/dom";
@@ -13,6 +13,7 @@ import { sileo } from "sileo";
 import envs from "../../../../../config/.envs";
 import i18n from "../../../../../translate";
 import useThemeStore from "../../../../../store/configStore";
+import { DEFAULT_THEME_ID, themePresets } from "../../../../../themes";
 
 vi.mock("../../../../../modules/auth/infrastructure/services", () => ({ loginWithGoogle: vi.fn(), logoutSession: vi.fn() }));
 vi.mock("sileo", () => ({ sileo: { success: vi.fn(), error: vi.fn() } }));
@@ -38,7 +39,7 @@ const googleScript = () => document.querySelector<HTMLScriptElement>('script[src
 beforeEach(() => {
   vi.clearAllMocks();
   envs.GOOGLE_CLIENT_ID = "test-client-id";
-  useThemeStore.setState({ themeType: 'dark' });
+  useThemeStore.setState({ themeId: DEFAULT_THEME_ID, themeType: "dark" });
   useAuthStore.getState().logout();
 });
 afterEach(() => {
@@ -47,14 +48,23 @@ afterEach(() => {
 });
 
 describe("Login", () => {
-  it("uses the official dark button and changes to outline without reloading the Google SDK", async () => {
+  it("changes the palette and mode in Login without reloading the Google SDK", async () => {
+    const user = userEvent.setup();
     renderLogin();
     const script = googleScript();
+    const palette = themePresets.find((preset) => preset.id !== DEFAULT_THEME_ID)!;
+    const mode = screen.getByRole("checkbox", { name: i18n.t("layout:toggle_theme") });
     expect(screen.getByRole('button', { name: 'Google' })).toHaveAttribute('data-google-theme', 'filled_black');
-    act(() => useThemeStore.getState().handleChangeThemeType('light'));
-    expect(screen.getByRole('button', { name: 'Google' })).toHaveAttribute('data-google-theme', 'outline');
+    await user.click(screen.getByRole("button", { name: /^Elegir tema:/i }));
+    await user.click(screen.getByRole("option", { name: palette.name }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(useThemeStore.getState()).toMatchObject({ themeId: palette.id, themeType: "dark" });
     expect(googleScript()).toBe(script);
-    act(() => useThemeStore.getState().handleChangeThemeType('dark'));
+    await user.click(mode);
+    expect(screen.getByRole('button', { name: 'Google' })).toHaveAttribute('data-google-theme', 'outline');
+    expect(useThemeStore.getState().themeId).toBe(palette.id);
+    expect(googleScript()).toBe(script);
+    await user.click(mode);
     expect(screen.getByRole('button', { name: 'Google' })).toHaveAttribute('data-google-theme', 'filled_black');
     expect(loginWithGoogle).not.toHaveBeenCalled();
   });
@@ -201,7 +211,7 @@ describe("Login", () => {
 
   it("keeps the logo, language selector and back navigation", async () => {
     renderLogin();
-    expect(screen.getByText("Nodia")).toBeInTheDocument();
+    expect(within(screen.getByRole("main")).getByText("Nodia")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /cambiar idioma/i })).toBeInTheDocument();
     await userEvent.click(screen.getByRole("button", { name: /volver al inicio/i }));
     expect(await screen.findByTestId("home")).toBeInTheDocument();

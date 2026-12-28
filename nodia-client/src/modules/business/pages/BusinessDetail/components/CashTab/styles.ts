@@ -13,35 +13,6 @@ export const CashLayout = styled(Box)(({ theme }) => ({
   minWidth: 0,
 }));
 
-export const CashToolbar = styled(Box)(({ theme }) => ({
-  display: "flex",
-  justifyContent: "space-between",
-  alignItems: "center",
-  flexWrap: "wrap",
-  gap: theme.spacing(2),
-  minWidth: 0,
-  [theme.breakpoints.down("sm")]: {
-    flexDirection: "column",
-    alignItems: "stretch",
-    "& > button": { width: "100%" },
-  },
-}));
-
-export const CashToolbarActions = styled(Box)(({ theme }) => ({
-  display: "flex",
-  flexWrap: "wrap",
-  gap: theme.spacing(1.5),
-  minWidth: 0,
-  [theme.breakpoints.down("sm")]: {
-    display: "grid",
-    "& > button": { width: "100%", minHeight: 44 },
-    ...(theme.editorial && {
-      gridTemplateColumns: "repeat(2, minmax(0, 1fr))",
-      "& > button:first-of-type": { gridColumn: "1 / -1" },
-    }),
-  },
-}));
-
 export const AppliedFilters = styled(Box)(({ theme }) => ({
   display: "flex",
   flexWrap: "wrap",
@@ -87,21 +58,11 @@ export const CashRecordsPanel = styled(Paper)(({ theme }) => ({
   },
 }));
 
-export const CashLedger = styled(Box)({
+export const CashLedger = styled(Box)(({ theme }) => ({
   display: "grid",
+  gap: theme.spacing(2),
   minWidth: 0,
   gridTemplateColumns: "minmax(0, 1fr)",
-});
-
-export const CashLedgerHeader = styled(Box)(({ theme }) => ({
-  display: "flex",
-  alignItems: "center",
-  flexWrap: "wrap",
-  justifyContent: "space-between",
-  gap: theme.spacing(1.5, 2),
-  paddingBlock: theme.spacing(1.5),
-  [theme.breakpoints.up("sm")]: { paddingBlockEnd: theme.spacing(2) },
-  ...(theme.editorial && { borderBlockStart: `1px solid ${theme.palette.divider}` }),
 }));
 
 export const CashLedgerHeading = styled("h2")(({ theme }) => ({
@@ -117,13 +78,6 @@ export const CashLedgerHeading = styled("h2")(({ theme }) => ({
     outline: `2px solid ${theme.palette.primary.main}`,
     outlineOffset: 3,
   },
-}));
-
-export const SearchArea = styled(Box)(({ theme }) => ({
-  width: 320,
-  maxWidth: "100%",
-  minWidth: 0,
-  [theme.breakpoints.down("sm")]: { width: "100%" },
 }));
 
 export const CashCards = styled(Box)(({ theme }) => ({

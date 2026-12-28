@@ -7,6 +7,7 @@ export type BaseModalProps = {
   open: boolean;
   onClose: () => void;
   title: ReactNode;
+  titleAction?: ReactNode;
   subtitle?: ReactNode;
   size?: BaseModalSize;
   children: ReactNode;

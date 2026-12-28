@@ -1,1 +1,1 @@
-export { DetailFields, FilterRow } from "../PaymentTable/styles";
+export { DetailFields } from "../PaymentTable/styles";

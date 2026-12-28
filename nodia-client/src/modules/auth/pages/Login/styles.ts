@@ -49,5 +49,4 @@ export const SignInProgress = styled("div")({
 
 export const BackButton = styled(ActionButton)({
   justifyContent: "start",
-  paddingInline: 0,
 });

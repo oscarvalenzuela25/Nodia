@@ -598,7 +598,7 @@ function ChatPage() {
             {historyContent(!historyVisible)}
           </History>
         )}
-        <Chat data-empty={!!chat && !messages.length && !history.isLoading && !run && !history.isError && !detail.isError && !accessRejected}>
+        <Chat>
           {(checkingSelection || (readBusy && !detail.isLoading && !active)) && (
             <LinearProgress aria-label={t(checkingSelection ? "checking_selection" : "refreshing")} sx={{ position: "absolute", top: 0, left: 0, right: 0, height: 2, zIndex: 1, borderRadius: 1 }} />
           )}

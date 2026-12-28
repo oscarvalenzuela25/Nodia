@@ -173,3 +173,23 @@ medición. `perf-final.log`, `perf-exact.log`, `cls.log` y `cls-final.log`.
 - Contexto NodiaAI compilado en modo `check`, 48 documentos y 50
   fragmentos. El siguiente bloque del Plan 125 es
   [Nodia Teacher §5.5](../mvp/125-nodia-client-editorial-ui.md#55-nodia-teacher).
+
+## Ajuste de historial y compositor · 2026-12-27
+
+Vitest y Chromium sobre el árbol local `codex/docs-tickets-piloto`,
+base `0d06c929a`. Sesión sintética por `/nodia-ai`, tema Nodia y español.
+El compositor permanece al pie con chat vacío y después de cargar mensajes
+anteriores. Se comprobó el desplazamiento hasta ambos extremos sin mover
+el formulario ni ensanchar el documento.
+
+| Ventana | Tema | Compositor | Recorrido vertical del historial |
+| --- | --- | --- | --- |
+| 320 × 568 | Oscuro | Borde en y=412,44 px, 9,31 px antes del bloqueo de la barra móvil | 4.605 px |
+| 390 × 844 | Claro | Borde en y=664 px, 33,75 px antes del bloqueo de la barra móvil | 3.648 px |
+| 1440 × 900 | Claro | 16 px del borde inferior de la ventana | 2.378 px |
+| 1573 × 909 | Oscuro | 16 px del borde inferior de la ventana | 2.369 px |
+
+En escritorio, el carril mide 280 px y «Conversaciones» ocupa una línea
+en ambos tamaños. En móvil, el área de mensajes ajusta su mínimo a la
+altura disponible. Los cuatro recorridos registraron cero despachos a
+proveedores. La prueba de navegador usó tamaños y toque emulados.

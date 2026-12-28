@@ -2588,3 +2588,30 @@ persistido. Si era la última fila persistida, el borrador se retira.
 Los campos documentales y el egreso se gestionan en el registro manual
 de **Facturas**. Esta solicitud actualiza la confirmación nativa descrita en
 las secciones anteriores. [Plan122](122-invoice-ocr-manual-drafts-plan.md#guardar-productos-por-fila).
+
+## 63. Modo punto de venta
+
+Junto al título de la venta, **Modo punto de venta** amplía el área de
+trabajo en demo y con sesión. Oculta la cabecera y las pestañas del
+negocio, la barra superior y la navegación de la aplicación. **Salir del
+modo punto de venta** restaura la navegación desde el mismo botón.
+El lector, la venta activa, sus partidas y el cobro siguen disponibles
+durante la transición. El modo se restablece al salir de Punto de venta.
+
+La evaluación de impacto en NodiaAI clasifica el cambio como presentación
+local del POS manual. [QA de Negocios](../QA/Negocios.md#casos).
+
+Edge local con un negocio demo verificó la ocultación y el retorno de la
+navegación a 1440 × 900 y 390 × 844. En escritorio, el área principal pasó
+de 1168 a 1440 px y el botón conservó el foco al alternar con Enter.
+En móvil, el documento mantuvo el ancho de 390 px. El lector conservó
+`000123` en ambas vistas. Las pruebas de `SalesWorkspace` verificaron el
+carrito, el foco y el restablecimiento al volver desde Ventas.
+
+La entrada autenticada con sesión sintética también pasó en Edge local
+con ES claro y EN oscuro a 1440 × 900, ES oscuro a 390 × 844 y EN claro
+a 320 × 568. Los controles recuperaron la navegación al salir con Enter
+en escritorio y toque emulado en móvil. El lector, una partida y el cobro
+se conservaron. El ancho disponible pasó de 1168 a 1440 px en escritorio
+y coincidió con la ventana en móvil. Se registraron cero escrituras HTTP,
+peticiones externas y errores de ejecución.

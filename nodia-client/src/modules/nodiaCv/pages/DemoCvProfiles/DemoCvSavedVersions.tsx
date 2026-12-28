@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Alert, Button, LinearProgress, Stack, Typography } from "@mui/material";
 import ContentCopyOutlined from "@mui/icons-material/ContentCopyOutlined";
+import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import DescriptionOutlined from "@mui/icons-material/DescriptionOutlined";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import SyncOutlined from "@mui/icons-material/SyncOutlined";
@@ -16,7 +17,7 @@ import CvVersionLanguageSelect from "../../components/CvSavedVersions/CvVersionL
 import CvVersionRenameButton from "../../components/CvSavedVersions/CvVersionRenameButton";
 import CvPageNavigation from "../../components/CvPageNavigation";
 import CvVersionRecordList from "../../components/CvSavedVersions/CvVersionRecordList";
-import { CvVersionDetailModal, versionActionPanel, versionPanelButton } from "../../components/CvSavedVersions/styles";
+import { CvVersionDetailModal, versionActionPanel, versionFooter, versionPanelButton } from "../../components/CvSavedVersions/styles";
 import { cvVersionLabel, versionOpenId, type VersionReturnTarget } from "../../components/CvSavedVersions/versionPresentation";
 import CvVersionNameDialog from "../../components/CvVersionNameDialog";
 import { DemoCvPdfError } from "../../infrastructure/demoCvPdfDocument";
@@ -152,9 +153,10 @@ export default function DemoCvSavedVersions({ onGoToGeneration, onEdit, returnTa
       await remove.mutateAsync({ id: removing.id, signal });
       await notifyDemoChange(client);
       if (!signal.aborted && canUseDemoData()) {
+        setOpened(current => current?.id === removing.id ? undefined : current);
+        focusPending.current = { id: null };
         closeDelete();
         sileo.success({ title: t("version_deleted") });
-        focusPending.current = { id: null };
       }
     } catch (error) {
       const key = errorKey(error);
@@ -167,6 +169,11 @@ export default function DemoCvSavedVersions({ onGoToGeneration, onEdit, returnTa
   function requestRename(version: DemoCvVersionSummary) {
     setRenameError(null);
     setRenaming(version);
+  }
+
+  function requestDelete(version: DemoCvVersionSummary) {
+    remove.reset();
+    setRemoving(version);
   }
 
   async function rename(name: string) {
@@ -246,19 +253,24 @@ export default function DemoCvSavedVersions({ onGoToGeneration, onEdit, returnTa
         setLanguageChoice(undefined);
         setContentAction(undefined);
         setOpened(version);
-      }} onRename={requestRename} onDelete={version => {
-        remove.reset();
-        setRemoving(version);
-      }} pagination={pages > 1 && (
+      }} onRename={requestRename} onDelete={requestDelete} pagination={pages > 1 && (
         <CvPageNavigation label={t("versions_pagination")} page={currentPage} pageCount={pages}
           disabled={busy} onPageChange={setPage} />
       )} />
       {openedVersion && active && language && (
         <CvVersionDetailModal open size="lg" title={cvVersionLabel(openedVersion, t)}
+          titleAction={saved && !detailError && <CvVersionRenameButton label={cvVersionLabel(saved, t)}
+            disabled={detailBusy} onClick={() => requestRename(saved)} />}
           onClose={closeDetail}
           showCloseButton={!content.isPending} disableEscapeKeyDown={content.isPending}
           subtitle={t("version_preview_context", { profile: openedVersion.profile_name, language: t(`document_language.${language}`) })}
-          actions={<Stack direction={{ xs: "column", sm: "row" }} sx={{ width: "100%", gap: 1, flexWrap: "wrap" }}>
+          actions={<Stack direction="row" useFlexGap sx={versionFooter}>
+            {saved && !detailError && <>
+              <Button variant="outlined" startIcon={<ContentCopyOutlined />} sx={versionPanelButton}
+                disabled={detailBusy} onClick={() => askContentAction("duplicate")}>{t("version_actions.duplicate")}</Button>
+              <Button variant="outlined" color="error" startIcon={<DeleteOutlined />} sx={versionPanelButton}
+                disabled={detailBusy || remove.isPending} onClick={() => requestDelete(saved)}>{t("version_delete")}</Button>
+            </>}
             <Button variant="contained" startIcon={<EditOutlined />} sx={profileAction}
               disabled={detailBusy || !saved || Boolean(detailError)} onClick={() => onEdit(openedVersion.id, language, currentPage)}>
               {t("version_actions.edit")}
@@ -269,24 +281,19 @@ export default function DemoCvSavedVersions({ onGoToGeneration, onEdit, returnTa
             onClick={() => { void detail.refetch(); }}>{t("core:retry")}</Button>}>{t(detailError)}</Alert>}
           {saved && !detailError && (
             <Stack spacing={2} sx={{ minWidth: 0 }}>
+              <Stack direction="row" useFlexGap sx={versionActionPanel}>
+                <Button variant="outlined" startIcon={<SyncOutlined />} sx={versionPanelButton}
+                  disabled={detailBusy} onClick={() => askContentAction("sync")}>{t("version_actions.sync")}</Button>
+                <Typography variant="body2" color="text.secondary">
+                  {syncTime ? t("version_actions.synced_at", { date: syncTime }) : t("version_actions.never_synced")}
+                </Typography>
+              </Stack>
               <CvVersionLanguageSelect languages={languages} value={language} disabled={detailBusy} onChange={setLanguageChoice} />
               <CvSavedTemplatePreview key={saved.id} local originalTemplate={saved.template} versionNumber={saved.version_number}
                 queryKey={[...versionsKey, "preview", saved.id, saved.content_revision, language, saved.sha256, saved.alternate_sha256]}
                 load={(template, signal) => readDemoCvPreview(saved, language, template, signal)}
                 describeError={error => t(errorKey(error) ?? "core:server_error_toast")} onError={reportPreviewError}
                 disabled={detailBusy} />
-              <Stack sx={versionActionPanel}>
-                <Stack direction="row" useFlexGap sx={{ gap: 1, flexWrap: "wrap", alignItems: "center" }}>
-                  <CvVersionRenameButton label={cvVersionLabel(saved, t)} disabled={detailBusy} onClick={() => requestRename(saved)} />
-                  <Button variant="outlined" startIcon={<ContentCopyOutlined />} sx={versionPanelButton}
-                    disabled={detailBusy} onClick={() => askContentAction("duplicate")}>{t("version_actions.duplicate")}</Button>
-                  <Button variant="outlined" startIcon={<SyncOutlined />} sx={versionPanelButton}
-                    disabled={detailBusy} onClick={() => askContentAction("sync")}>{t("version_actions.sync")}</Button>
-                </Stack>
-                <Typography variant="body2" color="text.secondary">
-                  {syncTime ? t("version_actions.synced_at", { date: syncTime }) : t("version_actions.never_synced")}
-                </Typography>
-              </Stack>
             </Stack>
           )}
         </CvVersionDetailModal>

@@ -14,6 +14,7 @@ import { sileo } from "sileo";
 import ConfirmDialog from "../../../../../../components/ConfirmDialog";
 import InputSearch from "../../../../../../components/inputs/InputSearch";
 import { RecordCardSkeleton, TableSkeleton } from "../../../../../../components/skeletons";
+import { TableToolbar } from "../../../../../../components/TableToolbar";
 import { canUseDemoMarketData, demoStorageErrorKey } from "../../../../../../demo/demoQuerySync";
 import EditorialThemeProvider from "../../../../../../providers/EditorialThemeProvider";
 import useAuthStore from "../../../../../../store/authStore";
@@ -226,20 +227,19 @@ function InvoiceCatalog({
     } sx={{ flexWrap: { xs: "wrap", sm: "nowrap" }, "& .MuiAlert-action": { ml: { xs: 0, sm: "auto" } } }}>
       {t(demoError ?? "core:server_error_alert")}
     </Alert>}
-    <Box sx={{ display: "flex", gap: 1.5, alignItems: "center", flexWrap: "wrap", minWidth: 0 }}>
-      <Box sx={{ flex: { xs: "1 1 100%", md: "1 1 18rem" }, minWidth: 0 }}>
+    <TableToolbar
+      filter={!unavailable && <InvoiceCatalogFilters value={filters} disabled={disabled} businessId={businessId} demo={demo}
+        onApply={apply} onRemove={remove} formatDate={formatDate} />}
+      search={(
         <InputSearch value={search} onChange={(value) => { setSearch(value); setPage(0); }}
           placeholder={t("business:search_invoices_placeholder")} disabled={disabled} fullWidth />
-      </Box>
-      {!unavailable && <InvoiceCatalogFilters value={filters} disabled={disabled} businessId={businessId} demo={demo}
-        onApply={apply} onRemove={remove} formatDate={formatDate} />}
-      <Button variant="contained" startIcon={<AddOutlined />} disabled={disabled}
+      )}
+      actions={<Button variant="contained" startIcon={<AddOutlined />} disabled={disabled}
         onClick={(event) => { opener.current = event.currentTarget; setLayer({ kind: "editor" }); }}
-        sx={{ ml: { sm: "auto", md: 0 }, width: { xs: "100%", sm: "auto" }, minHeight: 44 }}
         data-testid="new-invoice-btn">
         {t("business:new_invoice_btn")}
-      </Button>
-    </Box>
+      </Button>}
+    />
     {!unavailable && <Box data-testid="invoices-visible-summary" aria-hidden={!data || undefined} sx={{
       display: "flex", flexWrap: "wrap", gap: { xs: 1.5, sm: 3 }, alignItems: "baseline",
       minHeight: 52, pb: 1, fontVariantNumeric: "tabular-nums",

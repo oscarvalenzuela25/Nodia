@@ -48,8 +48,9 @@ describe("shopping lists pagination", () => {
     const search = screen.getByRole("textbox", { name: "Buscar por nombre de la lista" });
     expect(screen.getByRole("group", { name: "Listas" })).toContainElement(search);
     expect(screen.getByRole("region", { name: "Tabla de listas" })).not.toContainElement(search);
-    expect(screen.queryByRole("heading", { name: "Listas" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Listas", level: 2 })).toBeVisible();
     expect(within(table).getByRole("columnheader", { name: "Nombre de la lista" })).toBeVisible();
+    expect(within(table).getByRole("columnheader", { name: "Acciones" })).toHaveClass("MuiTableCell-alignCenter");
     expect(within(table).getByText("Todavía no hay listas de compra.")).toBeVisible();
     expect(screen.getByText("0–0 de 0")).toBeVisible();
     expect(screen.getByRole("button", { name: "Ir a la página siguiente" })).toBeDisabled();
