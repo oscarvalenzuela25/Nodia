@@ -2608,6 +2608,7 @@
     "catalog_price_unavailable": "Sin precio seleccionado",
     "catalog_loading": "Cargando productos…",
     "catalog_open": "Mostrar productos",
+    "catalog_out_of_stock": "Sin stock para vender. Ajusta el inventario en Productos.",
     "cart_empty_short": "Carrito vacío",
     "checkout_invalid": "Agrega productos y revisa el total y el medio de pago antes de confirmar.",
     "checkout_invalid_result": "No pudimos validar la venta recibida. Consulta el resultado antes de intentarlo de nuevo.",

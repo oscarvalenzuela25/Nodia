@@ -1,7 +1,7 @@
 # TODO — núcleo de iniciativas y próximas entregas
 
-Nodia Ecommerce es la única iniciativa abierta en este índice. El usuario
-confirmó que las demás funcionan y pidió retirarlas de la cola.
+Nodia Ecommerce sigue abierto. El intercambio con agentes de Nodia DB tiene
+piloto local verificado y publicación pendiente.
 
 ## Cómo usar este núcleo
 
@@ -34,6 +34,7 @@ validación pendiente`, `en implementación`, `bloqueado` (dependencia concreta)
 | ID / iniciativa | Estado comprobado por alcance | Documento para retomar | Primera acción pendiente y dependencia |
 | --- | --- | --- | --- |
 | **EC — Nodia Ecommerce** | EC-F1-20 pasó CI. La preactivación de EC-F1-21, la recuperación de EC-F1-22 y el primer corte de F2 pasaron en laboratorio. La búsqueda pasó en preview. El dominio estable conserva el catálogo sintético. Compras deshabilitadas y corte estable en pausa. | [Plan118](118-nodia-ecommerce-research-plan.md) · [Recuperación](../evidence/ecommerce-f1-22-recovery-lab-20261213.md) · [Preparación del corte estable](../features/nodia-ecommerce/implementation/verification-and-rollout.md#preparación-del-corte-estable-del-catálogo) | Al reanudar el corte, confirmar comercio, responsables y SKUs, y medir CPU de la Function con el catálogo autorizado. Configurar Fintoc al final y calificar las cuentas con el sandbox oficial antes de habilitar compras. |
+| **DB-AGENT — Intercambio con agentes en Nodia DB** | Piloto verificado en local. Incluye pegado guiado, guardado y segunda iteración desde DBML exportado. | [Plan y tickets](../features/nodia-db/intercambio-con-agentes/README.md) | Publicación pendiente. Evaluar CLI o MCP cuando aparezca un caso recurrente fuera de la pestaña. |
 
 ## Añadir nuevas ideas sin perder el contexto
 

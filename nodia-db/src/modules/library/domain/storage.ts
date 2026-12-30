@@ -42,6 +42,7 @@ export interface RestoreBatch {
 }
 
 export interface BrowserDiagramRepository extends DiagramRepository {
+  hasDocuments(): Promise<boolean>;
   readAll(addresses?: readonly DocumentAddress[]): Promise<SavedDocument[]>;
   getRestoreReceipt(id: string): Promise<RestoreReceipt | undefined>;
   applyRestore(batch: RestoreBatch): Promise<RestoreReceipt>;

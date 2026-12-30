@@ -26,6 +26,16 @@
   "change_file": "Change file",
   "drop_file": "Or drop a file here",
   "paste_text": "Content to import",
+  "agent": {
+    "paste": "Paste from an agent",
+    "paste_hint": "Paste the DBML your agent returns.",
+    "instructions": "Instructions for the agent",
+    "copy": "Copy instructions",
+    "copied": "Instructions copied to the clipboard.",
+    "copy_error": "Could not copy the instructions. Select the text and copy it manually.",
+    "target": "The destination diagram is “{{name}}”.",
+    "prompt": "Generate a DBML schema for [describe what you want to model]. Include tables, primary keys, required fields, and references between tables. Ask me if a cardinality decision is missing. Return only valid DBML, with no Markdown fences.\n\nUse this schema as a syntax example.\n\n{{example}}"
+  },
   "stale": "The schema changed since the review. Review the input again to apply it.",
   "import_apply_error": "The change could not be applied. You can retry with the same reviewed schema.",
   "import_error": {

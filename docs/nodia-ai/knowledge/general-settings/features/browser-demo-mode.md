@@ -4,7 +4,7 @@
   "document_id": "general-settings.browser-demo-mode",
   "product_id": "general-settings",
   "kind": "feature",
-  "revision": 10,
+  "revision": 12,
   "document_status": "draft",
   "implementation": {
     "status": "implemented",
@@ -112,6 +112,11 @@ contrato de la superficie. Un reporte de demo usa los registros locales y su
 período, moneda, estado y unidad aplicables. El modo demo carece de capacidad
 para responder consultas conversacionales sobre esos registros.
 
+El selector del POS demo muestra los productos activos del negocio. Si un
+producto controla stock y está agotado, se ve en el selector. El permiso
+de venta con saldo cero o la reposición de stock permiten añadirlo al
+carrito. [Plan117 §16](../../../../mvp/117-browser-demo-mode-plan.md#16-visibilidad-del-catálogo-en-el-pos-demo--2026-12-29).
+
 ## Vista previa, confirmación y recuperación
 
 La persona confirma el restablecimiento y las operaciones manuales que lo
@@ -138,3 +143,5 @@ La ficha consta como borrador y el QA sigue el checklist del Plan117.
 | 8 | Completa las operaciones manuales de Negocios de la matriz Plan117 y verifica el cambio entre demo y cuenta. | Proveedores, contactos, visitas, facturas, fotos, adjuntos y Caja se guardan por negocio en el navegador. [Evidencia local](../../../../evidence/demo-activation-local-20261201.md). |
 | 10 | Añade nombre al guardar, renombrado y descarga por plantilla desde el CV local. | Candidato de Client. [Plan117 §15](../../../../mvp/117-browser-demo-mode-plan.md#15-nombre-y-selección-de-plantilla-en-cv-guardados--2026-12-09). |
 | 9 | Amplía CV general y PDFs guardados al navegador. | El restablecimiento abarca los archivos locales. [Plan117 §14](../../../../mvp/117-browser-demo-mode-plan.md#14-cv-general-y-pdfs-locales--2026-12-08). |
+| 11 | El POS demo muestra el producto activo agotado e indica cuándo está bloqueado. | Recorrido local verificado. [Plan117 §16](../../../../mvp/117-browser-demo-mode-plan.md#16-visibilidad-del-catálogo-en-el-pos-demo--2026-12-29). |
+| 12 | Productos y POS muestran la foto local de IndexedDB. | Previsualización en catálogo y venta manual de demo. [Plan117](../../../../mvp/117-browser-demo-mode-plan.md#fotos-manuales-de-productos--2026-12-01). |

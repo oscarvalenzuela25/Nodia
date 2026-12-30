@@ -1,11 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { Alert, Autocomplete, Box, Button, CircularProgress, TextField, Typography } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
-import ImageOutlined from "@mui/icons-material/ImageOutlined";
 import { useTranslation } from "react-i18next";
+import { useDemoSalePort } from "../../../../../infrastructure/demoSalePort";
 import { usePosCatalog } from "../../../../../infrastructure/usePosCatalog";
 import { productToCartLine } from "../../../../../infrastructure/salesPolicies";
-import type { ProductEntity } from "../../../../../infrastructure/types";
+import type { ProductWithLocalPhoto } from "../../../../../infrastructure/types";
 import ProductPrice from "../ProductPrice";
 import { measurementUnit } from "../../../../../infrastructure/measurementUnits";
 import { formatStock } from "../../../../../infrastructure/productStock";
@@ -15,23 +15,25 @@ export interface PosProductCatalogProps {
   businessId: string;
   disabled: boolean;
   assignmentMode?: boolean;
-  onSelect: (product: ProductEntity) => void;
+  onSelect: (product: ProductWithLocalPhoto) => void;
   onFetchingChange?: (fetching: boolean) => void;
 
 }
-const eligible = (product: ProductEntity, assignmentMode: boolean) => {
+const eligible = (product: ProductWithLocalPhoto, assignmentMode: boolean) => {
   if (assignmentMode) return product.is_active;
   try { productToCartLine(product); return true; } catch { return false; }
 };
-function ProductSummary({ product }: { product: ProductEntity }) {
+function ProductSummary({ product, unavailableStock }: { product: ProductWithLocalPhoto; unavailableStock: boolean }) {
   const { t, i18n } = useTranslation("business");
   return <ProductContent>
-    <ProductPicture variant="rounded" src={product.image?.url} alt="" slotProps={{ img: { loading: "lazy" } }}><ImageOutlined /></ProductPicture>
+    <ProductPicture variant="rounded" src={product.image?.url} localPhoto={product.localPhoto} alt="" slotProps={{ img: { loading: "lazy" } }} />
     <ProductCopy>
       <ProductName>{product.name}</ProductName>
       <ProductPrice price={product.effective_price} regularPrice={product.sale_price} onOffer={product.is_offer_enabled === true} measurementUnit={measurementUnit(product.measurement_unit)} />
       {product.track_stock === true && <Typography variant="body2" color="text.secondary">
-        {t("stock_tracking.available_balance", { stock: formatStock(product, i18n.language) })}
+        {unavailableStock
+          ? t("pos.catalog_out_of_stock")
+          : t("stock_tracking.available_balance", { stock: formatStock(product, i18n.language) })}
       </Typography>}
     </ProductCopy>
   </ProductContent>;
@@ -40,6 +42,8 @@ function ProductSummary({ product }: { product: ProductEntity }) {
 export default function PosProductCatalog({ businessId, disabled, assignmentMode = false, onSelect, onFetchingChange }: PosProductCatalogProps) {
   const { t } = useTranslation(["business", "core"]);
   const { editorial } = useTheme();
+  const demo = useDemoSalePort();
+  const showStockRestrictions = Boolean(demo) && !assignmentMode;
   const catalog = usePosCatalog(businessId, assignmentMode);
   const inputId = useId();
   const searchHintId = `${inputId}-hint`;
@@ -78,7 +82,7 @@ export default function PosProductCatalog({ businessId, disabled, assignmentMode
     });
     return () => cancelAnimationFrame(frame);
   }, [catalog.products.length, scope, open, disabled]);
-  const choose = (product: ProductEntity) => {
+  const choose = (product: ProductWithLocalPhoto) => {
     if (blocked) return;
     const current = catalog.resolveSelection(product.id);
     if (current && eligible(current, assignmentMode)) { onSelect(current); catalog.setSearch(""); setOpen(false); }
@@ -86,10 +90,11 @@ export default function PosProductCatalog({ businessId, disabled, assignmentMode
   return <Box sx={{ minWidth: 0 }}>
     <Typography component="label" htmlFor={inputId} variant="body2" sx={{ display: "block", fontWeight: 600, mb: editorial ? 0 : .75 }}>{t("business:pos.catalog_select_label")}</Typography>
     {editorial && <Typography id={searchHintId} component="p" variant="caption" color="text.secondary" sx={{ mb: .75 }}>{searchHint}</Typography>}
-    <Autocomplete<ProductEntity> id={inputId} fullWidth options={catalog.products} value={null} inputValue={catalog.search}
+    <Autocomplete<ProductWithLocalPhoto> id={inputId} fullWidth options={catalog.products} value={null} inputValue={catalog.search}
       open={open && !disabled} onOpen={() => setOpen(true)} onClose={() => { appendScroll.current = null; setOpen(false); }}
       filterOptions={(options) => options} getOptionLabel={(option) => option.name} getOptionKey={(option) => option.id} isOptionEqualToValue={(option, value) => option.id === value.id}
       disabled={disabled || (catalog.isLoading && !open)} loading={catalog.fetching}
+      disabledItemsFocusable={showStockRestrictions && !blocked}
       getOptionDisabled={(product) => blocked || !eligible(product, assignmentMode)}
       onInputChange={(_, value, reason) => { if (!disabled && !catalog.networkFetching && (reason === "input" || reason === "clear")) catalog.setSearch(value); }}
       onChange={(_, product) => { if (product) choose(product); }}
@@ -129,7 +134,12 @@ export default function PosProductCatalog({ businessId, disabled, assignmentMode
           }}
         />
       )}
-      renderOption={({ key, ...props }, product) => <OptionItem key={key} {...props}><ProductSummary product={product} /></OptionItem>} />
+      renderOption={({ key, ...props }, product) => {
+        const unavailableStock = showStockRestrictions && product.track_stock === true && product.stock === 0 && product.allow_zero_stock_sales !== true;
+        return <OptionItem key={key} {...props} sx={unavailableStock && !blocked ? { "&&[aria-disabled='true']": { opacity: 1 } } : undefined}>
+          <ProductSummary product={product} unavailableStock={unavailableStock} />
+        </OptionItem>;
+      }} />
     {catalog.isError && <Alert severity="error" sx={{ mt: 1 }} action={
       <Button ref={retryButton} disabled={disabled || catalog.fetching} onClick={(event) => {
         const button = event.currentTarget;

@@ -23,6 +23,91 @@ async function testTranslations() {
   return translations;
 }
 
+it("selects DBML and focuses the existing draft, and copies the edited instructions", async () => {
+  const user = userEvent.setup();
+  const write = vi.spyOn(navigator.clipboard, "writeText");
+  const translations = await testTranslations();
+  vi.mocked(readImport).mockReset();
+  const apply = vi.fn();
+  render(<I18nextProvider i18n={translations}><ImportDialog onClose={vi.fn()} onApply={apply} /></I18nextProvider>);
+
+  expect(screen.getByRole("radio", { name: "JSON / DDB" })).toBeChecked();
+  expect(screen.getByRole("radio", { name: formats.source_file })).toBeChecked();
+  await user.click(screen.getByRole("radio", { name: formats.source_text }));
+  const dbml = "Table drafts { id integer [pk] }";
+  fireEvent.change(screen.getByRole("textbox", { name: formats.paste_text }), { target: { value: dbml } });
+  const agent = screen.getByRole("button", { name: formats.agent.paste });
+  agent.focus();
+  await user.keyboard("{Enter}");
+
+  const paste = screen.getByRole("textbox", { name: formats.paste_text });
+  expect(agent).toHaveAttribute("aria-expanded", "true");
+  expect(screen.getByRole("radio", { name: "DBML" })).toBeChecked();
+  expect(screen.getByRole("radio", { name: formats.source_text })).toBeChecked();
+  expect(paste).toHaveValue(dbml);
+  expect(paste).toHaveFocus();
+  const instructions = screen.getByRole<HTMLTextAreaElement>("textbox", { name: formats.agent.instructions });
+  expect(instructions.value).toContain("Ref: tareas.proyecto_id > proyectos.id");
+  const request = "Generate a DBML schema for a neighborhood library.";
+  fireEvent.change(instructions, { target: { value: request } });
+  await user.click(screen.getByRole("button", { name: formats.agent.copy }));
+  expect(write).toHaveBeenCalledExactlyOnceWith(request);
+  expect(await screen.findByText(formats.agent.copied)).toBeVisible();
+  expect(readImport).not.toHaveBeenCalled();
+  expect(apply).not.toHaveBeenCalled();
+
+  await user.click(screen.getByRole("radio", { name: formats.source_file }));
+  expect(screen.queryByRole("button", { name: formats.agent.copy })).not.toBeInTheDocument();
+  await user.click(agent);
+  expect(screen.getByRole("textbox", { name: formats.paste_text })).toHaveValue(dbml);
+  expect(screen.getByRole("textbox", { name: formats.agent.instructions })).toHaveValue(request);
+});
+
+it("leaves the same editable instructions available when clipboard access fails", async () => {
+  const user = userEvent.setup();
+  vi.spyOn(navigator.clipboard, "writeText").mockRejectedValueOnce(new Error("clipboard unavailable"));
+  const translations = await testTranslations();
+  render(<I18nextProvider i18n={translations}><ImportDialog onClose={vi.fn()} onApply={vi.fn()} /></I18nextProvider>);
+
+  await user.click(screen.getByRole("button", { name: formats.agent.paste }));
+  const instructions = screen.getByRole<HTMLTextAreaElement>("textbox", { name: formats.agent.instructions });
+  const original = instructions.value;
+  await user.click(screen.getByRole("button", { name: formats.agent.copy }));
+  expect(await screen.findByText(formats.agent.copy_error)).toBeVisible();
+  expect(instructions).toHaveValue(original);
+  expect(instructions).not.toHaveAttribute("readonly");
+});
+
+it("requires another review when the destination changes after reviewing a guided paste", async () => {
+  const user = userEvent.setup();
+  const translations = await testTranslations();
+  const original = createEmptyDiagram({ id: "first", name: "First destination", database: "generic" });
+  const changed = createEmptyDiagram({ id: "second", name: "Second destination", database: "postgresql" });
+  const source = createEmptyDiagram({ id: "source", name: "Generated schema", database: "generic" });
+  vi.mocked(readImport).mockReset().mockResolvedValue({ ok: true, document: source, warnings: [] });
+  const apply = vi.fn(() => true);
+  const view = (document: typeof original) => (
+    <I18nextProvider i18n={translations}><ImportDialog document={document} onClose={vi.fn()} onApply={apply} /></I18nextProvider>
+  );
+  const { rerender } = render(view(original));
+
+  await user.click(screen.getByRole("button", { name: formats.agent.paste }));
+  const dbml = "Table drafts { id integer [pk] }";
+  fireEvent.change(screen.getByRole("textbox", { name: formats.paste_text }), { target: { value: dbml } });
+  await user.click(screen.getByRole("button", { name: formats.review_import }));
+  await screen.findByRole("button", { name: formats.apply_import });
+  rerender(view(changed));
+
+  expect(screen.getByText(formats.stale)).toBeVisible();
+  expect(screen.getByText(formats.agent.target.replace("{{name}}", changed.name))).toBeVisible();
+  expect(screen.getByRole("textbox", { name: formats.paste_text })).toHaveValue(dbml);
+  expect(screen.queryByRole("button", { name: formats.apply_import })).not.toBeInTheDocument();
+  expect(apply).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: formats.review_import }));
+  await screen.findByRole("button", { name: formats.apply_import });
+  expect(readImport).toHaveBeenLastCalledWith("dbml", { text: dbml }, "postgresql", "postgresql", formats.untitled_import, expect.any(AbortSignal));
+});
+
 it("keeps pasted DBML for correction and requires a review before opening the destination form", async () => {
   const user = userEvent.setup();
   const translations = await testTranslations();

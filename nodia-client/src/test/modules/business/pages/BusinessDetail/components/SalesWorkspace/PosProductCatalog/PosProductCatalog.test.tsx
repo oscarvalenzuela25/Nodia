@@ -4,6 +4,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import PosProductCatalog, { type PosProductCatalogProps } from "../../../../../../../../modules/business/pages/BusinessDetail/components/SalesWorkspace/PosProductCatalog";
+import { applyDemoProductCreate, applyDemoProductUpdate, projectDemoProducts } from "../../../../../../../../modules/business/infrastructure/demoBusinessCatalog";
+import { parseBusinessDemo } from "../../../../../../../../modules/business/infrastructure/demoBusinessState";
+import { DemoSaleContext, type DemoSalePort } from "../../../../../../../../modules/business/infrastructure/demoSalePort";
 import { getProducts } from "../../../../../../../../modules/business/infrastructure/services";
 import type { GetProductsResponse, ProductEntity } from "../../../../../../../../modules/business/infrastructure/types";
 import useAuthStore from "../../../../../../../../store/authStore";
@@ -27,13 +30,16 @@ const deferred = <T,>() => {
   const promise = new Promise<T>((done, fail) => { resolve = done; reject = fail; });
   return { promise, resolve, reject };
 };
-function renderCatalog(overrides: Partial<PosProductCatalogProps> = {}) {
+function renderCatalog(overrides: Partial<PosProductCatalogProps> = {}, demo: DemoSalePort | null = null) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
   clients.add(client);
   const onSelect = vi.fn();
   const props = { businessId: "business-a", disabled: false, onSelect, ...overrides };
-  const result = render(<QueryClientProvider client={client}><PosProductCatalog {...props} /></QueryClientProvider>);
-  return { ...result, client, onSelect, update: (next: Partial<PosProductCatalogProps>) => result.rerender(<QueryClientProvider client={client}><PosProductCatalog {...props} {...next} /></QueryClientProvider>) };
+  const view = (next: Partial<PosProductCatalogProps> = {}) => <QueryClientProvider client={client}>
+    <DemoSaleContext value={demo}><PosProductCatalog {...props} {...next} /></DemoSaleContext>
+  </QueryClientProvider>;
+  const result = render(view());
+  return { ...result, client, onSelect, update: (next: Partial<PosProductCatalogProps>) => result.rerender(view(next)) };
 }
 async function readyInput() {
   const input = screen.getByRole("combobox");
@@ -67,6 +73,46 @@ afterEach(async () => {
 });
 
 describe("POS autocomplete catalogue", () => {
+  it("shows a newly saved demo product with zero stock and enables it when its balance changes", async () => {
+    const businessId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const otherId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const now = "2026-12-29T12:00:00.000Z";
+    const state = parseBusinessDemo(undefined);
+    state.businesses = [businessId, otherId].map(id => ({ id, name: id, is_active: true, translates: [], revision: 1, created_at: now, updated_at: now }));
+    const fields = { name: "Saved demo product", cost_price: 100, cost_price_tax: 119, sale_price: 150 };
+    const saved = applyDemoProductCreate(state, { ...fields, business_id: businessId }, now);
+    applyDemoProductCreate(state, { ...fields, business_id: otherId, name: "Other business product" }, now);
+    applyDemoProductCreate(state, { ...fields, business_id: businessId, name: "Inactive product", is_active: false }, now);
+    const demo: DemoSalePort = {
+      isCurrent: () => true, errorKey: vi.fn(),
+      getProducts: async (params) => projectDemoProducts(state, params),
+      getProduct: vi.fn(), getProductByBarcode: vi.fn(), getSale: vi.fn(),
+      getSaleReceipt: vi.fn(), getSales: vi.fn(), mutateSale: vi.fn(),
+    };
+    const { onSelect, client } = renderCatalog({ businessId }, demo);
+    const input = await readyInput();
+    const user = userEvent.setup();
+    await user.click(input);
+    const option = await screen.findByRole("option", { name: /Saved demo product/ });
+    expect(screen.getAllByRole("option")).toEqual([option]);
+    expect(option).toHaveAttribute("aria-disabled", "true");
+    expect(option).toHaveTextContent(text("catalog_out_of_stock"));
+    await user.keyboard("{ArrowDown}");
+    expect(input).toHaveAttribute("aria-activedescendant", option.id);
+    await user.keyboard("{Enter}");
+    expect(onSelect).not.toHaveBeenCalled();
+
+    const updated = applyDemoProductUpdate(state, businessId, saved.id, { expected_version: 1, stock: 2 }, now);
+    await act(async () => { await client.invalidateQueries({ queryKey: ["demo", "products"] }); });
+    await readyInput();
+    await openPopup(input);
+    const available = screen.getByRole("option", { name: /Saved demo product/ });
+    expect(available).toHaveAttribute("aria-disabled", "false");
+    await user.click(available);
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(updated);
+    expect(fetchProducts).not.toHaveBeenCalled();
+  });
+
   it("does not render catalogue data as cart rows and selects the exact keyboard option once with duplicate names", async () => {
     const first = item("1", { name: "Same product", sale_price: 0, effective_price: "0", image: { id: "image-1", url: "https://storage.example.test/synthetic.png", width: 80, height: 80, mime_type: "image/png", byte_size: 1 } });
     const second = item("2", { name: "Same product" });
