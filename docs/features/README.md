@@ -3,6 +3,7 @@
 | Feature con tickets | Entrada |
 | --- | --- |
 | Negocios · OCR de Productos | [Piloto de QA](businesses/ocr-productos/README.md) |
+| Nodia DB · Intercambio con agentes | [Plan y tickets](nodia-db/intercambio-con-agentes/README.md) |
 
 ## Crear un plan
 

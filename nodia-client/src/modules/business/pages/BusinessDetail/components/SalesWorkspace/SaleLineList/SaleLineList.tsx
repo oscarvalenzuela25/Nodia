@@ -1,5 +1,4 @@
 import { Alert, Box, Button, Tooltip, Typography } from "@mui/material";
-import ImageOutlined from "@mui/icons-material/ImageOutlined";
 import RefreshOutlined from "@mui/icons-material/RefreshOutlined";
 import CloseRounded from "@mui/icons-material/CloseRounded";
 import AddOutlined from "@mui/icons-material/AddOutlined";
@@ -9,7 +8,7 @@ import { Skeleton } from "boneyard-js/react";
 import { useId, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { CartLine } from "../../../../../infrastructure/salesTypes";
-import type { ProductEntity } from "../../../../../infrastructure/types";
+import type { SaleLineImages } from "../../../../../infrastructure/useSaleLineImages";
 import { cartLinePrice, exceedsObservedStock, formatClp, quantityFromInput } from "../../../../../infrastructure/salesPolicies";
 import { formatQuantity, lineSubtotal, quantityThousandths } from "../../../../../infrastructure/saleQuantities";
 import SaleLinePrice from "../SaleLinePrice";
@@ -18,7 +17,7 @@ import { ActionButton, Copy, EmptyHelp, EmptyState, EmptyTitle, Line, LineContro
 
 interface Props {
   lines: CartLine[];
-  images: Record<string, ProductEntity["image"] | null>;
+  images: SaleLineImages;
   disabled: boolean;
   imageLoading: boolean;
   imageError: boolean;
@@ -67,8 +66,9 @@ export default function SaleLineList({ lines, images, disabled, imageLoading, im
             const stockThousandths = quantityThousandths(line.stock_available);
             const currentQuantity = quantityThousandths(line.quantity);
             const subtotal = formatClp(lineSubtotal(cartLinePrice(line), line.quantity), i18n.language);
+            const image = images[line.product_id];
             return <Line key={line.product_id} data-price-editing={editingProductId === line.product_id}>
-            <PictureSlot><Skeleton loading={imageLoading}><Picture variant="rounded" src={images[line.product_id]?.url} alt="" slotProps={{ img: { loading: "lazy" } }}><ImageOutlined /></Picture></Skeleton></PictureSlot>
+            <PictureSlot><Skeleton loading={imageLoading}><Picture variant="rounded" src={image?.url} localPhoto={image?.localPhoto} alt="" slotProps={{ img: { loading: "lazy" } }} /></Skeleton></PictureSlot>
             <Copy>
               <LineIdentity>
                 <ProductDetails>

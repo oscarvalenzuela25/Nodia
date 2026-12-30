@@ -141,6 +141,10 @@ export interface ProductEntity {
   provider?: ProviderEntity | null;
 }
 
+export interface ProductWithLocalPhoto extends ProductEntity {
+  localPhoto?: Blob;
+}
+
 export interface CreateProductPayload {
   business_id: string;
   provider_id?: string | null;
@@ -192,8 +196,8 @@ export interface BulkUpdateProductItemPayload extends Omit<UpdateProductPayload,
   id: string;
 }
 
-export interface GetProductsResponse {
-  data: ProductEntity[];
+export interface GetProductsResponse<Product extends ProductEntity = ProductEntity> {
+  data: Product[];
   meta: PaginationMeta;
 }
 

@@ -666,6 +666,14 @@ careció de solicitudes a la API o a almacenamiento remoto. Las regresiones
 focales cubren límites, revisión obsoleta, fallo de escritura y ámbitos.
 [QA de Negocios](../QA/Negocios.md).
 
+**Catálogo y POS demo, 2026-12-29.** Productos muestra la miniatura en
+tabla y tarjetas y permite ampliar la foto guardada. El selector y el
+carrito del POS usan la misma foto local. La lectura paginada lleva el
+`Blob` de los productos solicitados y cada vista crea y revoca su URL.
+Los cambios confirmados en Productos actualizan los lectores de la demo.
+[Caso NEG-DEMO-05](../QA/Negocios.md#casos) ·
+[Incidente CLIENT-UI-41](../../ERRORES.md#client-ui-41--la-foto-guardada-sólo-aparecía-en-el-editor-demo).
+
 ## 13. QA y preparación de la activación — 2026-11-30
 
 La ronda se realiza sobre los flujos locales implementados de DEMO-01 a
@@ -795,3 +803,14 @@ independientes desde el mismo CV guardado.
 
 [Plan113 §32](113-nodia-cv-implementation-plan.md#32-nombres-y-plantillas-en-cv-guardados--2026-12-09) ·
 [QA de Nodia CV](../QA/nodiaCV.md#casos).
+
+## 16. Visibilidad del catálogo en el POS demo — 2026-12-29
+
+El selector del POS demo lista y busca los productos activos de su negocio
+en IndexedDB. Un producto con control de stock, saldo cero y el permiso de
+venta con saldo cero apagado aparece con un aviso de stock y no se puede
+añadir al carrito. Reponer el saldo o habilitar el permiso permite
+seleccionarlo con las reglas de venta vigentes del [Plan94 §51](94-business-point-of-sale-and-product-refactor.md#51-confirmación-ocr-ventas-con-stock-cero-y-reglas-de-precios--2026-11-29).
+La búsqueda conserva el nombre y alias y se aplica antes de paginar.
+[Caso NEG-DEMO-11](../QA/Negocios.md#casos) ·
+[Incidente CLIENT-UI-40](../../ERRORES.md#client-ui-40--el-pos-demo-ocultaba-el-producto-recién-creado-sin-stock).

@@ -2608,6 +2608,7 @@
     "catalog_price_unavailable": "No selected price",
     "catalog_loading": "Loading products…",
     "catalog_open": "Show products",
+    "catalog_out_of_stock": "Out of stock. Update inventory under Products.",
     "cart_empty_short": "Your cart is empty",
     "checkout_invalid": "Add products and check the total and payment method before confirming.",
     "checkout_invalid_result": "We could not validate the returned sale. Check the result before trying again.",

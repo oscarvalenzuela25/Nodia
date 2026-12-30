@@ -18,6 +18,7 @@ import { canUseDemoMarketData, demoStorageErrorKey, notifyDemoChange } from "../
 import { DemoStorageError } from "../../../demo/demoStorage";
 import { BusinessDemoCatalogContext, type BusinessDemoCatalog } from "./demoBusinessCatalogContext";
 import type { DemoProductImageChange } from "./demoProductImage";
+import type { GetProductsResponse, ProductWithLocalPhoto } from "./types";
 import {
   getBusinesses,
   getBusinessById,
@@ -176,7 +177,7 @@ export const useProducts = (
   const local = useContext(BusinessDemoCatalogContext);
   const normalizedParams = normalizeProductParams(params);
   const localScope = local && params?.q?.business_id_eq === local.businessId;
-  return useQuery({
+  return useQuery<GetProductsResponse<ProductWithLocalPhoto>>({
     queryKey: local ? ["demo", "business-products", local.businessId, normalizedParams] : productKeys.list(normalizedParams),
     queryFn: ({ signal }) => {
       if (!local) return getProducts(normalizedParams);

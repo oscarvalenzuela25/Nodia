@@ -15,7 +15,7 @@ import { isStockQuantity } from "./productStock";
 import { barcodeValue } from "./salesPolicies";
 import type {
   CreateProductPayload, GetProductLogsResponse, GetProductsParams, GetProductsResponse, ProductEntity, ProductLogEntity,
-  ProductPriceUpdateRule, UpdateProductPayload,
+  ProductPriceUpdateRule, ProductWithLocalPhoto, UpdateProductPayload,
 } from "./types";
 
 class DemoCatalogError extends DemoStorageError {
@@ -265,7 +265,12 @@ function matchesProduct(row: ProductEntity, q: NonNullable<GetProductsParams["q"
     (!q.barcode_presence || Boolean(row.barcode?.trim()) === (q.barcode_presence === "present"));
 }
 
-export function projectDemoProducts(state: BusinessDemoState, params: GetProductsParams): GetProductsResponse {
+function withLocalPhoto(state: BusinessDemoState, product: ProductEntity): ProductWithLocalPhoto {
+  const localPhoto = state.productImages?.[product.id]?.blob;
+  return localPhoto ? { ...product, localPhoto } : product;
+}
+
+export function projectDemoProducts(state: BusinessDemoState, params: GetProductsParams): GetProductsResponse<ProductWithLocalPhoto> {
   const { q = {} } = params;
   const businessId = q.business_id_eq;
   if (!businessId) throw new DemoStorageError("invalid");
@@ -278,8 +283,9 @@ export function projectDemoProducts(state: BusinessDemoState, params: GetProduct
   const limit = params.all ? Math.max(1, products.length) : params.limit ?? 10;
   if (!Number.isSafeInteger(page) || page < 1 || !Number.isSafeInteger(limit) ||
     limit < 1 || (!params.all && limit > 100)) throw new DemoStorageError("invalid");
+  const rows = sorted.slice((page - 1) * limit, page * limit);
   return {
-    data: sorted.slice((page - 1) * limit, page * limit),
+    data: params.includes ? rows.map(product => withLocalPhoto(state, product)) : rows,
     meta: { page, limit, total_items: products.length, total_pages: Math.ceil(products.length / limit) },
   };
 }
@@ -309,7 +315,7 @@ export async function getDemoProductHistory(businessId: string, productId: strin
 
 export async function getDemoProduct(businessId: string, id: string, signal?: AbortSignal) {
   const state = await readBusinessDemo(signal);
-  const product = requireProduct(state, businessId, id);
+  const product = withLocalPhoto(state, requireProduct(state, businessId, id));
   const supplier = state.suppliers.find(row => row.id === product.provider_id && row.business_id === businessId);
   return supplier ? { ...product, provider: supplier } : product;
 }
@@ -334,18 +340,18 @@ export async function getDemoProductProviderOptions(businessId: string, selected
 
 export async function getDemoProductByBarcode(businessId: string, value: string, signal?: AbortSignal) {
   const barcode = readFields(z.string().refine(value => !/\p{Cc}/u.test(value) && value.trim() === value && value.length <= 255 && value.length > 0), value);
-  const { data } = await getDemoProducts({ limit: 1, q: { business_id_eq: businessId, barcode_eq: barcode } }, signal);
+  const { data } = await getDemoProducts({ limit: 1, includes: true, q: { business_id_eq: businessId, barcode_eq: barcode } }, signal);
   return data[0] ?? null;
 }
 
-function applyDemoProductImage(state: BusinessDemoState, product: ProductEntity, photo?: DemoProductImageChange): ProductEntity {
+function applyDemoProductImage(state: BusinessDemoState, product: ProductEntity, photo?: DemoProductImageChange): ProductWithLocalPhoto {
   if (photo?.kind === "replace") {
     const images = state.productImages ??= {};
     images[product.id] = photo.image;
   } else if (photo?.kind === "remove" && state.productImages) {
     delete state.productImages[product.id];
   }
-  return product;
+  return withLocalPhoto(state, product);
 }
 
 function assertPhotoContext(sessionVersion: number): void {
@@ -354,7 +360,7 @@ function assertPhotoContext(sessionVersion: number): void {
   }
 }
 
-export async function createDemoProduct(payload: CreateProductPayload, photo?: DemoProductImageChange): Promise<ProductEntity> {
+export async function createDemoProduct(payload: CreateProductPayload, photo?: DemoProductImageChange): Promise<ProductWithLocalPhoto> {
   const sessionVersion = useAuthStore.getState().sessionVersion;
   assertPhotoContext(sessionVersion);
   if (photo?.kind === "replace") await validateDemoProductImage(photo.image);
@@ -362,7 +368,7 @@ export async function createDemoProduct(payload: CreateProductPayload, photo?: D
   return writeBusinessDemo(state => applyDemoProductImage(state, applyDemoProductCreate(state, payload, new Date().toISOString()), photo));
 }
 
-export async function updateDemoProduct(businessId: string, id: string, payload: UpdateProductPayload, photo?: DemoProductImageChange): Promise<ProductEntity> {
+export async function updateDemoProduct(businessId: string, id: string, payload: UpdateProductPayload, photo?: DemoProductImageChange): Promise<ProductWithLocalPhoto> {
   const sessionVersion = useAuthStore.getState().sessionVersion;
   assertPhotoContext(sessionVersion);
   if (photo?.kind === "replace") await validateDemoProductImage(photo.image);

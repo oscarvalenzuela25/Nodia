@@ -4,7 +4,7 @@
   "document_id": "nodia-db.browser-editor",
   "product_id": "nodia-db",
   "kind": "feature",
-  "revision": 39,
+  "revision": 40,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -86,6 +86,11 @@ La [verificación de DB-UI-07](../../../../evidence/nodia-db-editorial-delivery-
 cubre la preparación y descarga de JSON con esquemas densos,
 accesibilidad y reversión local. La vista previa emplea el mismo
 contrato de intercambio y la descarga conserva todos los datos.
+
+El candidato abre el recorrido de portada en un perfil que todavía no lo
+ha visto y que carece de diagramas guardados o carpeta local recordada.
+La persona puede cerrarlo y volver a abrirlo con **Recorrido del editor**.
+[Primera visita](../../../../mvp/120-nodia-db-migration-plan.md#recorrido-en-la-primera-visita--2026-12-29).
 
 La [validación de adopción](../../../../evidence/nodia-db-editorial-adoption-20261223.md)
 documenta el editor en preview de Pages, la lectura con Orca,

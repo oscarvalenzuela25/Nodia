@@ -1,7 +1,8 @@
-import { Avatar, Box, IconButton, Typography } from "@mui/material";
+import { Box, IconButton, Typography } from "@mui/material";
 import type { ElementType } from "react";
 import { alpha, styled } from "@mui/material/styles";
 import { catalogueScrollbars } from "../PosProductCatalog/styles";
+import ProductPhotoAvatar from "../../../../../components/ProductImage/ProductPhotoAvatar";
 
 export const Lines = styled(Box)(({ theme }) => ({
   ...catalogueScrollbars(theme),
@@ -48,7 +49,7 @@ export const Line = styled("li")(({ theme }) => ({
   },
 }));
 export const PictureSlot = styled(Box)({ gridArea: "picture", minWidth: 0 });
-export const Picture = styled(Avatar)(({ theme }) => ({
+export const Picture = styled(ProductPhotoAvatar)(({ theme }) => ({
   width: "100%", height: "auto", aspectRatio: "1",
   borderRadius: theme.shape.borderRadius, backgroundColor: theme.palette.action.hover, color: theme.palette.text.secondary,
   "& img": { objectFit: "contain" },
