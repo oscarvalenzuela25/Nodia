@@ -342,6 +342,11 @@ pagos del POS son registros de prueba de un medio de pago.
 [Plan117 §12](../../../mvp/117-browser-demo-mode-plan.md#12-candidato-demo-05--2026-11-30) ·
 [Modo demo](../general-settings/features/browser-demo-mode.md).
 
+El selector del POS demo muestra los productos activos del negocio tras
+el guardado en IndexedDB. Con control de stock, saldo cero y el permiso
+apagado, el producto aparece con un aviso y su selección está deshabilitada.
+[Plan117 §16](../../../mvp/117-browser-demo-mode-plan.md#16-visibilidad-del-catálogo-en-el-pos-demo--2026-12-29).
+
 ## Cabecera y búsqueda del catálogo — 2026-11-25
 
 En la vista nativa de Productos, un solo buscador encuentra coincidencias

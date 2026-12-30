@@ -21,6 +21,7 @@ import type { DiagramDocument } from "../../library/domain/document";
 import { importByteLimits, isSqlDialect, sqlDialects, type ImportFormat, type ImportProblem, type SqlDialect } from "../application/formatTypes";
 import { readImport } from "../application/readImport";
 import { fitsDiagram, hasContent, planImport, type ImportMode } from "../domain/importPlan";
+import AgentImportInstructions from "./AgentImportInstructions";
 import { FormatWarnings } from "./FormatPreview";
 import { FileDrop, FormatArea, FormatRow, FormatScroll, ReviewCard } from "./formatStyles";
 import { useFormatJob } from "./useFormatJob";
@@ -62,6 +63,8 @@ export default function ImportDialog({ document, onApply, onClose }: ImportDialo
   const { t } = useTranslation(["formats", "library", "editor"]);
   const [format, setFormat] = useState<ImportFormat>("json");
   const [sourceMode, setSourceMode] = useState<SourceMode>("file");
+  const [agentMode, setAgentMode] = useState(false);
+  const [agentDraft, setAgentDraft] = useState<string>();
   const [strategy, setStrategy] = useState<ImportMode>("append");
   const [dialect, setDialect] = useState<SqlDialect>(document && isSqlDialect(document.database) ? document.database : "postgresql");
   const [text, setText] = useState("");
@@ -111,12 +114,26 @@ export default function ImportDialog({ document, onApply, onClose }: ImportDialo
     }
   }, [review, problem, sourceMode]);
 
+  useLayoutEffect(() => {
+    if (agentMode) textInput.current?.focus();
+  }, [agentMode]);
+
   function resetReview() {
     reviewTrigger.current = null;
     job.cancel();
     setReview(undefined);
     setProblem(undefined);
     setWriteError(false);
+  }
+
+  function toggleAgentMode() {
+    if (!agentMode) {
+      resetReview();
+      setDrag(false);
+      setFormat("dbml");
+      setSourceMode("text");
+    }
+    setAgentMode(!agentMode);
   }
 
   function chooseFile(files: FileList | null) {
@@ -200,7 +217,7 @@ export default function ImportDialog({ document, onApply, onClose }: ImportDialo
         }>
         <DialogSection>
           <ChoiceCards name="import-format" legend={t("format")} value={format} layout="compact"
-            onChange={(value) => { resetReview(); setFormat(value); }}
+            onChange={(value) => { resetReview(); setAgentMode(false); setFormat(value); }}
             options={importFormats.map(({ value, label, Icon }) => ({ value, label, icon: <Icon /> }))} />
           {format === "sql" && (
             <EditorialSelectField label={t("source_dialect")} value={dialect} onChange={(event) => {
@@ -212,8 +229,13 @@ export default function ImportDialog({ document, onApply, onClose }: ImportDialo
           )}
         </DialogSection>
         <DialogSection>
+          <Button type="button" variant="outlined" onClick={toggleAgentMode} aria-expanded={agentMode}
+            aria-controls={agentMode ? `${id}-agent` : undefined} startIcon={<ContentPasteOutlined aria-hidden />}
+            sx={{ alignSelf: "flex-start", minHeight: 44 }}>
+            {t("agent.paste")}
+          </Button>
           <ChoiceCards name="import-source" legend={t("input_method")} value={sourceMode}
-            onChange={(value) => { resetReview(); setDrag(false); setSourceMode(value); }}
+            onChange={(value) => { resetReview(); setDrag(false); setAgentMode(false); setSourceMode(value); }}
             options={[
               { value: "file", label: t("source_file"), icon: <FilePresentOutlined /> },
               { value: "text", label: t("source_text"), icon: <ContentPasteOutlined /> },
@@ -261,14 +283,19 @@ export default function ImportDialog({ document, onApply, onClose }: ImportDialo
               <EditorialTextField id={id + "-input"} inputRef={textInput} multiline minRows={5} maxRows={10} dir="ltr"
                 label={t("paste_text")} value={text} error={Boolean(problem)}
                 onChange={(event) => { resetReview(); setText(event.target.value); }}
-                helperText={issue ? <span role="status">{description}{problem?.detail ? " · " + problem.detail : ""}</span> : undefined}
+                helperText={issue ? <span role="status">{description}{problem?.detail ? " · " + problem.detail : ""}</span>
+                  : agentMode ? t("agent.paste_hint") : undefined}
                 slotProps={{ htmlInput: { maxLength: importByteLimits[format], spellCheck: false } }}
                 sx={{ width: "100%", "& textarea": { fontFamily: "ui-monospace, Consolas, Monaco, monospace" } }} />
             )}
           </FormatArea>
+          {agentMode && <AgentImportInstructions id={`${id}-agent`} draft={agentDraft} onChange={setAgentDraft} />}
         </DialogSection>
         {document && (
           <DialogSection>
+            {agentMode && <Typography variant="body2" color="text.secondary">
+              {t("agent.target", { name: document.name })}
+            </Typography>}
             <ChoiceCards name="import-effect" legend={t("import_effect")} value={strategy}
               onChange={(value) => { setWriteError(false); setStrategy(value); }}
               options={[

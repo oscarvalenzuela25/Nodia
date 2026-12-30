@@ -266,6 +266,12 @@ export function createIndexedDbDiagramRepository({
   }
 
   return {
+    hasDocuments() {
+      return run<boolean>(summaries, "readonly", ({ transaction, read, done }) => {
+        read(transaction.objectStore(summaries).count(), (count) => done(count > 0));
+      });
+    },
+
     list() {
       return run<DocumentSummary[]>(summaries, "readonly", ({ transaction, read, done }) => {
         read<DocumentSummary[]>(transaction.objectStore(summaries).getAll(), (values) => {

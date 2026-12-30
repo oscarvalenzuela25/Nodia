@@ -34,6 +34,7 @@ import SharedDiagram from "../../../legacyShare/SharedDiagram";
 import OfflineTools from "../../offline/OfflineTools";
 import { Canvas, CanvasContent, CanvasHeading, CanvasSymbol, PanelActions, WorkspaceActions, WorkspaceFrame } from "./styles";
 import { useWorkspaceDocument } from "./useWorkspaceDocument";
+import { canStartAutomaticTour, markWelcomeTourSeen, useWelcomeTour } from "./useWelcomeTour";
 
 const titles = {
   home: "workspace_title",
@@ -52,7 +53,7 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
   const headerDocument = header?.document;
   const location = useLocation();
   const navigate = useNavigate();
-  const folder = useFolder((value) => value.folder);
+  const { folder, ready: folderReady, error: folderError } = useFolder();
   const [library, setLibrary] = useState<LibraryIntent | null>(null);
   const writeNoticeSlot = useRef<HTMLDivElement>(null);
   const hasInlineWriteFeedback = useCallback(() => {
@@ -62,7 +63,6 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
   const storage = useWorkspaceDocument(kind, library?.kind === "save_copy", hasInlineWriteFeedback);
   const [discard, setDiscard] = useState(false);
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
-  const [tour, setTour] = useState(false);
   const [importing, setImporting] = useState(false);
   const [gridHost, setGridHost] = useState<HTMLDivElement | null>(null);
   const canvasTitleId = useId();
@@ -83,19 +83,22 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
   const showTools = getSurfaceVisibility(search, "toolbar") === "visible";
   const sharing = kind === "home" && search.has("shareId");
   const welcoming = kind === "home" && !sharing;
+  const welcomesTour = welcoming && showTools && !library && !importing;
+  const tour = useWelcomeTour(welcomesTour && showPanels && !headerHidden && Boolean(headerActions) &&
+    folderReady && !folder && !folderError);
   const step = Number(search.get("tour_step"));
   const initialTourStep = Number.isInteger(step) && step >= 1 && step <= 3 ? step : undefined;
 
   function openLibrary(intent: LibraryIntent) {
+    tour.close();
     void storage.flushBeforeLeave({ requestWritePermission: intent.kind === "create" }).then((saved) => {
       if (!saved) return;
-      setTour(false);
       setLibrary(intent);
     });
   }
 
   function openImport() {
-    setTour(false);
+    tour.close();
     setImporting(true);
   }
 
@@ -243,7 +246,7 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
           <Canvas aria-labelledby={canvasTitleId}>
             {welcoming ? (
               <WorkspaceWelcome titleId={canvasTitleId} showTools={showTools} tourButton={tourButton}
-                onCreate={() => openLibrary({ kind: "create" })} onImport={openImport} onTour={() => setTour(true)} />
+                onCreate={() => openLibrary({ kind: "create" })} onImport={openImport} onTour={tour.open} />
             ) : (
               <CanvasContent>
                 <CanvasHeading>
@@ -278,8 +281,9 @@ export default function WorkspacePage({ kind }: WorkspacePageProps) {
             )}
           </Canvas>
         )}
-        {welcoming && tour && showTools && !library && !importing && (
-          <WorkspaceTour surface="welcome" initialStep={initialTourStep} returnFocus={tourButton} onClose={() => setTour(false)} />
+        {welcomesTour && (tour.mode === "automatic" || tour.mode === "manual") && (
+          <WorkspaceTour surface="welcome" initialStep={initialTourStep} returnFocus={tourButton} onClose={tour.close}
+            shouldStart={tour.mode === "automatic" ? canStartAutomaticTour : undefined} onStarted={markWelcomeTourSeen} />
         )}
         {kind === "home" && importing && <DeferredFormatDialog kind="import" onClose={() => setImporting(false)}
           onApply={(document) => {

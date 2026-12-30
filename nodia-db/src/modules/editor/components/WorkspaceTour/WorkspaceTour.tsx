@@ -15,13 +15,17 @@ const targets = {
 interface WorkspaceTourProps {
   surface: keyof typeof targets;
   initialStep?: number;
+  shouldStart?: () => boolean;
+  onStarted?: () => void;
   onClose: () => void;
   returnFocus: RefObject<HTMLButtonElement | null>;
 }
 
-export default function WorkspaceTour({ surface, initialStep = 1, onClose, returnFocus }: WorkspaceTourProps) {
+export default function WorkspaceTour({ surface, initialStep = 1, shouldStart, onStarted, onClose, returnFocus }: WorkspaceTourProps) {
   const { t } = useTranslation("editor");
   const close = useEffectEvent(onClose);
+  const allowed = useEffectEvent(() => shouldStart?.() ?? true);
+  const started = useEffectEvent(() => onStarted?.());
 
   useEffect(() => {
     let mounted = true;
@@ -29,6 +33,10 @@ export default function WorkspaceTour({ surface, initialStep = 1, onClose, retur
 
     void import("driver.js").then(({ driver }) => {
       if (!mounted) return;
+      if (!allowed()) {
+        close();
+        return;
+      }
       const steps: DriveStep[] = [];
       let start = 0;
       for (const [index, target] of targets[surface].entries()) {
@@ -71,6 +79,7 @@ export default function WorkspaceTour({ surface, initialStep = 1, onClose, retur
         },
       });
       tour.drive(Math.min(start, steps.length - 1));
+      if (tour.isActive()) started();
     }).catch(() => {
       if (!mounted) return;
       tour?.destroy();
