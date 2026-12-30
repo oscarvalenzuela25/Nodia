@@ -1,10 +1,23 @@
 import { cvGenerationError } from '../policies/nodia-cv-generation-errors.js';
-import type { CvTechnologyReview } from '../types/nodia-cv-generation.types.js';
+import type { CvTechnologyPlacement, CvTechnologyReview } from '../types/nodia-cv-generation.types.js';
 import { normalizeCvText } from './evidence.js';
-import type { CvTechnologyOption, CvTailoringDraft } from './types.js';
+import type { CvTechnologyDestination, CvTechnologyOption, CvTailoringDraft } from './types.js';
 
 export const CV_MAX_TECHNOLOGIES = 64;
 export const CV_TECHNOLOGY_NAME = /^[\p{L}\p{N}.][\p{L}\p{N} .+#()/&-]{0,79}$/u;
+export const CV_TECHNOLOGY_DESTINATION_ID = /^(?:main_stack|g[1-9][0-9]{0,5})$/u;
+
+export function cvTechnologyDestinations(
+  draft: CvTailoringDraft,
+  includeMainStack: boolean,
+): CvTechnologyDestination[] {
+  if (draft.technologyDestinations) return draft.technologyDestinations;
+  const areas = [...draft.selectedFacts, ...draft.remainingFacts]
+    .filter(({ section, field }) => section === 'skills' && field === 'name')
+    .sort((left, right) => Number(left.groupId.slice(1)) - Number(right.groupId.slice(1)))
+    .map(({ groupId, text }) => ({ id: groupId, name: text }));
+  return includeMainStack ? [{ id: 'main_stack' }, ...areas] : areas;
+}
 
 const offerSuggestions = [
   'TypeScript', 'JavaScript', 'Python', 'Java', 'C#', 'C++', 'Go', 'Rust', 'Ruby',
@@ -132,6 +145,8 @@ export function analyzeCvTechnologies(
 export function prepareCvTechnologyReview(
   options: readonly CvTechnologyOption[],
   selection: CvTechnologyReview,
+  destinations: readonly CvTechnologyDestination[],
+  current?: CvTechnologyReview,
 ): CvTechnologyReview {
   const available = new Map(options.map((item) => [normalizeCvTechnologyName(item.name), item]));
   const additions = new Map<string, CvTechnologyReview['additions'][number]>();
@@ -157,9 +172,31 @@ export function prepareCvTechnologyReview(
     const key = normalizeCvTechnologyName(name);
     const option = available.get(key);
     const addition = additions.get(key);
-    if (included.has(key) || (!option?.in_profile && addition?.status !== 'confirmed'))
+    if (included.has(key) || (!option && addition?.status !== 'confirmed'))
       cvGenerationError('invalid_draft_review', 400);
     included.set(key, option?.name ?? addition?.name ?? name);
   }
-  return { included: [...included.values()], additions: [...additions.values()] };
+  const destinationIds = new Set(destinations.map(({ id }) => id));
+  const previousNames = new Set(current?.included.map(normalizeCvTechnologyName));
+  const previousPlacements = new Set(current?.placements?.map(({ name }) => normalizeCvTechnologyName(name)));
+  const placements = new Map<string, CvTechnologyPlacement>();
+  const requestedPlacements = selection.placements ?? current?.placements?.filter(
+    ({ name }) => included.has(normalizeCvTechnologyName(name)),
+  ) ?? [];
+  for (const { name, destination_id } of requestedPlacements) {
+    const key = normalizeCvTechnologyName(name);
+    const includedName = included.get(key);
+    if (!includedName || placements.has(key) || !destinationIds.has(destination_id))
+      cvGenerationError('invalid_draft_review', 400);
+    placements.set(key, { name: includedName, destination_id });
+  }
+  for (const key of included.keys()) {
+    if ((!previousNames.has(key) || previousPlacements.has(key)) && !placements.has(key))
+      cvGenerationError('invalid_draft_review', 400);
+  }
+  return {
+    included: [...included.values()],
+    additions: [...additions.values()],
+    ...(placements.size ? { placements: [...placements.values()] } : {}),
+  };
 }

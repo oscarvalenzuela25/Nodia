@@ -155,6 +155,7 @@ export class NodiaCvGenerationsUseCase {
         input,
         visible.review,
         visible.technology_options ?? [],
+        visible.technology_destinations ?? [],
       );
       const updated = await this.store.updateReview(
         manager,

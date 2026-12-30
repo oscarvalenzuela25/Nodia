@@ -1072,6 +1072,52 @@ ejecutó inferencias.
   Pasaron las 1.204 pruebas de Negocios y demo, el build y el lint sin los
   fixtures locales de `.tmp`. [Caso NEG-DEMO-05](docs/QA/Negocios.md#casos).
 
+## CLIENT-UI-42 · La revisión de una oferta ocultaba o duplicaba acciones y estados
+
+- **Detectado sobre `4576d16b9`.** En Tecnologías por confirmar, el
+  checkbox de una sugerencia estaba deshabilitado. «Añadir experiencia»
+  abría un modal y «Marcar para estudiar» dejaba la sugerencia fuera del CV.
+  La prueba de selección directa falló con `nodiaCv:invalid_draft_review`.
+  «Confirmar cambios» con evidencia del perfil dejaba «Por confirmar».
+  Con un aporte escrito se mostraban «Con evidencia» y «Confirmada por ti».
+  Al pulsar «Editar con IA» en un CV guardado, el selector aparecía
+  después del editor Markdown y su vista previa.
+- **Causa verificada.** Client habilitaba el checkbox sólo para el perfil
+  o una declaración previa. Server rechazaba un nombre de la lista de la
+  oferta cuando faltaba esa declaración.
+  La revisión guardaba los hechos elegidos, pero carecía de una marca
+  de confirmación por requisito. La fila mostraba siempre el estado del
+  análisis y agregaba un segundo estado si había un aporte escrito.
+  El editor guardado montaba el selector como hermano posterior de todo
+  el editor Markdown.
+- **Corrección.** Guardar en la revisión las tecnologías marcadas de la
+  oferta e incluirlas en Habilidades técnicas. Presentar una sola etiqueta
+  para la evidencia confirmada y conservar la confirmación de hechos
+  vinculados por requisito. Montar el selector de IA bajo la cabecera del
+  CV guardado y devolver el foco al cancelar.
+- **Prueba y prevención.** La regresión del selector falló en la base por
+  el orden del DOM. Edge comprobó la revisión a 390 y 1.440 px con HTTP
+  simulado, teclado y toque. Chromium verificó el selector a 320 px en
+  ES oscuro y 1.440 px en EN claro. Los tests comprueban la confirmación
+  tras el guardado, la selección aplicada y el orden con retorno de foco.
+  La integración HTTP con PostgreSQL comprobó la habilidad en el texto
+  extraído del PDF y la confirmación al archivar y reabrir el borrador.
+  [Casos CV-05 y CV-21](docs/QA/nodiaCV.md#casos).
+
+## CLIENT-UI-43 · El editor de perfil mostraba dos divisores al pasar de sección
+
+- **Detectado en el editor de Nodia CV.** Entre el último ítem de
+  Experiencia laboral y el encabezado de Proyectos se veían dos reglas.
+- **Causa verificada.** `ProfileCollectionEditor` dibujaba el borde
+  inferior de cada ítem, incluido el último. La sección siguiente
+  añadía su propio borde superior.
+- **Corrección.** Mantener la regla entre ítems y usar la cabecera
+  siguiente como separador al cambiar de sección.
+- **Prueba y prevención.** Edge verificó a 320 y 1.440 px que el ítem
+  intermedio conserva un borde inferior de 1 px, el último tiene 0 px
+  y la sección siguiente conserva su borde superior de 1 px.
+  [Caso CV-24](docs/QA/nodiaCV.md#casos).
+
 ## REL-012 · La prueba de LinkedIn asumía un prefijo de API fijo
 
 - **Detectado el 2026-12-18.** La CI de producción V1 en `3f55e6d7f`

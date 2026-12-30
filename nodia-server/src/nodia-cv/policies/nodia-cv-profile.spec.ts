@@ -95,6 +95,11 @@ describe('Nodia CV profile normalization and identity', () => {
     { ...sample, contact: null },
     { ...sample, contact: { whatsapp_enabled: 'true' } },
     { ...sample, contact: { whatsapp_enabled: null } },
+    { ...sample, include_main_stack: 'false' },
+    { ...sample, contact: { include_github_url: null } },
+    { ...sample, contact: { include_portfolio_url: 1 } },
+    { ...sample, experiences: [{ ...sample.experiences[0], include_technologies: 'false' }] },
+    { ...sample, translations: { en: { projects: [{ name: 'Example', include_technologies: null }] } } },
     { ...sample, experiences: [sample.experiences] },
     { ...sample, languages: Array(26).fill({ language: 'Inglés' }) },
     { ...sample, work_references: [{ full_name: 'Referencia' }] },
@@ -243,6 +248,38 @@ describe('Nodia CV profile normalization and identity', () => {
       );
     },
   );
+});
+
+it('stores presentation choices alongside the original profile values per language', async () => {
+  const contact = {
+    github_url: 'https://github.com/cv-example',
+    portfolio_url: 'https://example.test/cv',
+    include_github_url: false,
+    include_portfolio_url: false,
+  };
+  const { profile } = readNodiaCvProfile((await parse({
+    ...sample,
+    include_main_stack: false,
+    main_stack: ['Docker'],
+    contact,
+    experiences: [{ ...sample.experiences[0], include_technologies: false }],
+    translations: { en: {
+      main_stack: ['TypeScript'],
+      projects: [{ name: 'Technical project', technologies: ['Kubernetes'], include_technologies: false }],
+    } },
+  })).profile);
+  const data = withNodiaCvEntryIds(profile.data, undefined, () => experience);
+  expect(data).toMatchObject({
+    include_main_stack: false,
+    main_stack: ['Docker'],
+    contact,
+    experiences: [{ technologies: ['C++', 'C#'], include_technologies: false }],
+  });
+  expect(data.translations?.en).toMatchObject({
+    main_stack: ['TypeScript'],
+    projects: [{ technologies: ['Kubernetes'], include_technologies: false }],
+  });
+  expect(data.translations?.en).not.toHaveProperty('include_main_stack');
 });
 
 it('validates and keeps both language variants by locale when the primary locale changes', async () => {

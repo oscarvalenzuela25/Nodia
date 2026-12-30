@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type Dispatch, type SetStateAction } from "react";
-import { Alert, Box, Button, Checkbox, FormControlLabel, IconButton, Paper, Stack, Tooltip, Typography } from "@mui/material";
+import { Alert, Box, Button, Checkbox, FormControlLabel, IconButton, Paper, Stack, Switch, Tooltip, Typography } from "@mui/material";
 import AddOutlined from "@mui/icons-material/AddOutlined";
 import DeleteOutlined from "@mui/icons-material/DeleteOutlined";
 import ArrowUpwardOutlined from "@mui/icons-material/ArrowUpwardOutlined";
@@ -38,11 +38,25 @@ type ProjectStatusField = { selected?: ProjectStatus; clearEndMonth: () => void;
 const sharedFields = personalFields.filter(item => item.name === "profile_name" || item.name === "full_name");
 const localizedFields = personalFields.filter(item => !sharedFields.includes(item));
 
-function ProfileInputField({ item, name, group, help, control, disabled, autoFocus, language, fullRow, projectStatus, contactPhone }: {
+type ProfileFieldProps = {
   item: ProfileField; name: FieldPath<ProfileForm>; control: FormControl; disabled: boolean; autoFocus?: boolean;
   group: ProfileFieldGroup; help: ProfileHelp; language?: CvContentLanguage; fullRow?: boolean; projectStatus?: ProjectStatusField;
   contactPhone?: LocaleFieldPrefix;
-}) {
+};
+type ProfileFieldInclusion = { checked: boolean; onChange: (checked: boolean) => void; onBlur: () => void };
+
+function ProfileInputField(props: ProfileFieldProps) {
+  const { item, name, control } = props;
+  if (!item.inclusion) return <ProfileFieldControl {...props} />;
+
+  const sibling = name.slice(0, name.lastIndexOf(".") + 1);
+  return <Controller control={control} name={`${sibling}${item.inclusion}` as FieldPath<ProfileForm>} render={({ field }) => (
+    <ProfileFieldControl {...props} inclusion={{ checked: field.value !== false, onChange: field.onChange, onBlur: field.onBlur }} />
+  )} />;
+}
+
+function ProfileFieldControl({ item, name, group, help, control, disabled, autoFocus, language, fullRow, projectStatus,
+  contactPhone, inclusion }: ProfileFieldProps & { inclusion?: ProfileFieldInclusion }) {
   const { t } = useTranslation("nodiaCv", { lng: language });
   const id = useId();
   const helpId = `${id}-help`;
@@ -79,10 +93,11 @@ function ProfileInputField({ item, name, group, help, control, disabled, autoFoc
       <HelpOutlineOutlined sx={{ fontSize: 18 }} />
     </IconButton>
   );
-  const labelAdornment = disabled ? helpButton : (
+  const helpText = t(`field_help.${group}.${item.name}`);
+  const labelHelp = disabled ? helpButton : (
     <Tooltip
       id={`${helpId}-description`}
-      title={t(`field_help.${group}.${item.name}`)}
+      title={inclusion ? `${helpText} ${t("profile_inclusion_help")}` : helpText}
       slotProps={{ tooltip: { lang: language } }}
       open={helpOpen}
       onOpen={() => help.setActive({ id: helpId, activated: false })}
@@ -96,6 +111,15 @@ function ProfileInputField({ item, name, group, help, control, disabled, autoFoc
       {helpButton}
     </Tooltip>
   );
+  const labelAdornment = inclusion ? <>
+    {labelHelp}
+    <Box component="label" sx={{ ml: "auto", flexShrink: 0, display: "flex", alignItems: "center",
+      justifyContent: "flex-end", minWidth: 44, minHeight: { xs: 44, sm: 0 } }}>
+      <Switch size="small" color="success" checked={inclusion.checked} disabled={disabled}
+        onBlur={inclusion.onBlur} onChange={(_, checked) => inclusion.onChange(checked)}
+        slotProps={{ input: { role: "switch", "aria-label": t("profile_include_field", { field: label }), "aria-controls": id } }} />
+    </Box>
+  </> : labelHelp;
   if (contactPhone !== undefined) {
     return <ProfileContactPhone id={id} label={label} labelAdornment={labelAdornment} control={control}
       prefix={contactPhone} disabled={disabled} language={language} />;
@@ -132,7 +156,7 @@ function ProfileInputField({ item, name, group, help, control, disabled, autoFoc
               { value: "finished", label: t("status.finished") }]} />
         ) : (
           <TextInput id={id} name={field.name} label={label} labelAdornment={labelAdornment} value={value} onChange={field.onChange} onBlur={field.onBlur} autoFocus={autoFocus}
-            disabled={disabled} required={item.required} type={type} multiline={multiline} minRows={multiline ? 2 : undefined}
+            disabled={disabled || inclusion?.checked === false} required={item.required} type={type} multiline={multiline} minRows={multiline ? 2 : undefined}
             maxRows={multiline ? 6 : undefined} placeholder={item.kind === "month" ? "YYYY-MM" : item.kind === "year" ? "YYYY" : undefined}
             inputMode={item.kind === "year" ? "numeric" : undefined} error={Boolean(fieldState.error)} helperText={helperText} />
         );
@@ -199,7 +223,8 @@ function ProfileCollectionEditor({ definition, prefix, help, control, disabled, 
         {fields.map((row, index) => (
           <Paper key={row.editorKey} data-cv-editor-row variant="outlined" sx={theme => ({
             p: { xs: 1.5, sm: 2 }, minWidth: 0,
-            ...(theme.editorial && { px: 0, borderWidth: "0 0 1px", borderRadius: 0, bgcolor: "transparent" }),
+            ...(theme.editorial && { px: 0, borderWidth: 0, borderBottomWidth: index < fields.length - 1 ? "1px" : 0,
+              borderRadius: 0, bgcolor: "transparent" }),
           })}>
             <Stack direction="row" sx={{ alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 0.5, mb: 1.5 }}>
               <Typography component="h4" variant="subtitle2">{t(`items.${definition.name}`, { count: index + 1 })}</Typography>

@@ -1,4 +1,4 @@
-import { useRef, useState, type Ref } from "react";
+import { useEffect, useId, useRef, useState, type Ref } from "react";
 import { Alert, Button, Paper, Stack, Typography } from "@mui/material";
 import AutoAwesomeOutlined from "@mui/icons-material/AutoAwesomeOutlined";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -34,6 +34,9 @@ export default function CvSavedEditor({ target, ref, onDenial, onBack }: Props) 
   const cache = useQueryClient();
   const [choice, setChoice] = useState<CvVersionLanguage>(target.language);
   const [editingWithAi, setEditingWithAi] = useState(false);
+  const aiPanelId = useId();
+  const aiTrigger = useRef<HTMLButtonElement>(null);
+  const restoreAiFocus = useRef(false);
   const versionKey = [...scope, "version", target.version.id] as const;
   const detail = useQuery({
     ...readOptions, queryKey: versionKey, enabled: active,
@@ -50,6 +53,19 @@ export default function CvSavedEditor({ target, ref, onDenial, onBack }: Props) 
   });
   useCvHttpNotice(detail.error, onDenial);
   useCvHttpNotice(content.error, onDenial);
+  const busy = detail.isFetching || content.isFetching || editingWithAi;
+
+  useEffect(() => {
+    const trigger = aiTrigger.current;
+    if (busy || !restoreAiFocus.current || !trigger) return;
+    restoreAiFocus.current = false;
+    if (trigger.ownerDocument.activeElement === trigger.ownerDocument.body) trigger.focus();
+  }, [busy]);
+
+  function closeAiEditor() {
+    restoreAiFocus.current = true;
+    setEditingWithAi(false);
+  }
 
   function valid() {
     const auth = useAuthStore.getState();
@@ -93,23 +109,25 @@ export default function CvSavedEditor({ target, ref, onDenial, onBack }: Props) 
     <Stack spacing={2}>
       {version ? <CvMarkdownEditor ref={ref} title={cvVersionLabel(version, t)} languages={languages}
         language={language} markdown={content.data} pendingContent={pendingContent} revision={version.content_revision ?? 1}
-        busy={detail.isFetching || content.isFetching || editingWithAi}
+        busy={busy}
         onSave={save} onLanguage={setChoice} onBack={onBack}
         aiAction={version.kind === "profile" ? undefined : disabled => (
-          <Button variant="outlined" startIcon={<AutoAwesomeOutlined />} sx={action} disabled={disabled}
+          <Button ref={aiTrigger} variant="outlined" startIcon={<AutoAwesomeOutlined />} sx={action} disabled={disabled}
+            aria-expanded={editingWithAi} aria-controls={editingWithAi ? aiPanelId : undefined}
             onClick={() => setEditingWithAi(true)}>{t("ai_edit.open")}</Button>
-        )} /> : pendingContent}
+        )}
+        aiPanel={editingWithAi && <CvSavedAiEdit id={aiPanelId} version={version} language={language} sessionVersion={scope[2]}
+          onUpdated={updated} onClose={closeAiEditor} onDenial={onDenial} />} /> : pendingContent}
       {failure && <Alert severity="error" action={<Button color="inherit" disabled={detail.isFetching || content.isFetching}
         onClick={() => { if (detail.error) void detail.refetch(); else void content.refetch(); }}>
         {t("core:retry")}
       </Button>}>{cvPdfErrorMessage(failure)}</Alert>}
-      {version && editingWithAi && <CvSavedAiEdit version={version} language={language} sessionVersion={scope[2]}
-        onUpdated={updated} onClose={() => setEditingWithAi(false)} onDenial={onDenial} />}
     </Stack>
   );
 }
 
-function CvSavedAiEdit({ version, language, sessionVersion, onUpdated, onClose, onDenial }: {
+function CvSavedAiEdit({ id, version, language, sessionVersion, onUpdated, onClose, onDenial }: {
+  id: string;
   version: CvVersionDetail;
   language: CvVersionLanguage;
   sessionVersion: number;
@@ -118,6 +136,7 @@ function CvSavedAiEdit({ version, language, sessionVersion, onUpdated, onClose, 
   onDenial: () => void;
 }) {
   const { t } = useTranslation("nodiaCv");
+  const heading = useRef<HTMLHeadingElement>(null);
   const [model, setModel] = useState<NodiaAiSelection | null>(null);
   const [candidate, setCandidate] = useState<NodiaAiSelection | null>(null);
   const [dirty, setDirty] = useState(false);
@@ -135,6 +154,8 @@ function CvSavedAiEdit({ version, language, sessionVersion, onUpdated, onClose, 
   const source = connections.find(connection => connection.connection_id === model?.connection_id);
   const ready = Boolean(model && !dirty && source?.is_active && !catalog.isFetching && !catalog.isError &&
     !eligibility.isFetching && eligibility.data?.eligible && sameCvSelection(eligibility.data.selection, model));
+
+  useEffect(() => { heading.current?.focus(); }, []);
 
   async function prepare() {
     if (!ready || lock.current) return;
@@ -157,11 +178,13 @@ function CvSavedAiEdit({ version, language, sessionVersion, onUpdated, onClose, 
   }
 
   return (
-    <Stack component={Paper} variant="outlined" role="region" aria-label={t("ai_edit.open")}
+    <Stack component={Paper} variant="outlined" id={id} role="region" aria-label={t("ai_edit.open")}
       spacing={2} sx={theme => theme.editorial
         ? { pt: 2, minWidth: 0, border: 0, borderTop: 1, borderColor: "divider", borderRadius: 0, bgcolor: "transparent" }
         : { p: { xs: 2, sm: 2.5 }, minWidth: 0 }}>
-      <Typography component="h3" variant="h6">{t("ai_edit.open")}</Typography>
+      <Typography ref={heading} component="h3" variant="h6" tabIndex={-1} sx={{ scrollMarginBlock: "4rem" }}>
+        {t("ai_edit.open")}
+      </Typography>
       <Typography variant="body2" color="text.secondary">{t("version_actions.ai_scope")}</Typography>
       <CvModelSelector connections={connections} selection={model} onSelectionChange={setCandidate}
         onDirtyChange={setDirty} onApply={setModel} eligibility={eligibility.data ?? null}

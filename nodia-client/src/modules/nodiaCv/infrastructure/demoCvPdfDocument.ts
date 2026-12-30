@@ -1,4 +1,5 @@
 import { profileRecordSchema, type ProfileRecord } from "./profileSchema";
+import { cvIncludedContactLinks } from "./profileLocales";
 import type { CvPdfTemplate } from "./pdfVersions";
 
 // Match the profile-only document limits and error messages in nodia-cv-pdf-contract.ts.
@@ -71,6 +72,7 @@ export function composeDemoCvPdf(profile: ProfileRecord, language: CvPdfLanguage
   const source = parsed.data;
   const text = labels[language];
   const { contact } = source;
+  const links = cvIncludedContactLinks(contact);
   const blocks: CvPdfBlock[] = [];
 
   const push = (kind: CvPdfBlock["kind"], value?: string, options: Omit<CvPdfBlock, "kind" | "text"> = {}) => {
@@ -99,26 +101,25 @@ export function composeDemoCvPdf(profile: ProfileRecord, language: CvPdfLanguage
   push("title", source.full_name);
   push("subtitle", joined([source.professional_title, source.second_title], " - "));
   push("contact", joined([contact.location, contact.email, contact.phone]));
-  for (const url of [contact.linkedin_url, contact.github_url, contact.portfolio_url]) {
-    if (url) push("contact", url, { url });
-  }
+  for (const url of links) push("contact", url, { url });
   for (const block of blocks.slice(0, -1)) block.keepWithNext = true;
   if (source.summary) {
     section(text.summary);
     push("body", source.summary);
   }
-  if (source.main_stack.length) {
+  if (source.include_main_stack !== false && source.main_stack.length) {
     section(text.technologies);
     push("body", source.main_stack.join(", "));
   }
   entries(text.experience, source.experiences.map(row => ({
     title: joined([row.position, row.company]), details: [row.location],
     date: period(row.start_month, row.end_month, text, row.status),
-    highlights: row.highlights, technologies: row.technologies,
+    highlights: row.highlights, technologies: row.include_technologies === false ? undefined : row.technologies,
   })));
   entries(text.projects, source.projects.map(row => ({
     title: joined([row.name, row.role]), date: period(row.start_month, row.end_month, text),
-    details: [row.status, row.validation_context], highlights: row.contributions, technologies: row.technologies, url: row.url,
+    details: [row.status, row.validation_context], highlights: row.contributions,
+    technologies: row.include_technologies === false ? undefined : row.technologies, url: row.url,
   })));
   entries(text.skills, source.skill_areas.map(row => ({ title: row.name, details: [row.skills.join(", ")] })));
   entries(text.education, source.education.map(row => ({
@@ -141,6 +142,6 @@ export function composeDemoCvPdf(profile: ProfileRecord, language: CvPdfLanguage
   return {
     language,
     blocks,
-    missing_contact: ![contact.email, contact.phone, contact.linkedin_url, contact.github_url, contact.portfolio_url].some(Boolean),
+    missing_contact: !(contact.email || contact.phone || links.length),
   };
 }

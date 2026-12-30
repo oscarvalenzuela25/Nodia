@@ -2,6 +2,7 @@ import {
   withoutProfileLocaleIds,
   type CvContentLanguage,
   type ProfileForm,
+  type ProfileLocaleRecord,
   type ProfileRecord,
 } from "./profileSchema";
 import { getProjectStatus, projectStatusLabel } from "./projectStatus";
@@ -17,6 +18,14 @@ export function cvProfileLanguages(profile: ProfileLanguages): CvContentLanguage
   const primary = profile.content_language ?? "es";
   const secondary = primary === "es" ? "en" : "es";
   return profile.translations?.[secondary] ? [primary, secondary] : [primary];
+}
+
+export function cvIncludedContactLinks(contact: ProfileLocaleRecord["contact"]): string[] {
+  return [
+    contact.linkedin_url,
+    contact.include_github_url === false ? undefined : contact.github_url,
+    contact.include_portfolio_url === false ? undefined : contact.portfolio_url,
+  ].filter((url): url is string => Boolean(url));
 }
 
 export function cvProfileForLanguage(

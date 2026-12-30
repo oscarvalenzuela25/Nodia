@@ -90,6 +90,67 @@ it("saves the contact with its country code and keeps the WhatsApp choice separa
   }), expect.any(Object));
 });
 
+it("retains optional profile content while excluding it from the CV and lets it be re-enabled", async () => {
+  await i18n.changeLanguage("es");
+  const user = userEvent.setup();
+  const onSave = vi.fn().mockResolvedValue(undefined);
+  render(<ProfileEditor title="Perfil de prueba" values={{
+    ...values,
+    main_stack: ["React"],
+    contact: { github_url: "https://example.invalid/github", portfolio_url: "https://example.invalid/portafolio" },
+    experiences: [
+      { company: "Primer empleo", position: "Diseñadora", highlights: [], technologies: ["Figma"] },
+      { company: "Segundo empleo", position: "Diseñadora", highlights: [], technologies: ["Affinity"] },
+    ],
+    projects: [{ name: "Muestra", contributions: [], technologies: ["Penpot"], include_technologies: false }],
+  }} onClose={vi.fn()} onSave={onSave} />);
+
+  const stack = screen.getByRole("switch", { name: "Incluir Stack principal en el CV" });
+  const stackInput = screen.getByRole("textbox", { name: "Stack principal" });
+  expect(stack).toBeChecked();
+  expect(stackInput).toBeEnabled();
+  stack.focus();
+  await user.keyboard(" ");
+  expect(stackInput).toBeDisabled();
+  expect(stackInput).toHaveValue("React");
+  await user.hover(screen.getByRole("button", { name: "Ayuda sobre Stack principal" }));
+  expect(await screen.findByRole("tooltip")).toHaveTextContent("el contenido queda guardado en el perfil");
+
+  for (const name of ["GitHub", "Portafolio"]) {
+    const toggle = screen.getByRole("switch", { name: `Incluir ${name} en el CV` });
+    expect(toggle).toBeChecked();
+    await user.click(toggle);
+    expect(screen.getByRole("textbox", { name })).toBeDisabled();
+  }
+  const experience = within(screen.getByRole("region", { name: "Experiencia laboral" }));
+  const [firstJob, secondJob] = experience.getAllByRole("switch", { name: "Incluir Tecnologías en el CV" });
+  await user.click(firstJob);
+  expect(firstJob).not.toBeChecked();
+  expect(secondJob).toBeChecked();
+
+  const project = within(screen.getByRole("region", { name: "Proyectos" }));
+  const projectToggle = project.getByRole("switch", { name: "Incluir Tecnologías en el CV" });
+  const projectInput = project.getByRole("textbox", { name: "Tecnologías" });
+  expect(projectInput).toBeDisabled();
+  await user.click(projectToggle);
+  expect(projectInput).toBeEnabled();
+  expect(projectInput).toHaveValue("Penpot");
+
+  await user.click(screen.getByRole("button", { name: "Guardar perfil" }));
+  expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+    include_main_stack: false, main_stack: ["React"],
+    contact: expect.objectContaining({
+      github_url: "https://example.invalid/github", include_github_url: false,
+      portfolio_url: "https://example.invalid/portafolio", include_portfolio_url: false,
+    }),
+    experiences: [
+      expect.objectContaining({ include_technologies: false, technologies: ["Figma"] }),
+      expect.objectContaining({ technologies: ["Affinity"] }),
+    ],
+    projects: [expect.objectContaining({ include_technologies: true, technologies: ["Penpot"] })],
+  }), expect.any(Object));
+});
+
 describe("ProfileEditor field help", () => {
   it("dismisses help with Escape before triggering the profile discard prompt", async () => {
     const user = userEvent.setup();

@@ -34,6 +34,7 @@ export function CvRequirementsList({ analysis, interaction, onReview, reviewDisa
 
   const facts = new Map(analysis.facts.map((fact) => [fact.id, fact.text]));
   const evidence = new Map(analysis.evidence.map((item) => [item.requirement_id, item]));
+  const confirmedRequirements = new Set(analysis.confirmed_requirement_ids);
   return (
     <Stack spacing={1.75} sx={{ minWidth: 0 }}>
       {requirementKinds.map((kind) => {
@@ -49,6 +50,7 @@ export function CvRequirementsList({ analysis, interaction, onReview, reviewDisa
               {requirements.map((requirement) => {
                 const { id, quote } = requirement;
                 const declared = evidence.get(id);
+                const confirmed = Boolean(declared) || confirmedRequirements.has(id);
                 const coverage = interaction?.coverage(requirement) ?? requirement.coverage;
                 const knownFacts = requirement.evidenceIds.map((factId) => facts.get(factId)).filter(Boolean);
                 const detail = <>
@@ -57,9 +59,8 @@ export function CvRequirementsList({ analysis, interaction, onReview, reviewDisa
                     {interaction && <NorthEastOutlined fontSize="small" color="primary" sx={{ flexShrink: 0 }} />}
                   </Box>
                   <Box component="span" sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
-                    <Chip component="span" size="small" color={coverageColor[coverage]}
-                      label={t("requirement_coverage." + coverage)} />
-                    {declared && <Chip component="span" size="small" variant="outlined" label={t("review_declared")} />}
+                    <Chip component="span" size="small" color={confirmed ? "success" : coverageColor[coverage]}
+                      label={t(confirmed ? "review_declared" : "requirement_coverage." + coverage)} />
                   </Box>
                   {knownFacts.length > 0 && (
                     <Typography component="span" variant="caption" color="text.secondary">

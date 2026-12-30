@@ -57,6 +57,7 @@ function readLocale(input: LocaleInput, path = '') {
     second_title,
     summary,
     main_stack,
+    include_main_stack,
     contact,
     experiences,
     projects,
@@ -78,6 +79,7 @@ function readLocale(input: LocaleInput, path = '') {
       second_title,
       summary,
       main_stack: main_stack ?? [],
+      include_main_stack,
       contact: normalizedFields({
         ...contactFields,
         ...(whatsapp_enabled === true ? { whatsapp_enabled } : {}),

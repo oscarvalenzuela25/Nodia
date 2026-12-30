@@ -32,7 +32,8 @@ const url = optionalValue(z.url({ protocol: /^https?$/, message: invalidUrl }).m
   .refine(value => /^https?:\/\//i.test(value) && !/^https?:\/\/[^/?#]*@/i.test(value), invalidUrl));
 const savedContact = z.object({
   location: text(), email: optionalEmail, phone: text(60), whatsapp_enabled: z.boolean().optional(),
-  linkedin_url: url, github_url: url, portfolio_url: url,
+  linkedin_url: url, github_url: url, include_github_url: z.boolean().optional(),
+  portfolio_url: url, include_portfolio_url: z.boolean().optional(),
 });
 const contactDraft = savedContact.extend({
   phone_country: z.custom<CountryCode>(value => typeof value === "string" && isSupportedCountry(value)).optional(),
@@ -73,6 +74,7 @@ function profileLocaleSchema<Lines extends z.ZodType<string[]>, Id extends z.Zod
     ...entry, company: name(), position: name(), location: text(),
     status: experienceStatus,
     start_month: month, end_month: month, highlights: lines, technologies: skills,
+    include_technologies: z.boolean().optional(),
   }).superRefine((value, context) => {
     if (!datesInOrder(value.start_month, value.end_month) || (value.status === "current" && value.end_month)) {
       context.addIssue({ code: "custom", path: ["end_month"], message: invalidDates });
@@ -81,13 +83,14 @@ function profileLocaleSchema<Lines extends z.ZodType<string[]>, Id extends z.Zod
   const projectSchema = z.object({
     ...entry, name: name(), role: text(), status: text(120), validation_context: text(4000),
     start_month: month, end_month: month, contributions: lines, technologies: skills, url,
+    include_technologies: z.boolean().optional(),
   }).refine(value => datesInOrder(value.start_month, value.end_month), { path: ["end_month"], message: invalidDates });
   const educationSchema = z.object({
     ...entry, title: name(200), institution: name(200), start_year: year, end_year: year, details: text(4000),
   }).refine(value => datesInOrder(value.start_year, value.end_year), { path: ["end_year"], message: invalidDates });
   return z.object({
     professional_title: text(), second_title: text(), summary: text(4000),
-    main_stack: skills,
+    main_stack: skills, include_main_stack: z.boolean().optional(),
     contact,
     experiences: collection(experienceSchema),
     projects: collection(projectSchema),

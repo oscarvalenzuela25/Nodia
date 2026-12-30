@@ -81,7 +81,12 @@ export default function ReviewEvidenceDialog({
       const evidence = revision.evidence.filter((item) => item.requirement_id !== requirement.id);
       if (form.detail && form.source)
         evidence.push({ requirement_id: requirement.id, source: form.source, detail: form.detail });
-      await onSave({ revision: revision.revision, included_fact_ids: included, evidence });
+      await onSave({
+        revision: revision.revision,
+        included_fact_ids: included,
+        evidence,
+        ...(chosen.size ? { confirm_requirement_id: requirement.id } : {}),
+      });
       onClose();
     } catch (reason) {
       setError(reason);

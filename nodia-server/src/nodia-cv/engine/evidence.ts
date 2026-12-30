@@ -1,11 +1,24 @@
 import type { NodiaCvProfileDetail } from '../types/nodia-cv-profile.types.js';
 import {
   CV_EVIDENCE_SECTIONS,
+  type CvDraftRequirement,
   type CvEvidenceFact,
   type CvEvidenceSection,
 } from './types.js';
 
 export const REDACTED_CV_DATA = '⟦…⟧';
+
+export function cvConfirmedRequirementIds(
+  requirements: readonly CvDraftRequirement[],
+  includedFacts: ReadonlySet<string>,
+  confirmed: ReadonlySet<string>,
+): string[] {
+  return requirements
+    .filter(({ id, evidenceIds }) =>
+      confirmed.has(id) && evidenceIds.some((factId) => includedFacts.has(factId)),
+    )
+    .map(({ id }) => id);
+}
 
 const contactPatterns = [
   /(?:[\p{L}\p{N}_.+!#$%&'*=/^{}|~-]+)@[\p{L}\p{N}.-]+\.[\p{L}]{2,}/gu,
@@ -150,7 +163,7 @@ export function indexCvEvidence(
     ['professional_title', profile.professional_title],
     ['second_title', profile.second_title],
     ['summary', profile.summary],
-    ['main_stack', profile.main_stack],
+    ['main_stack', profile.include_main_stack === false ? undefined : profile.main_stack],
   ]);
   for (const row of profile.experiences)
     addGroup('experience', [
@@ -161,7 +174,7 @@ export function indexCvEvidence(
       ['start_month', row.start_month],
       ['end_month', row.end_month],
       ['highlights', row.highlights],
-      ['technologies', row.technologies],
+      ['technologies', row.include_technologies === false ? undefined : row.technologies],
     ]);
   for (const row of profile.projects)
     addGroup('project', [
@@ -172,7 +185,7 @@ export function indexCvEvidence(
       ['start_month', row.start_month],
       ['end_month', row.end_month],
       ['contributions', row.contributions],
-      ['technologies', row.technologies],
+      ['technologies', row.include_technologies === false ? undefined : row.technologies],
       ...(!minimize ? [['url', row.url] as const] : []),
     ]);
   for (const row of profile.skill_areas)

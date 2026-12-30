@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeCvTechnologies, prepareCvTechnologyReview } from './technologies.js';
+import { analyzeCvTechnologies, cvTechnologyDestinations, prepareCvTechnologyReview } from './technologies.js';
 import type { CvTailoringDraft } from './types.js';
 
 const draft: CvTailoringDraft = {
@@ -17,6 +17,9 @@ const draft: CvTailoringDraft = {
 };
 
 describe('revisión de tecnologías del CV', () => {
+  const stack = [{ id: 'main_stack' }];
+  const area = [{ id: 'g3', name: 'Infraestructura' }];
+
   it('contrasta el perfil con citas de la oferta y encuentra términos de un stack abierto', () => {
     const offer = 'React y TypeScript.\nDeseable Postgres y Kubernetes.\nStack técnico: Dagger, .NET\n\nTecnologías valoradas\n\n- Temporal y Redis o equivalentes.';
     const result = analyzeCvTechnologies(draft, offer);
@@ -32,7 +35,7 @@ describe('revisión de tecnologías del CV', () => {
     expect(result.some(({ name }) => ['SQL', 'Java', 'equivalentes'].includes(name))).toBe(false);
   });
 
-  it('requiere evidencia de una tecnología nueva y conserva el estudio fuera del contenido', () => {
+  it('requiere evidencia para una tecnología ajena a la lista y conserva los recordatorios históricos', () => {
     const options = analyzeCvTechnologies(draft, '');
     const input = {
       included: ['postgres', 'Docker'],
@@ -40,16 +43,45 @@ describe('revisión de tecnologías del CV', () => {
         { name: 'k8s', status: 'study' as const },
         { name: 'Docker', status: 'confirmed' as const, source: 'Proyecto de pruebas', detail: 'Construí la imagen.' },
       ],
+      placements: [{ name: 'Docker', destination_id: 'main_stack' }],
     };
-    expect(prepareCvTechnologyReview(options, input)).toEqual({
+    const previous = { included: ['PostgreSQL'], additions: [] };
+    expect(prepareCvTechnologyReview(options, input, stack, previous)).toEqual({
       included: ['PostgreSQL', 'Docker'],
       additions: [
         { name: 'Kubernetes', status: 'study' },
         { name: 'Docker', status: 'confirmed', source: 'Proyecto de pruebas', detail: 'Construí la imagen.' },
       ],
+      placements: input.placements,
     });
-    expect(() => prepareCvTechnologyReview(options, { ...input, included: ['k8s'] })).toThrow();
-    expect(() => prepareCvTechnologyReview(options, { included: ['Docker'], additions: [] })).toThrow();
-    expect(() => prepareCvTechnologyReview(options, { included: ['postgres', 'PostgreSQL'], additions: [] })).toThrow();
+    expect(() => prepareCvTechnologyReview(options, {
+      included: ['Redis'], additions: [{ name: 'Redis', status: 'study' }],
+    }, stack)).toThrow();
+    expect(() => prepareCvTechnologyReview(options, { included: ['Docker'], additions: [] }, stack)).toThrow();
+    expect(() => prepareCvTechnologyReview(options, { included: ['postgres', 'PostgreSQL'], additions: [] }, stack, previous)).toThrow();
+  });
+
+  it('exige un destino disponible para cada tecnología nueva y conserva las selecciones previas', () => {
+    const options = analyzeCvTechnologies(draft, 'Stack técnico: Docker');
+    const additions = [{ name: 'Kubernetes', status: 'study' as const }];
+    const checked = { included: ['docker'], additions };
+    const assigned = { ...checked, placements: [{ name: 'docker', destination_id: 'g3' }] };
+    const saved = prepareCvTechnologyReview(options, assigned, area);
+    expect(saved).toEqual({ included: ['Docker'], additions, placements: [{ name: 'Docker', destination_id: 'g3' }] });
+    expect(prepareCvTechnologyReview(options, checked, area, saved)).toEqual(saved);
+    expect(prepareCvTechnologyReview(options, { included: [], additions }, [], saved)).toEqual({ included: [], additions });
+    expect(() => prepareCvTechnologyReview(options, checked, area)).toThrow('nodiaCv:invalid_draft_review');
+    expect(() => prepareCvTechnologyReview(options, assigned, [])).toThrow('nodiaCv:invalid_draft_review');
+    expect(() => prepareCvTechnologyReview(options, { ...checked, placements: [] }, area, saved)).toThrow('nodiaCv:invalid_draft_review');
+  });
+
+  it('ofrece áreas aunque estén fuera del borrador y respeta el stack desactivado', () => {
+    const withArea: CvTailoringDraft = {
+      ...draft,
+      remainingFacts: [{ id: 'e3', groupId: 'g3', section: 'skills', field: 'name', text: 'Infraestructura' }],
+    };
+    expect(cvTechnologyDestinations(withArea, true)).toEqual([...stack, ...area]);
+    expect(cvTechnologyDestinations(withArea, false)).toEqual(area);
+    expect(cvTechnologyDestinations(draft, false)).toEqual([]);
   });
 });

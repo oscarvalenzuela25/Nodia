@@ -265,6 +265,7 @@ async function readyDraft(language, multiPage) {
           : { email: 'cv-lab@example.invalid' },
         experiences,
         ...(!multiPage && {
+          skill_areas: [{ name: 'Infraestructura', skills: [] }],
           certifications: [
             {
               name: includedCertification,
@@ -323,6 +324,7 @@ async function readyDraft(language, multiPage) {
         .filter(
           (fact) =>
             fact.groupId !== omittedCertificationGroup &&
+            fact.section !== 'skills' &&
             !fact.text.startsWith(omittedPublication),
         )
         .map((fact) => fact.id),
@@ -739,10 +741,13 @@ try {
   assert.deepEqual(first, firstReplay);
   const cPlusPlus = es.draft.selectedFacts.find(({ text }) => text === 'C++');
   assert.ok(cPlusPlus);
+  const skillArea = es.draft.remainingFacts.find(({ section, field }) => section === 'skills' && field === 'name');
+  assert.ok(skillArea);
   assert.deepEqual(first.analysis, {
     requirements: es.draft.requirements,
     facts: [cPlusPlus],
     evidence: [],
+    technology_destinations: [{ id: 'main_stack' }, { id: skillArea.groupId, name: skillArea.text }],
   });
   assert.deepEqual(
     await save(bodyFor(esClassic)),
@@ -839,7 +844,14 @@ try {
     );
     assert.deepEqual(restored, [
       { id: first.id, analysis: null },
-      { id: third.id, analysis: third.analysis },
+      {
+        id: third.id,
+        analysis: {
+          facts: third.analysis.facts,
+          evidence: third.analysis.evidence,
+          requirements: third.analysis.requirements,
+        },
+      },
       { id: retainedEn.id, analysis: null },
     ]);
   } finally {
@@ -1020,6 +1032,7 @@ try {
         requirements: [],
         facts: [],
         evidence: [],
+        technology_destinations: [{ id: 'main_stack' }],
       });
       const [row] = await db.query(
         "SELECT snapshot->'evidence' AS evidence FROM nodia_cv_versions WHERE id=$1",
@@ -1061,10 +1074,14 @@ try {
   );
 
   const technologyReview = {
-    included: ['Dagger'],
+    included: ['Dagger', 'Kubernetes'],
     additions: [
       { name: 'Dagger', status: 'confirmed', source: 'Portal de pruebas', detail: 'Configuré un pipeline de pruebas.' },
       { name: 'Flux CD', status: 'study' },
+    ],
+    placements: [
+      { name: 'Dagger', destination_id: 'main_stack' },
+      { name: 'Kubernetes', destination_id: skillArea.groupId },
     ],
   };
   const withTechnologies = await json(request('PUT', '/drafts/' + copy.id, owner, {
@@ -1074,24 +1091,33 @@ try {
     technologies: technologyReview,
   }), 200);
   assert.deepEqual(withTechnologies.review.technologies, technologyReview);
+  const reviewedRequirement = copy.draft.requirements.find(({ quote }) => quote === 'C++');
+  assert.ok(reviewedRequirement);
   const withOrdinaryReview = await json(request('PUT', '/drafts/' + copy.id, owner, {
     revision: withTechnologies.review.revision,
     included_fact_ids: withTechnologies.review.included_fact_ids,
     evidence: withTechnologies.review.evidence,
+    confirm_requirement_id: reviewedRequirement.id,
   }), 200);
   assert.deepEqual(withOrdinaryReview.review.technologies, technologyReview);
+  assert.deepEqual(withOrdinaryReview.review.confirmed_requirement_ids, [reviewedRequirement.id]);
   const technologyArtifact = await prepare(copy.id, 'editorial', withOrdinaryReview.review.revision);
   assert.match(
     technologyArtifact.extracted_text,
     /Habilidades técnicas\s+Dagger/,
   );
+  assert.match(technologyArtifact.extracted_text, /Competencias\s+Infraestructura: Kubernetes/);
+  assert.doesNotMatch(technologyArtifact.extracted_text, /Dagger, Kubernetes/);
   assert.match(technologyArtifact.extracted_text, /Configuré un pipeline de pruebas\./);
   assert.doesNotMatch(technologyArtifact.extracted_text, /Flux CD/);
   const technologyVersion = await save(bodyFor(technologyArtifact));
+  assert.deepEqual(technologyVersion.analysis.confirmed_requirement_ids, [reviewedRequirement.id]);
   const technologyCopy = await json(request(
     'POST', versionPath(technologyVersion) + '/draft-copy', owner, { request_key: randomUUID() },
   ), 200);
   assert.deepEqual(technologyCopy.review.technologies, technologyReview);
+  assert.deepEqual(technologyCopy.technology_destinations, first.analysis.technology_destinations);
+  assert.deepEqual(technologyCopy.review.confirmed_requirement_ids, [reviewedRequirement.id]);
 
   const rollbackTemplates = db.createQueryRunner();
   await rollbackTemplates.connect();
@@ -1506,7 +1532,14 @@ try {
   const syntheticEn = {
     professional_title: 'Software engineer',
     summary: 'I design verifiable web systems.',
-    contact: { email: 'nico@example.invalid', phone: '+1 (202) 555-0111', whatsapp_enabled: true },
+    main_stack: ['SQLite'],
+    experiences: [{ company: 'North Studio', position: 'Platform Engineer', technologies: ['Terraform'] }],
+    projects: [{ name: 'Volunteer Portal', technologies: ['Svelte'] }],
+    contact: {
+      email: 'nico@example.invalid', phone: '+1 (202) 555-0111', whatsapp_enabled: true,
+      github_url: 'https://github.com/visibility-fixture',
+      portfolio_url: 'https://example.invalid/visibility-fixture',
+    },
   };
   const localizedProfile = await json(request('POST', '/profiles', owner, {
     request_key: randomUUID(),
@@ -1569,6 +1602,10 @@ try {
   assert.equal(publicEn.whatsapp_phone, '+12025550111');
   assert.deepEqual(publicEn.available_languages, ['es', 'en']);
   assert.match(publicEn.markdown, /I design verifiable web systems/);
+  const publicVisibilityValues = /SQLite|Terraform|Svelte|visibility-fixture/g;
+  assert.deepEqual(new Set(publicEn.markdown.match(publicVisibilityValues)), new Set([
+    'SQLite', 'Terraform', 'Svelte', 'visibility-fixture',
+  ]));
   assert.doesNotMatch(JSON.stringify(publicEn), /Diseño sistemas|profile_id|snapshot|owner_user_id|whatsapp_enabled/);
   const publicEs = await json(request('GET', publicPath + '?language=es', null), 200);
   assert.equal(Object.hasOwn(publicEs, 'whatsapp_phone'), false);
@@ -1623,12 +1660,22 @@ try {
     revision: localizedProfile.revision,
     profile: {
       ...syntheticEn,
+      include_main_stack: false,
+      contact: { ...syntheticEn.contact, include_github_url: false, include_portfolio_url: false },
+      experiences: localizedProfile.translations.en.experiences.map((entry) => ({ ...entry, include_technologies: false })),
+      projects: localizedProfile.translations.en.projects.map((entry) => ({ ...entry, include_technologies: false })),
       profile_name: syntheticEs.profile_name,
       full_name: syntheticEs.full_name,
       content_language: 'en',
       summary: 'The source profile now has only English.',
     },
   }), 200);
+  assert.equal(monolingual.include_main_stack, false);
+  assert.deepEqual(monolingual.main_stack, syntheticEn.main_stack);
+  assert.equal(monolingual.contact.github_url, syntheticEn.contact.github_url);
+  assert.equal(monolingual.contact.portfolio_url, syntheticEn.contact.portfolio_url);
+  assert.deepEqual(monolingual.experiences[0].technologies, syntheticEn.experiences[0].technologies);
+  assert.deepEqual(monolingual.projects[0].technologies, syntheticEn.projects[0].technologies);
   const syncPath = bilingualPath + '/sync';
   const synced = await json(request('POST', syncPath, owner, { content_revision: changed.content_revision }), 200);
   assert.equal(synced.id, bilingual.id);
@@ -1642,13 +1689,22 @@ try {
   assert.deepEqual(syncedPublic.available_languages, ['en']);
   assert.equal(syncedPublic.whatsapp_phone, '+12025550111');
   assert.match(syncedPublic.markdown, /source profile now has only English/);
+  assert.match(syncedPublic.markdown, /North Studio[\s\S]*Volunteer Portal/);
+  assert.doesNotMatch(JSON.stringify(syncedPublic), publicVisibilityValues);
+  assert.doesNotMatch(synced.extracted_text, publicVisibilityValues);
+  const syncedPublicPdf = await readPdf(publicPath + '/pdf?language=en', synced.sha256, null);
+  const publicPdfContent = await readPdfWithPdfJs(syncedPublicPdf);
+  assert.doesNotMatch(publicPdfContent.text + publicPdfContent.links.join(' '), publicVisibilityValues);
   await json(request('GET', publicPath + '?language=es', null), 404, 'version_language_not_found');
 
   await json(request('PUT', profileUpdatePath, owner, {
     revision: monolingual.revision,
     profile: {
       ...syntheticEn,
-      contact: { ...syntheticEn.contact, whatsapp_enabled: false },
+      include_main_stack: true,
+      contact: { ...syntheticEn.contact, whatsapp_enabled: false, include_github_url: true, include_portfolio_url: true },
+      experiences: monolingual.experiences.map((entry) => ({ ...entry, include_technologies: true })),
+      projects: monolingual.projects.map((entry) => ({ ...entry, include_technologies: true })),
       profile_name: syntheticEs.profile_name,
       full_name: syntheticEs.full_name,
       content_language: 'en',
@@ -1663,6 +1719,9 @@ try {
   assert.match(restoredEs.markdown, /vuelve al mismo enlace/);
   const optedOut = await json(request('GET', publicPath + '?language=en', null), 200);
   assert.match(optedOut.markdown, /555-0111/);
+  assert.deepEqual(new Set(optedOut.markdown.match(publicVisibilityValues)), new Set([
+    'SQLite', 'Terraform', 'Svelte', 'visibility-fixture',
+  ]));
   assert.equal(Object.hasOwn(optedOut, 'whatsapp_phone'), false);
   const off = await json(request('PATCH', publicationPath, owner, {
     published: false, content_revision: syncedAgain.content_revision,
