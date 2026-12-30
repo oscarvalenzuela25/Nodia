@@ -44,6 +44,7 @@ function openDatabase(indexedDB: IDBFactory, name: string, version: number): Pro
 describe("IndexedDB diagram repository", () => {
   it("lists only metadata, orders by date and reads requested addresses in a single snapshot", async () => {
     const { first, second } = openTabs();
+    expect(await second.hasDocuments()).toBe(false);
     const older = document("shared-id");
     const newer = document("shared-id", "template", "2026-12-11T17:27:15.000Z");
     const savedDiagram = await first.save(older, null);
@@ -51,6 +52,7 @@ describe("IndexedDB diagram repository", () => {
     const offset = document("offset", "diagram", "2026-12-12T00:05:00+10:00");
     const savedOffset = await first.save(offset, null);
 
+    expect(await second.hasDocuments()).toBe(true);
     expect(await second.list()).toEqual([
       {
         id: newer.id,

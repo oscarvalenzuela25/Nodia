@@ -3,6 +3,7 @@ import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSaleLineImages } from "../../../../modules/business/infrastructure/useSaleLineImages";
+import { DemoSaleContext, type DemoSalePort } from "../../../../modules/business/infrastructure/demoSalePort";
 import { getProducts } from "../../../../modules/business/infrastructure/services";
 import useAuthStore from "../../../../store/authStore";
 import type { CartLine } from "../../../../modules/business/infrastructure/salesTypes";
@@ -17,9 +18,32 @@ const product = (id: string): ProductEntity => ({ id, business_id: "business-a",
 const page = (data: ProductEntity[]): GetProductsResponse => ({ data, meta: { page: 1, total_items: data.length, total_pages: 1, limit: 100 } });
 const Wrapper = ({ children }: PropsWithChildren) => { const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })); clients.add(client); return <QueryClientProvider client={client}>{children}</QueryClientProvider>; };
 beforeEach(() => { vi.clearAllMocks(); useAuthStore.setState({ user: { id: "actor-a", name: "Synthetic" }, token: "synthetic-session", sessionStatus: "authenticated", expiresAt: Date.now() + 60000 }); });
-afterEach(() => { cleanup(); for (const client of clients) client.clear(); clients.clear(); });
+afterEach(async () => {
+  cleanup();
+  for (const client of clients) {
+    await client.cancelQueries();
+    client.clear();
+  }
+  clients.clear();
+});
 
 describe("selected sale image metadata", () => {
+  it("keeps the selected local photo in memory without using the authenticated catalogue", async () => {
+    const photo = new Blob(["synthetic image"], { type: "image/jpeg" });
+    useAuthStore.getState().logout();
+    const demo: DemoSalePort = {
+      isCurrent: () => true, errorKey: vi.fn(), getProducts: vi.fn(),
+      getProduct: vi.fn(), getProductByBarcode: vi.fn(), getSale: vi.fn(), getSaleReceipt: vi.fn(), getSales: vi.fn(), mutateSale: vi.fn(),
+    };
+    const DemoWrapper = ({ children }: PropsWithChildren) => <Wrapper><DemoSaleContext value={demo}>{children}</DemoSaleContext></Wrapper>;
+    const { result, rerender } = renderHook(({ lines }) => useSaleLineImages("business-a", lines), { wrapper: DemoWrapper, initialProps: { lines: [] as CartLine[] } });
+    act(() => result.current.remember({ ...product("1"), image: undefined, localPhoto: photo }));
+    rerender({ lines: [line("1")] });
+    await waitFor(() => expect(result.current.images["1"]?.localPhoto).toBe(photo));
+    expect(demo.getProducts).not.toHaveBeenCalled();
+    expect(fetchProducts).not.toHaveBeenCalled();
+  });
+
   it("does not query an empty cart and reuses the exact product already read by scan/search without another request", async () => {
     const { result, rerender } = renderHook(({ lines }) => useSaleLineImages("business-a", lines), { wrapper: Wrapper, initialProps: { lines: [] as CartLine[] } });
     expect(fetchProducts).not.toHaveBeenCalled();

@@ -26,6 +26,16 @@
   "change_file": "Cambiar archivo",
   "drop_file": "O arrastra un archivo aquí",
   "paste_text": "Contenido para importar",
+  "agent": {
+    "paste": "Pegar desde un agente",
+    "paste_hint": "Pega el DBML que te devuelva el agente.",
+    "instructions": "Instrucciones para el agente",
+    "copy": "Copiar instrucciones",
+    "copied": "Instrucciones copiadas al portapapeles.",
+    "copy_error": "No se pudieron copiar las instrucciones. Selecciona el texto y cópialo manualmente.",
+    "target": "El diagrama de destino es «{{name}}».",
+    "prompt": "Genera un esquema DBML para [describe aquí qué quieres modelar]. Incluye las tablas, claves primarias, campos obligatorios y referencias entre tablas. Si falta una decisión de cardinalidad, pregúntame. Devuelve sólo DBML válido, sin bloques Markdown.\n\nUsa este esquema como ejemplo de sintaxis.\n\n{{example}}"
+  },
   "stale": "El esquema cambió desde la revisión. Revisa la entrada otra vez para aplicarla.",
   "import_apply_error": "No se pudo aplicar el cambio. Puedes reintentar con el mismo esquema revisado.",
   "import_error": {

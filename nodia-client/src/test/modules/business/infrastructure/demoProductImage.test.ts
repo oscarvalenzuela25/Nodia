@@ -88,4 +88,24 @@ describe("fotos locales de productos", () => {
     expect(state.products[0]).toMatchObject({ version: 1, name: product.name });
     expect(state.productImages?.[saved.id]).toMatchObject({ width: 1, height: 1 });
   });
+
+  it("proyecta la foto vigente para los lectores de catálogo del mismo negocio", async () => {
+    const original = { blob: jpeg(320, 200), width: 320, height: 200 };
+    const replacement = { blob: jpeg(160, 80), width: 160, height: 80 };
+    const saved = await catalog.createDemoProduct({ ...product, barcode: "000123" }, { kind: "replace", image: original });
+    const query = (business: string, includes = true) => ({ includes, q: { business_id_eq: business } });
+
+    const initial = (await catalog.getDemoProducts(query(businessId))).data[0];
+    expect(await initial.localPhoto?.arrayBuffer()).toEqual(await original.blob.arrayBuffer());
+    expect((await catalog.getDemoProducts(query(businessId, false))).data[0].localPhoto).toBeUndefined();
+    expect((await catalog.getDemoProducts(query(otherBusinessId))).data).toEqual([]);
+
+    await catalog.updateDemoProduct(businessId, saved.id, { expected_version: 1 }, { kind: "replace", image: replacement });
+    const scanned = await catalog.getDemoProductByBarcode(businessId, "000123");
+    expect(await scanned?.localPhoto?.arrayBuffer()).toEqual(await replacement.blob.arrayBuffer());
+
+    await catalog.updateDemoProduct(businessId, saved.id, { expected_version: 2 }, { kind: "remove" });
+    expect((await catalog.getDemoProducts(query(businessId))).data[0]).toMatchObject({ id: saved.id, version: 3 });
+    expect((await catalog.getDemoProduct(businessId, saved.id)).localPhoto).toBeUndefined();
+  });
 });

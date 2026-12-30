@@ -85,6 +85,7 @@ Las demás extensiones remotas quedan en el inventario del legado.
 | Función | Ficha | Implementación | Integración NodiaAI | Módulos de destino |
 | --- | --- | --- | --- | --- |
 | Editar y trasladar diagramas, importar y exportar | [Editor y portabilidad](features/browser-editor.md) | Edición, persistencia, traslado y formatos verificados en preview local. | Sin registrar | Ninguno para el editor autónomo |
+| Transferir esquemas preparados por agentes | [Intercambio con agentes](features/agent-schema-handoff.md) | Entrada guiada, guardado y segunda iteración verificados en el candidato local. | Sin registrar | Ninguno para el piloto |
 
 ## Interpretación de solicitudes y restricciones
 

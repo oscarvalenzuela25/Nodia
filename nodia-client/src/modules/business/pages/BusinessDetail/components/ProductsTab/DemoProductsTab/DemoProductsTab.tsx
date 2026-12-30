@@ -11,6 +11,7 @@ import PowerSettingsNewOutlined from "@mui/icons-material/PowerSettingsNewOutlin
 import PriceChangeOutlined from "@mui/icons-material/PriceChangeOutlined";
 import { Skeleton } from "boneyard-js/react";
 import { useTranslation } from "react-i18next";
+import BaseModal from "../../../../../../../components/BaseModal";
 import ConfirmDialog from "../../../../../../../components/ConfirmDialog";
 import Filter from "../../../../../../../components/Filter";
 import ActiveStatusSelect from "../../../../../../../components/Filter/components/ActiveStatusSelect";
@@ -28,18 +29,21 @@ import BusinessPagination from "../../../../../components/BusinessPagination";
 import { productAliasUsesName } from "../../../../../infrastructure/productAliases";
 import { formatStock, parseStockQuantity } from "../../../../../infrastructure/productStock";
 import { formatQuantity } from "../../../../../infrastructure/saleQuantities";
-import type { GetProductsParams, ProductEntity } from "../../../../../infrastructure/types";
+import type { GetProductsParams, ProductEntity, ProductWithLocalPhoto } from "../../../../../infrastructure/types";
 import { useCreateProduct, useProducts, useUpdateProduct } from "../../../../../infrastructure/useServices";
+import { getDemoProductImage } from "../../../../../infrastructure/demoBusinessCatalog";
 import type { DemoProductImageChange } from "../../../../../infrastructure/demoProductImage";
 import PriceRuleEditor from "../components/PriceRuleEditor";
 import ProductModal, { type ProductFormData } from "../components/ProductModal";
 import type { ProductSaveTarget } from "../components/ProductModal/hooks/useDeferredProductSave";
 import ProductSalePrice from "../components/ProductSalePrice";
 import ProductHistoryDrawer from "../components/ProductHistoryDrawer";
+import ProductImageThumbnail from "../components/ProductImageThumbnail";
+import ProductImageDraft from "../components/ProductModal/ProductImageDraft";
 import { ProductCatalog, ProductCatalogHeading, ProductCatalogResults, ProductCatalogTableScroll } from "../catalogStyles";
 import { AppliedCriteria, CatalogFilters } from "./styles";
 
-type Editor = { kind: "create" } | { kind: "edit" | "rule" | "history" | "activity"; product: ProductEntity };
+type Editor = { kind: "create" } | { kind: "edit" | "rule" | "history" | "activity" | "image"; product: ProductEntity };
 type Presence = "present" | "missing" | "all";
 interface Criteria {
   status: ActiveFilterStatus;
@@ -92,7 +96,7 @@ export default function DemoProductsTab({ businessId, invoiceGate }: { businessI
   const createId = useId();
   const { status, code, barcode, stock } = criteria;
   const maximum = parseStockQuantity(stock);
-  const params: GetProductsParams = { page: page + 1, limit, q: {
+  const params: GetProductsParams = { page: page + 1, limit, includes: true, q: {
     business_id_eq: businessId,
     catalog_search: search.trim(),
     ...(status !== "all" && { is_active_eq: status === "active" }),
@@ -186,6 +190,12 @@ export default function DemoProductsTab({ businessId, invoiceGate }: { businessI
     ? formatStock(product, i18n.language) : t("business:stock_tracking.untracked");
   const costs = new Intl.NumberFormat(i18n.language, { style: "currency", currency: "CLP", currencyDisplay: "code" });
   const actionId = (product: ProductEntity) => "demo-product-actions-" + product.id;
+  const thumbnail = (product: ProductWithLocalPhoto) => {
+    if (!product.localPhoto) return "—";
+    const id = `demo-product-image-${product.id}`;
+    return <ProductImageThumbnail id={id} name={product.name} localPhoto={product.localPhoto} disabled={busy}
+      onOpen={() => open({ kind: "image", product }, id)} />;
+  };
   const actions = (product: ProductEntity): MobileCardAction[] => {
     const id = actionId(product);
     const items: MobileCardAction[] = [
@@ -211,7 +221,7 @@ export default function DemoProductsTab({ businessId, invoiceGate }: { businessI
   const Root = editorial ? ProductCatalog : Stack;
   const TableScroll = editorial ? ProductCatalogTableScroll : TableContainer;
   const align = editorial ? "right" : "inherit";
-  const tableColumns: { header: string; align?: typeof align }[] = [
+  const tableColumns: { header: string; align?: typeof align | "center" }[] = [
     { header: t("business:product_name") },
     { header: t("business:product_code_presence") },
     { header: t("business:product_barcode_presence") },
@@ -219,6 +229,7 @@ export default function DemoProductsTab({ businessId, invoiceGate }: { businessI
     { header: t("business:product_sale_price"), align },
     { header: t("business:product_stock"), align },
     { header: t("business:product_status") },
+    { header: t("business:pos.image_column"), align: "center" },
     { header: t("core:actions"), align },
   ];
   const resultLabel = t("business:tab_products");
@@ -285,6 +296,7 @@ export default function DemoProductsTab({ businessId, invoiceGate }: { businessI
                   { key: "stock", label: t("business:product_stock"), value: balance(product) },
                   { key: "code", label: t("business:product_code_presence"), value: product.code ?? "—" },
                   { key: "barcode", label: t("business:product_barcode_presence"), value: product.barcode ?? "—" },
+                  ...(product.localPhoto ? [{ key: "image", label: t("business:pos.image_column"), value: thumbnail(product) }] : []),
                 ]}
                 primaryAction={editorial ? undefined : { key: "edit", label: t("business:pos.edit_product"), onClick: () => open({ kind: "edit", product }, actionId(product)), icon: <EditOutlined /> }}
                 actions={actions(product)}
@@ -309,6 +321,7 @@ export default function DemoProductsTab({ businessId, invoiceGate }: { businessI
                     <TableCell align={align} sx={editorial ? { whiteSpace: "nowrap" } : undefined}>{price(product)}</TableCell>
                     <TableCell align={align}>{balance(product)}</TableCell>
                     <TableCell>{statusFor(product)}</TableCell>
+                    <TableCell align="center">{thumbnail(product)}</TableCell>
                     <TableCell align={align}>{editorial
                       ? <DesktopActions label={t("layout:mobile_cards.actions", { name: name(product) })}
                         id={actionId(product)} actions={actions(product)} disabled={busy} />
@@ -330,6 +343,13 @@ export default function DemoProductsTab({ businessId, invoiceGate }: { businessI
       </ProductCatalogResults>
       {editor?.kind === "history" && editor.product.business_id === businessId && (
         <ProductHistoryDrawer key={editor.product.id} product={editor.product} onClose={close} />
+      )}
+      {editor?.kind === "image" && editor.product.business_id === businessId && (
+        <BaseModal open onClose={close} size="lg" title={t("business:pos.image_preview_title")}
+          actions={<Button variant="outlined" onClick={close}>{t("core:close")}</Button>}>
+          <ProductImageDraft businessId={businessId} productId={editor.product.id} readLocal={getDemoProductImage}
+            variant="viewer" readOnly value={{ kind: "keep" }} onChange={() => undefined} />
+        </BaseModal>
       )}
       {editor?.kind === "activity" && (
         <ConfirmDialog open closeOnEscape autoFocusCancel title={t(editor.product.is_active ? "business:confirm_deactivate_product_title" : "business:confirm_activate_product_title")}

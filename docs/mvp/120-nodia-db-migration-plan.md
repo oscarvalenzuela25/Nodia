@@ -454,6 +454,22 @@ respetan el tema efectivo y el diseño del espacio disponible.
 [QA](../QA/nodiaDB.md) · [Resultados del candidato](../evidence/nodia-db-workspace-20261213.md) ·
 [Configuración de Driver.js](https://driverjs.com/docs/configuration).
 
+### Recorrido en la primera visita — 2026-12-29
+
+El tour se abre automáticamente en la portada visible si el navegador
+todavía no lo ha mostrado y no tiene diagramas guardados ni recuerda una
+carpeta local. La aplicación comprueba la biblioteca sin leer los diagramas.
+La marca local se guarda cuando Driver.js arranca, incluso si la persona
+cierra el primer paso. Si el script falla, la próxima visita puede volver a
+intentarlo. **Recorrido del editor** permite iniciar el tour manualmente.
+Escape devuelve el foco a ese botón.
+
+El inicio automático queda fuera de los enlaces compartidos, los
+documentos, la presentación y las portadas con controles ocultos. Cuando
+no se puede comprobar el historial local, el botón permite abrir el
+recorrido manualmente. El candidato se verificó en Edge a 320 y 1.440 px.
+[Incidente DB-UI-02](../../ERRORES.md#db-ui-02--el-recorrido-de-bienvenida-no-arrancaba-en-la-primera-visita).
+
 ### Cabecera y controles flotantes — 2026-12-13
 
 La cabecera común reúne la marca, el título del diagrama, el motor,

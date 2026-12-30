@@ -22,6 +22,27 @@ Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
   recorre ambos estados y el QA visual los coteja en claro y oscuro.
   [QA de DB](docs/QA/nodiaDB.md#regresión-editorial).
 
+## DB-UI-02 · El recorrido de bienvenida no arrancaba en la primera visita
+
+- **Detectado el 2026-12-29.** Edge, a 390 px y con perfiles limpios,
+  abrió `/` en el dominio canónico y en el candidato local sobre `0d06c929a`.
+  La portada mostró cero paneles de Driver.js. Pulsar **Recorrido del
+  editor** sí abrió el tour en ambos entornos.
+- **Causa verificada.** `WorkspacePage` iniciaba el recorrido cerrado y
+  sólo el botón activaba su montaje. Driver.js funcionaba al invocarlo.
+- **Corrección.** La portada abre el tour cuando puede comprobar que el
+  perfil no lo ha visto y no tiene diagramas guardados ni carpeta local.
+  La marca se guarda cuando arranca Driver.js. El acceso manual sigue
+  disponible y los documentos abiertos usan su recorrido propio.
+- **Prueba y prevención.** Edge verificó la primera apertura a 320 px en
+  ES oscuro y 1.440 px en EN claro, tres pasos, Escape y retorno de foco.
+  Tras recargar, pudo reiniciar el tour por teclado y usar el botón
+  resaltado. Una biblioteca existente, presentación y enlace compartido
+  quedaron fuera del inicio automático. Al bloquear el script de Driver.js,
+  el fallo conservó la primera visita y la recarga recuperó el tour.
+  Pasaron 285 pruebas, tipos, lint, build y `test:build`.
+  [QA de Nodia DB](docs/QA/nodiaDB.md#casos).
+
 ## CLIENT-UI-01 · Las acciones de Notificaciones perdían el foco
 
 - **Detectado en QA local del 2026-12-25, base C5 `2799844d6b3383aaf8f3f28e`.**
@@ -999,6 +1020,57 @@ El importador, los indicadores de Facturas, el carrito y el formulario de
 proveedores cambian de presentación. Se conservan las capacidades y los
 contratos de IA publicados. La validación visual usó datos sintéticos y no
 ejecutó inferencias.
+
+## CLIENT-UI-40 · El POS demo ocultaba el producto recién creado sin stock
+
+- **Detectado el 2026-12-29.** En el candidato local sobre `0d06c929a`,
+  el producto creado desde Productos apareció en su catálogo. Al abrir
+  Punto de venta en el mismo negocio, el selector mostró sólo el producto
+  de control con saldo 2. Buscar el nombre exacto del producto nuevo mostró «No hay
+  productos disponibles para mostrar. Revise el catálogo y su disponibilidad.»
+  Edge reprodujo el resultado a 390 px en ES y 1440 px en EN. Las dos
+  variantes registraron cero solicitudes a la API.
+- **Causa verificada.** El alta conserva los valores iniciales del Plan 94
+  §51, con control de stock, saldo 0 y venta con saldo cero deshabilitada.
+  `usePosCatalog` pasaba `sellable_stock_eq: true` al lector local, que
+  excluía ese registro antes de paginar. La escritura en IndexedDB sí se
+  completaba.
+- **Corrección.** El selector demo muestra los productos activos del
+  negocio y anuncia los agotados que no se pueden añadir. La lectura de
+  cuenta y la validación de stock al preparar y confirmar la venta
+  conservan su contrato.
+- **Prueba y prevención.** La regresión de `PosProductCatalog` falló al
+  buscar la opción antes del cambio y pasó con el lote de 60 pruebas de
+  catálogo, POS y ventas locales. Edge en las dos variantes confirmó el
+  alta, la búsqueda, el aviso al recorrer con teclado y la persistencia
+  tras recargar. En una segunda pestaña se repuso el stock en ES o se
+  habilitó la venta con saldo cero en EN. Ambos cambios habilitaron la
+  opción y permitieron añadir una sola unidad. El otro negocio quedó fuera
+  y no hubo solicitudes API. Los perfiles de prueba se descartaron.
+  El build y la suite completa de Client pasaron con 4.280 pruebas en
+  562 archivos. ESLint pasó al excluir los fixtures locales de `.tmp`.
+  [Caso NEG-DEMO-11](docs/QA/Negocios.md#casos).
+
+## CLIENT-UI-41 · La foto guardada sólo aparecía en el editor demo
+
+- **Detectado el 2026-12-29.** En Edge a 1440 px, un producto de prueba
+  creado con PNG recuperó la imagen al reabrir el editor tras recargar.
+  Su fila en Productos, la opción del POS y la línea del carrito
+  presentaron cero elementos `img`. La traza registró cero solicitudes API.
+- **Causa verificada.** IndexedDB persistía la foto normalizada como
+  `Blob`. El formulario usaba `getDemoProductImage`, pero la lectura
+  paginada omitía la foto y el POS sólo pintaba la URL de una imagen
+  autenticada.
+- **Corrección.** La lectura local entrega el `Blob` de las fotos de la
+  página o selección solicitada. La miniatura, el visor y el POS muestran
+  la foto. Las URLs se revocan al reemplazarlas o desmontar la vista.
+- **Prueba y prevención.** Edge a 390 y 1.440 px comprobó el alta,
+  la reapertura, la ampliación con teclado, el reemplazo por WebP y el
+  rechazo de un archivo inválido. El selector y el carrito mostraron la
+  foto nueva tras guardar en otra pestaña y conservaron el producto tras
+  retirarla. Los perfiles aislados no hicieron peticiones a la API.
+  Pasaron las 1.204 pruebas de Negocios y demo, el build y el lint sin los
+  fixtures locales de `.tmp`. [Caso NEG-DEMO-05](docs/QA/Negocios.md#casos).
 
 ## REL-012 · La prueba de LinkedIn asumía un prefijo de API fijo
 
