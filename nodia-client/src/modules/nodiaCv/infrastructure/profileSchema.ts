@@ -141,7 +141,16 @@ const profileRecordData = profileSchema(linesSchema, z.uuidv4(), savedContact);
 export const profileRecordSchema = z.intersection(profileRecordData, z.object({
   id: z.uuidv4(), revision: z.int().positive(), schema_version: z.literal(1),
   created_at: z.string(), updated_at: z.string(),
-}));
+  translated_include_main_stack: z.boolean().optional(),
+})).transform(({ translated_include_main_stack, ...profile }) => {
+  const language = profile.content_language === "en" ? "es" : "en";
+  const translation = profile.translations?.[language];
+  if (translated_include_main_stack === undefined || !translation) return profile;
+
+  return { ...profile, translations: {
+    ...profile.translations, [language]: { ...translation, include_main_stack: translated_include_main_stack },
+  } };
+});
 
 export const profileSummarySchema = z.object({
   id: z.uuidv4(), revision: z.int().positive(), profile_name: name(120), full_name: name(),

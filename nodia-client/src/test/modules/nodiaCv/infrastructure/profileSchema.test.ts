@@ -63,6 +63,29 @@ describe("CV profile form and transport", () => {
     expect(copy).not.toHaveProperty("revision");
   });
 
+  it.each([
+    ["es", "en", false],
+    ["en", "es", true],
+  ] as const)("reads translated stack visibility for a profile whose primary language is %s", (primary, secondary, visible) => {
+    const { profile_name, full_name, ...locale } = data;
+    const response = {
+      ...recordData, profile_name, full_name, content_language: primary,
+      include_main_stack: !visible, translations: { [secondary]: locale },
+    };
+    const record = profileRecordSchema.parse({ ...response, translated_include_main_stack: visible });
+    const form = profileEditorSchema.parse(profileEditorValues(record));
+
+    expect(record).not.toHaveProperty("translated_include_main_stack");
+    expect(form.include_main_stack).toBe(!visible);
+    expect(form.translations?.[secondary]).toMatchObject({ include_main_stack: visible, main_stack: locale.main_stack });
+
+    const localRecord = profileRecordSchema.parse({
+      ...response, translations: { [secondary]: { ...locale, include_main_stack: visible } },
+    });
+    expect(localRecord.translations?.[secondary]?.include_main_stack).toBe(visible);
+    expect(profileRecordSchema.parse(response).translations?.[secondary]?.include_main_stack).toBeUndefined();
+  });
+
   it("keeps references optional for historical profiles and normalizes a formatted phone", () => {
     const { work_references: references, ...historical } = recordData;
     const record = profileRecordSchema.parse(historical);

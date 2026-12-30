@@ -190,9 +190,14 @@ export function prepareCvTechnologyReview(
       cvGenerationError('invalid_draft_review', 400);
     placements.set(key, { name: includedName, destination_id });
   }
-  for (const key of included.keys()) {
-    if ((!previousNames.has(key) || previousPlacements.has(key)) && !placements.has(key))
+  for (const [key, name] of included) {
+    if (placements.has(key) || (previousNames.has(key) && !previousPlacements.has(key))) continue;
+    // The previous Client sends no placements even for profile or confirmed technologies.
+    const legacyStack = selection.placements === undefined && !previousPlacements.has(key) &&
+      destinationIds.has('main_stack') && (available.get(key)?.in_profile || additions.get(key)?.status === 'confirmed');
+    if (!legacyStack)
       cvGenerationError('invalid_draft_review', 400);
+    placements.set(key, { name, destination_id: 'main_stack' });
   }
   return {
     included: [...included.values()],

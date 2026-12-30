@@ -84,4 +84,21 @@ describe('revisión de tecnologías del CV', () => {
     expect(cvTechnologyDestinations(withArea, false)).toEqual(area);
     expect(cvTechnologyDestinations(draft, false)).toEqual([]);
   });
+
+  it('acepta cambios del cliente anterior sólo con el respaldo requerido y el stack activo', () => {
+    const options = analyzeCvTechnologies(draft, 'Stack técnico: Docker');
+    const legacy = {
+      included: ['PostgreSQL', 'Docker'],
+      additions: [{ name: 'Docker', status: 'confirmed' as const, source: 'Proyecto', detail: 'Preparé imágenes.' }],
+    };
+    expect(prepareCvTechnologyReview(options, legacy, stack)).toEqual({
+      ...legacy,
+      placements: [
+        { name: 'PostgreSQL', destination_id: 'main_stack' },
+        { name: 'Docker', destination_id: 'main_stack' },
+      ],
+    });
+    expect(() => prepareCvTechnologyReview(options, legacy, area)).toThrow('nodiaCv:invalid_draft_review');
+    expect(() => prepareCvTechnologyReview(options, { ...legacy, placements: [] }, stack)).toThrow('nodiaCv:invalid_draft_review');
+  });
 });

@@ -421,12 +421,14 @@ try {
     profile: {
       ...clonePrimary,
       content_language: 'es',
-      translations: { en: { professional_title: 'Software engineer', experiences: [{
+      translations: { en: { professional_title: 'Software engineer', include_main_stack: false, experiences: [{
         ...profile.experiences[0], company: 'Example team', position: 'Engineering',
       }] } },
     },
   }), 200);
   const englishJob = bilingual.translations.en.experiences[0];
+  assert.equal(bilingual.translated_include_main_stack, false);
+  assert.ok(!('include_main_stack' in bilingual.translations.en));
   assert.notEqual(englishJob.id, clone.experiences[0].id);
   assert.equal(bilingual.experiences[0].position, clone.experiences[0].position);
   assert.deepEqual(expectStatus(await request('GET', clonePath, role.owner), 200), bilingual);
@@ -434,6 +436,7 @@ try {
     revision: bilingual.revision, profile: { ...clonePrimary, summary: 'Resumen independiente' },
   }), 200);
   assert.deepEqual(legacyEdit.translations, bilingual.translations);
+  assert.equal(legacyEdit.translated_include_main_stack, false);
   const englishOnly = expectStatus(await request('PUT', clonePath, role.owner, {
     revision: legacyEdit.revision,
     profile: {
@@ -445,6 +448,8 @@ try {
     },
   }), 200);
   assert.equal(englishOnly.content_language, 'en');
+  assert.equal(englishOnly.include_main_stack, false);
+  assert.ok(!('translated_include_main_stack' in englishOnly));
   assert.equal(englishOnly.experiences[0].id, englishJob.id);
   assert.ok(!('translations' in englishOnly) && !('summary' in englishOnly));
   assert.deepEqual(expectStatus(await request('GET', clonePath, role.owner), 200), englishOnly);

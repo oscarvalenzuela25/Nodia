@@ -204,6 +204,19 @@ function assignIds<T extends { id?: string }>(
   });
 }
 
+function withTechnologyEntryIds<T extends { id?: string; include_technologies?: boolean }>(
+  rows: readonly T[],
+  previousRows: readonly { id: string; include_technologies?: boolean }[],
+  field: string,
+  newId: () => string,
+) {
+  const inclusion = new Map(previousRows.map((row) => [row.id, row.include_technologies]));
+  return assignIds(rows, previousRows, field, newId).map((entry) => normalizedFields({
+    ...entry,
+    include_technologies: entry.include_technologies ?? inclusion.get(entry.id),
+  }));
+}
+
 function withLocaleEntryIds(
   data: NormalizedLocale,
   previous: NodiaCvProfileLocale | undefined,
@@ -211,15 +224,22 @@ function withLocaleEntryIds(
   path = '',
 ): NodiaCvProfileLocale {
   const { work_references, ...profile } = data;
+  const includeMainStack = profile.include_main_stack ?? previous?.include_main_stack;
   return {
     ...profile,
-    experiences: assignIds(
+    ...(includeMainStack === undefined ? {} : { include_main_stack: includeMainStack }),
+    contact: normalizedFields({
+      ...profile.contact,
+      include_github_url: profile.contact.include_github_url ?? previous?.contact.include_github_url,
+      include_portfolio_url: profile.contact.include_portfolio_url ?? previous?.contact.include_portfolio_url,
+    }),
+    experiences: withTechnologyEntryIds(
       data.experiences,
       previous?.experiences ?? [],
       `${path}experiences`,
       newId,
     ),
-    projects: assignIds(
+    projects: withTechnologyEntryIds(
       data.projects,
       previous?.projects ?? [],
       `${path}projects`,

@@ -282,6 +282,40 @@ it('stores presentation choices alongside the original profile values per langua
   expect(data.translations?.en).not.toHaveProperty('include_main_stack');
 });
 
+it('keeps saved inclusion choices when an older client edits the profile', async () => {
+  const previous = withNodiaCvEntryIds(readNodiaCvProfile((await parse({
+    ...sample, include_main_stack: false,
+    contact: { include_github_url: false, include_portfolio_url: false },
+    experiences: [{ ...sample.experiences[0], include_technologies: false }],
+    translations: { en: { include_main_stack: false, projects: [{ name: 'Project', include_technologies: false }] } },
+  })).profile).profile.data, undefined, () => experience);
+  const legacy = await parse({
+    ...sample, summary: 'Actualización desde una pestaña anterior',
+    contact: { location: 'Chile' },
+    experiences: [{ ...sample.experiences[0], id: previous.experiences[0].id }],
+    translations: { en: { summary: 'New summary', projects: [{ name: 'Project', id: previous.translations?.en?.projects[0].id }] } },
+  });
+  const updated = withNodiaCvEntryIds(readNodiaCvProfile(legacy.profile).profile.data, previous);
+  expect(updated).toMatchObject({
+    include_main_stack: false,
+    summary: 'Actualización desde una pestaña anterior',
+    contact: { location: 'Chile', include_github_url: false, include_portfolio_url: false },
+    experiences: [{ include_technologies: false }],
+    translations: { en: { include_main_stack: false, projects: [{ include_technologies: false }] } },
+  });
+  const explicitlyEnabled = await parse({
+    ...legacy.profile, include_main_stack: true,
+    contact: { ...legacy.profile.contact, include_github_url: true },
+    experiences: [{ ...legacy.profile.experiences?.[0], include_technologies: true }],
+  });
+  const reenabled = withNodiaCvEntryIds(readNodiaCvProfile(explicitlyEnabled.profile).profile.data, updated);
+  expect(reenabled).toMatchObject({
+    include_main_stack: true,
+    contact: { include_github_url: true, include_portfolio_url: false },
+    experiences: [{ include_technologies: true }],
+  });
+});
+
 it('validates and keeps both language variants by locale when the primary locale changes', async () => {
   const valid = await parse({
     ...sample,

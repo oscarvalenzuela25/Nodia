@@ -133,7 +133,7 @@ export default function CvTechnologies({ view, disabled, onSave, onReload }: Pro
         revision: changes.revision,
         included_fact_ids: review.included_fact_ids,
         evidence: review.evidence,
-        technologies: changes.values,
+        technologies: { ...changes.values, placements: changes.values.placements ?? [] },
       });
       setChanges(null);
     } catch (error) {

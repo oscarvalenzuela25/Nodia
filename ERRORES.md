@@ -1118,6 +1118,27 @@ ejecutó inferencias.
   y la sección siguiente conserva su borde superior de 1 px.
   [Caso CV-24](docs/QA/nodiaCV.md#casos).
 
+## REL-024 · El recambio de Nodia CV podía perder preferencias del perfil
+
+- **Detectado al simular la promoción sobre `f7815e090`.** La petición
+  de tecnologías del Client desplegado falló con `nodiaCv:invalid_draft_review`.
+  Su actualización de perfil omitió los interruptores que debían seguir
+  en `false`. El análisis del contrato detectó además que el esquema
+  estricto de idiomas del Client anterior rechaza campos nuevos en una traducción.
+- **Causa verificada.** El Client anterior omite `placements` al aplicar
+  tecnologías y descarta los campos desconocidos del perfil. Server
+  exigía un destino nuevo y reemplazaba los valores de visibilidad omitidos.
+- **Corrección.** Conservar los interruptores omitidos por idioma e ID del
+  ítem. La respuesta HTTP expone la visibilidad del stack traducido en
+  `translated_include_main_stack` para que el esquema de idioma anterior
+  mantenga su forma. El cliente actual rehidrata ese dato y envía los
+  destinos explícitamente. El payload anterior conserva su selección en
+  un stack activo cuando el nombre ya figura en perfil o aporta evidencia.
+- **Prevención.** Cubrir conjuntamente el Client desplegado y el candidato
+  al preparar actualizaciones de formato. Las regresiones verifican la
+  preservación de los interruptores, la respuesta de idiomas y la validación
+  de destinos con ambos formatos.
+
 ## REL-012 · La prueba de LinkedIn asumía un prefijo de API fijo
 
 - **Detectado el 2026-12-18.** La CI de producción V1 en `3f55e6d7f`

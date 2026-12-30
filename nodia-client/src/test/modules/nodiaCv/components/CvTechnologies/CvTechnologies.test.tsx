@@ -89,7 +89,7 @@ describe("Technology destinations", () => {
     expect(react).not.toBeChecked();
     await user.click(screen.getByRole("button", { name: technologyText("save") }));
     expect(onSave).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
-      technologies: { included: [], additions: [] },
+      technologies: { included: [], additions: [], placements: [] },
     }));
   });
 
