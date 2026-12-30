@@ -54,7 +54,7 @@
     "sileo": "^0.1.6",
     "temporal-polyfill": "^1.0.9",
     "zod": "^4.6.7",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.1"
   },
   "devDependencies": {
     "@babel/core": "^8.1.8",
