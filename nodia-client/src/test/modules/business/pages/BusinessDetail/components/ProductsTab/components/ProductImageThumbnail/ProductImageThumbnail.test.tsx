@@ -9,6 +9,32 @@ const image = { url: "https://example.test/synthetic-product.jpg" };
 const label = () => i18n.t("business:pos.image_preview_product", { name });
 
 describe("ProductImageThumbnail", () => {
+  it("renders a local Blob and revokes its URLs after replacement and removal", () => {
+    const original = new Blob(["original test bytes"], { type: "image/jpeg" });
+    const replacement = new Blob(["replacement test bytes"], { type: "image/jpeg" });
+    const createObjectURL = vi.fn().mockReturnValueOnce("blob:original").mockReturnValueOnce("blob:replacement");
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal("URL", class extends URL {
+      static createObjectURL = createObjectURL;
+      static revokeObjectURL = revokeObjectURL;
+    });
+    const view = (localPhoto?: Blob) => <ProductImageThumbnail name={name} localPhoto={localPhoto} disabled={false} onOpen={vi.fn()} />;
+    const { rerender, unmount } = render(view(original));
+    try {
+      expect(screen.getByAltText("")).toHaveAttribute("src", "blob:original");
+      rerender(view(replacement));
+      expect(screen.getByAltText("")).toHaveAttribute("src", "blob:replacement");
+      expect(createObjectURL.mock.calls).toEqual([[original], [replacement]]);
+      expect(revokeObjectURL).toHaveBeenCalledExactlyOnceWith("blob:original");
+      rerender(view());
+      expect(screen.queryByAltText("")).not.toBeInTheDocument();
+      expect(revokeObjectURL.mock.calls).toEqual([["blob:original"], ["blob:replacement"]]);
+    } finally {
+      unmount();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("opens the existing viewer callback with a 50px thumbnail through native keyboard activation", async () => {
     const onOpen = vi.fn();
     render(<ProductImageThumbnail name={name} image={image} disabled={false} onOpen={onOpen} />);

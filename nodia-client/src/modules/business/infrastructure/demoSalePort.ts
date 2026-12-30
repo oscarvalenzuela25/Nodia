@@ -3,14 +3,14 @@ import { sileo } from "sileo";
 import { notifyHttpError } from "../../../config/httpFeedback";
 import i18n from "../../../translate";
 import type { Sale, SaleMutation, SaleReceipt, SalesParams, SalesResponse } from "./salesTypes";
-import type { GetProductsParams, GetProductsResponse, ProductEntity } from "./types";
+import type { GetProductsParams, GetProductsResponse, ProductWithLocalPhoto } from "./types";
 
 export interface DemoSalePort {
   isCurrent: () => boolean;
   errorKey: (error: unknown) => string | undefined;
-  getProducts: (params: GetProductsParams, signal?: AbortSignal) => Promise<GetProductsResponse>;
-  getProduct: (businessId: string, id: string, signal?: AbortSignal) => Promise<ProductEntity>;
-  getProductByBarcode: (businessId: string, barcode: string) => Promise<ProductEntity | null>;
+  getProducts: (params: GetProductsParams, signal?: AbortSignal) => Promise<GetProductsResponse<ProductWithLocalPhoto>>;
+  getProduct: (businessId: string, id: string, signal?: AbortSignal) => Promise<ProductWithLocalPhoto>;
+  getProductByBarcode: (businessId: string, barcode: string) => Promise<ProductWithLocalPhoto | null>;
   getSale: (businessId: string, id: string, signal?: AbortSignal) => Promise<Sale>;
   getSales: (businessId: string, params: SalesParams, signal?: AbortSignal) => Promise<SalesResponse>;
   getSaleReceipt: (businessId: string, key: string) => Promise<SaleReceipt>;

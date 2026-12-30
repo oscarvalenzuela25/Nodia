@@ -1,6 +1,7 @@
-import { Avatar, Box, ButtonBase, Typography } from "@mui/material";
+import { Box, ButtonBase, Typography } from "@mui/material";
 import { alpha, styled, type Theme } from "@mui/material/styles";
 import { clientEditorialTypography } from "../../../../../../../theme/editorialTypography";
+import ProductPhotoAvatar from "../../../../../components/ProductImage/ProductPhotoAvatar";
 
 export const catalogueScrollbars = (theme: Theme) => {
   const ink = theme.palette.mode === "dark" ? "#ffffff" : "#000000";
@@ -47,7 +48,7 @@ export const ProductContent = styled(Box)(({ theme }) => ({
     },
   }),
 }));
-export const ProductPicture = styled(Avatar)(({ theme }) => ({
+export const ProductPicture = styled(ProductPhotoAvatar)(({ theme }) => ({
   width: "100%",
   height: "auto",
   aspectRatio: "1 / 1",
