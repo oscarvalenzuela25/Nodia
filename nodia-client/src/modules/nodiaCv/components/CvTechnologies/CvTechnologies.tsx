@@ -1,8 +1,9 @@
-import { useId, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Alert, Button, Checkbox, FormControlLabel, Stack, Typography } from "@mui/material";
 import AddRounded from "@mui/icons-material/AddRounded";
 import { useTranslation } from "react-i18next";
 import BaseModal from "../../../../components/BaseModal";
+import SelectSingleInput from "../../../../components/inputs/SelectSingleInput";
 import TextInput from "../../../../components/inputs/TextInput";
 import { getHttpErrorMessage } from "../../../../config/httpFeedback";
 import {
@@ -10,11 +11,10 @@ import {
   type CvGeneration,
   type CvReviewSave,
   type CvTechnologyAddition,
-  type CvTechnologyOption,
   type CvTechnologyReview,
 } from "../../infrastructure/generationSchema";
 import { cvHttpStatus, type CvReviewTarget } from "../../infrastructure/useCvGenerationWorkflow";
-import { technologyGroup, initialCvTechnologies, rebaseCvTechnologies, technologyRows } from "./technologySelection";
+import { chooseCvTechnology, technologyGroup, initialCvTechnologies, rebaseCvTechnologies, technologyRows } from "./technologySelection";
 import { technologyAction, technologyRow } from "./styles";
 
 type Props = {
@@ -23,13 +23,16 @@ type Props = {
   onSave: (input: CvReviewSave) => Promise<void>;
   onReload: () => Promise<CvGeneration["review"]>;
 };
-type Editor = { fixedName?: string; name: string; source: string; detail: string };
+type Editor =
+  | { kind: "destination"; name: string; destinationId: string | null }
+  | { kind: "evidence"; fixedName?: string; name: string; source: string; detail: string; destinationId: string | null };
 const groups = ["matched", "other", "missing"] as const;
 const maximum = 64;
 
 export default function CvTechnologies({ view, disabled, onSave, onReload }: Props) {
   const { t } = useTranslation("nodiaCv");
   const formId = useId();
+  const destinationInputId = useId();
   const saving = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
   const [changes, setChanges] = useState<{ revision: number; baseline: CvTechnologyReview; values: CvTechnologyReview } | null>(null);
@@ -37,12 +40,26 @@ export default function CvTechnologies({ view, disabled, onSave, onReload }: Pro
   const [editorError, setEditorError] = useState<"invalid" | "duplicate" | "maximum" | null>(null);
   const [saveError, setSaveError] = useState<unknown>(null);
   const [atLimit, setAtLimit] = useState(false);
+  const editorKind = editor?.kind;
+  useEffect(() => {
+    if (editorKind !== "destination") return;
+    const frame = requestAnimationFrame(() => document.getElementById(destinationInputId)?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [editorKind, destinationInputId]);
+
   const review = view.receipt.review;
   if (!review) return null;
   const current = initialCvTechnologies(view.receipt);
   const values = changes?.values ?? current;
   const options = view.receipt.technology_options ?? [];
   const rows = technologyRows(options, values.additions);
+  const destinations = (view.receipt.technology_destinations ?? []).flatMap(({ id, name }) => {
+    const label = id === "main_stack" ? t("fields.main_stack") : name;
+    return label ? [{ value: id, label }] : [];
+  });
+  const hasDestinations = destinations.length > 0;
+  const validDestination = destinations.some(({ value }) => value === editor?.destinationId);
+  const requiresDestination = editor?.kind === "destination" || (editor?.kind === "evidence" && !editor.fixedName);
   const locked = disabled || isSaving;
   const stale = Boolean(changes && changes.revision !== review.revision) || cvHttpStatus(saveError) === 409;
   const selectionLocked = locked || stale;
@@ -52,27 +69,38 @@ export default function CvTechnologies({ view, disabled, onSave, onReload }: Pro
     setChanges({ revision: changes?.revision ?? review.revision, baseline: changes?.baseline ?? current, values: next });
   };
   const toggle = (name: string, checked: boolean) => {
-    if (checked && values.included.length >= maximum) {
+    if (selectionLocked) return;
+    if (!checked) {
+      update(chooseCvTechnology(values, name, null));
+      return;
+    }
+    if (!hasDestinations) return;
+    if (values.included.length >= maximum) {
       setAtLimit(true);
       return;
     }
-    update({
-      ...values,
-      included: checked ? [...values.included, name] : values.included.filter((item) => item !== name),
-    });
+    setEditorError(null);
+    setEditor({ kind: "destination", name, destinationId: null });
   };
   const startEditing = (name?: string, existing?: CvTechnologyAddition) => {
     setEditorError(null);
     setEditor({
+      kind: "evidence",
       fixedName: name,
       name: name ?? "",
       source: existing?.status === "confirmed" ? existing.source : "",
       detail: existing?.status === "confirmed" ? existing.detail : "",
+      destinationId: null,
     });
   };
-  const commitAddition = (event: FormEvent<HTMLFormElement>) => {
+  const confirmEditor = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!editor || selectionLocked) return;
+    if (!editor || selectionLocked || (requiresDestination && !validDestination)) return;
+    if (editor.kind === "destination") {
+      update(chooseCvTechnology(values, editor.name, editor.destinationId));
+      setEditor(null);
+      return;
+    }
     const name = cvTechnologyName.safeParse(editor.name);
     const source = editor.source.trim();
     const detail = editor.detail.trim();
@@ -84,29 +112,16 @@ export default function CvTechnologies({ view, disabled, onSave, onReload }: Pro
       setEditorError("duplicate");
       return;
     }
-    const included = values.included.includes(name.data);
     const others = values.additions.filter((item) => item.name !== name.data);
-    if ((!included && values.included.length >= maximum) || others.length >= maximum) {
+    if ((!editor.fixedName && values.included.length >= maximum) || others.length >= maximum) {
       setEditorError("maximum");
       return;
     }
     update({
-      included: included ? values.included : [...values.included, name.data],
+      ...(editor.fixedName ? values : chooseCvTechnology(values, name.data, editor.destinationId)),
       additions: [...others, { name: name.data, status: "confirmed", source, detail }],
     });
     setEditor(null);
-  };
-  const toggleStudy = (row: CvTechnologyOption, existing?: CvTechnologyAddition) => {
-    if (!existing && values.additions.length >= maximum) {
-      setAtLimit(true);
-      return;
-    }
-    update({
-      included: values.included,
-      additions: existing?.status === "study"
-        ? values.additions.filter(({ name }) => name !== row.name)
-        : [...values.additions, { name: row.name, status: "study" }],
-    });
   };
   const save = async () => {
     if (selectionLocked || saving.current || !changes) return;
@@ -118,7 +133,7 @@ export default function CvTechnologies({ view, disabled, onSave, onReload }: Pro
         revision: changes.revision,
         included_fact_ids: review.included_fact_ids,
         evidence: review.evidence,
-        technologies: changes.values,
+        technologies: { ...changes.values, placements: changes.values.placements ?? [] },
       });
       setChanges(null);
     } catch (error) {
@@ -161,6 +176,7 @@ export default function CvTechnologies({ view, disabled, onSave, onReload }: Pro
       )}
       {saveError !== null && !stale && <Alert severity="error">{getHttpErrorMessage(saveError)}</Alert>}
       {atLimit && <Alert severity="info">{t("technologies.maximum")}</Alert>}
+      {!hasDestinations && <Typography variant="body2" color="text.secondary">{t("technologies.no_destinations")}</Typography>}
       {rows.length === 0 && <Typography variant="body2" color="text.secondary">{t("technologies.empty")}</Typography>}
       {groups.map((group) => {
         const items = rows.filter((row) => technologyGroup(row) === group);
@@ -168,35 +184,37 @@ export default function CvTechnologies({ view, disabled, onSave, onReload }: Pro
         return (
           <Stack key={group} component="section" spacing={0.5}>
             <Typography component="h4" variant="subtitle2">{t(`technologies.${group}`)}</Typography>
+            {group === "missing" && hasDestinations && (
+              <Typography variant="body2" color="text.secondary">{t("technologies.missing_help")}</Typography>
+            )}
             {items.map((row) => {
               const addition = values.additions.find(({ name }) => name === row.name);
-              const known = row.in_profile || addition?.status === "confirmed";
-              const label = addition?.status ?? (!row.in_profile && (row.kind === "required" || row.kind === "preferred")
-                ? `${row.kind}_missing` : row.kind);
+              const selected = values.included.includes(row.name);
+              const placement = values.placements?.find(({ name }) => name === row.name);
+              const target = destinations.find(({ value }) => value === placement?.destination_id);
+              const label = addition?.status === "confirmed" ? "confirmed"
+                : !row.in_profile && (row.kind === "required" || row.kind === "preferred")
+                  ? `${row.kind}_missing` : row.kind;
               return (
                 <Stack key={row.name} sx={technologyRow}>
                   <FormControlLabel
-                    sx={{ minWidth: 0, m: 0, flex: "1 1 160px" }}
-                    control={<Checkbox size="small" checked={values.included.includes(row.name)}
-                      disabled={selectionLocked || !known} onChange={(_, checked) => toggle(row.name, checked)} />}
+                    sx={{ minWidth: 0, minHeight: 44, m: 0, flex: "1 1 160px" }}
+                    control={<Checkbox size="small" checked={selected}
+                      disabled={selectionLocked || (!selected && !hasDestinations)}
+                      onChange={(_, checked) => toggle(row.name, checked)} />}
                     label={<Stack sx={{ minWidth: 0, overflowWrap: "anywhere" }}>
                       <Typography variant="body2" sx={{ fontWeight: 650 }}>{row.name}</Typography>
                       <Typography variant="caption" color="text.secondary">{t(`technologies.${label}`)}</Typography>
+                      {target && <Typography variant="caption" color="text.secondary">
+                        {t("technologies.destination_assigned", { destination: target.label })}
+                      </Typography>}
                     </Stack>}
                   />
-                  {!row.in_profile && (
-                    <Stack direction="row" useFlexGap sx={{ flexWrap: "wrap", gap: 0.5, pl: { xs: 0.75, sm: 0 } }}>
-                      <Button size="small" sx={technologyAction} disabled={selectionLocked}
-                        aria-label={`${t(addition?.status === "confirmed" ? "technologies.edit" : "technologies.confirm")} · ${row.name}`}
-                        onClick={() => startEditing(row.name, addition)}>
-                        {t(addition?.status === "confirmed" ? "technologies.edit" : "technologies.confirm")}
-                      </Button>
-                      {addition?.status !== "confirmed" && <Button size="small" sx={technologyAction} disabled={selectionLocked}
-                        aria-label={`${t(addition?.status === "study" ? "technologies.remove_study" : "technologies.to_study")} · ${row.name}`}
-                        onClick={() => toggleStudy(row, addition)}>
-                        {t(addition?.status === "study" ? "technologies.remove_study" : "technologies.to_study")}
-                      </Button>}
-                    </Stack>
+                  {addition?.status === "confirmed" && (
+                    <Button size="small" sx={technologyAction} disabled={selectionLocked}
+                      aria-label={`${t("technologies.edit")} · ${row.name}`} onClick={() => startEditing(row.name, addition)}>
+                      {t("technologies.edit")}
+                    </Button>
                   )}
                 </Stack>
               );
@@ -205,7 +223,7 @@ export default function CvTechnologies({ view, disabled, onSave, onReload }: Pro
         );
       })}
       <Stack direction="row" useFlexGap sx={{ gap: 1, flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}>
-        <Button startIcon={<AddRounded />} disabled={selectionLocked} onClick={() => startEditing()} sx={technologyAction}>
+        <Button startIcon={<AddRounded />} disabled={selectionLocked || !hasDestinations} onClick={() => startEditing()} sx={technologyAction}>
           {t("technologies.add")}
         </Button>
         <Typography role="status" variant="caption" color="text.secondary">
@@ -218,20 +236,32 @@ export default function CvTechnologies({ view, disabled, onSave, onReload }: Pro
         </Button>
       </Stack>
       {editor && (
-        <BaseModal open title={t(editor.fixedName ? "technologies.confirm" : "technologies.add")}
+        <BaseModal open size={editor.kind === "destination" ? "xs" : "sm"}
+          title={t(editor.kind === "destination" ? "technologies.choose_destination"
+            : editor.fixedName ? "technologies.edit" : "technologies.add")}
+          subtitle={editor.kind === "destination" ? editor.name : undefined}
           onClose={() => setEditor(null)} actions={<>
             <Button onClick={() => setEditor(null)} variant="outlined" sx={technologyAction}>{t("core:cancel")}</Button>
-            <Button form={formId} type="submit" variant="contained" disabled={selectionLocked} sx={technologyAction}>{t("review_confirm")}</Button>
+            <Button form={formId} type="submit" variant="contained"
+              disabled={selectionLocked || (requiresDestination && !validDestination)} sx={technologyAction}>
+              {t(editor.kind === "destination" ? "technologies.destination_confirm" : "review_confirm")}
+            </Button>
           </>}>
-          <Stack component="form" id={formId} spacing={2} onSubmit={commitAddition}>
+          <Stack component="form" id={formId} spacing={2} onSubmit={confirmEditor}>
             {editorError && <Alert severity="error">{t(`technologies.${editorError}`)}</Alert>}
-            <TextInput label={t("technologies.name")} value={editor.name} required autoFocus={!editor.fixedName}
-              disabled={Boolean(editor.fixedName) || selectionLocked}
-              onChange={(event) => setEditor({ ...editor, name: event.target.value })} />
-            <TextInput label={t("review_source")} value={editor.source} required autoFocus={Boolean(editor.fixedName)} disabled={selectionLocked}
-              onChange={(event) => setEditor({ ...editor, source: event.target.value })} />
-            <TextInput label={t("technologies.detail")} value={editor.detail} required disabled={selectionLocked} multiline minRows={3}
-              onChange={(event) => setEditor({ ...editor, detail: event.target.value })} />
+            {editor.kind === "evidence" && <>
+              <TextInput label={t("technologies.name")} value={editor.name} required autoFocus={!editor.fixedName}
+                disabled={Boolean(editor.fixedName) || selectionLocked}
+                onChange={(event) => setEditor({ ...editor, name: event.target.value })} />
+              <TextInput label={t("review_source")} value={editor.source} required autoFocus={Boolean(editor.fixedName)} disabled={selectionLocked}
+                onChange={(event) => setEditor({ ...editor, source: event.target.value })} />
+              <TextInput label={t("technologies.detail")} value={editor.detail} required disabled={selectionLocked} multiline minRows={3}
+                onChange={(event) => setEditor({ ...editor, detail: event.target.value })} />
+            </>}
+            {requiresDestination && <SelectSingleInput id={destinationInputId} label={t("technologies.destination")}
+              options={destinations} value={editor.destinationId} clearable={false} required
+              disabled={selectionLocked || !hasDestinations}
+              onChange={(destinationId) => setEditor({ ...editor, destinationId })} />}
           </Stack>
         </BaseModal>
       )}

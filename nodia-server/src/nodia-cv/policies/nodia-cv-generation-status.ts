@@ -1,6 +1,6 @@
 import type { CvGenerationRow } from '../types/nodia-cv-generation.types.js';
 import { minimizeCvText } from '../engine/evidence.js';
-import { analyzeCvTechnologies } from '../engine/technologies.js';
+import { analyzeCvTechnologies, cvTechnologyDestinations } from '../engine/technologies.js';
 import { cvGenerationError } from './nodia-cv-generation-errors.js';
 import { isCvProfileDraft } from './nodia-cv-profile-draft.js';
 
@@ -26,6 +26,9 @@ export function visibleGeneration(row: CvGenerationRow) {
       row.draft, row.profile_snapshot ? minimizeCvText(row.profile_snapshot)(row.offer_text ?? '') : '',
     )
     : undefined;
+  const technologyDestinations = !profileOnly && row.draft && row.state === 'ready'
+    ? cvTechnologyDestinations(row.draft, row.profile_snapshot?.include_main_stack !== false)
+    : undefined;
   return {
     id: row.id,
     ...(profileOnly ? { kind: 'profile' as const } : {}),
@@ -41,6 +44,7 @@ export function visibleGeneration(row: CvGenerationRow) {
     error_code: row.error_code,
     draft: row.draft,
     ...(technologyOptions ? { technology_options: technologyOptions } : {}),
+    ...(technologyDestinations ? { technology_destinations: technologyDestinations } : {}),
     ...(row.source_version
       ? {
           source_version: {
@@ -63,6 +67,9 @@ export function visibleGeneration(row: CvGenerationRow) {
             revision: row.review_revision,
             included_fact_ids: row.review.included_fact_ids,
             evidence: row.review.evidence,
+            ...(row.review.confirmed_requirement_ids
+              ? { confirmed_requirement_ids: row.review.confirmed_requirement_ids }
+              : {}),
             ...(row.review.technologies ? { technologies: row.review.technologies } : {}),
             ...(row.review.section_order
               ? { section_order: row.review.section_order }

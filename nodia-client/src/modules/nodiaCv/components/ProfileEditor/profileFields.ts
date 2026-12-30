@@ -3,17 +3,20 @@ import type { ProfileLocaleForm } from "../../infrastructure/profileSchema";
 
 export type ProfileCollection = FieldArrayPath<ProfileLocaleForm>;
 type FieldKind = "text" | "area" | "lines" | "month" | "year" | "email" | "tel" | "url" | "status" | "checkbox";
-export type ProfileField = { name: string; kind?: FieldKind; required?: boolean };
+type InclusionField = "include_main_stack" | "include_github_url" | "include_portfolio_url" | "include_technologies";
+export type ProfileField = { name: string; kind?: FieldKind; required?: boolean; inclusion?: InclusionField };
 
 export const personalFields: ProfileField[] = [
   { name: "profile_name", required: true }, { name: "full_name", required: true },
   { name: "professional_title" }, { name: "second_title" },
-  { name: "summary", kind: "area" }, { name: "main_stack", kind: "lines" },
+  { name: "summary", kind: "area" }, { name: "main_stack", kind: "lines", inclusion: "include_main_stack" },
 ];
 
 export const contactFields: ProfileField[] = [
   { name: "location" }, { name: "email", kind: "email" }, { name: "phone", kind: "tel" },
-  { name: "linkedin_url", kind: "url" }, { name: "github_url", kind: "url" }, { name: "portfolio_url", kind: "url" },
+  { name: "linkedin_url", kind: "url" },
+  { name: "github_url", kind: "url", inclusion: "include_github_url" },
+  { name: "portfolio_url", kind: "url", inclusion: "include_portfolio_url" },
 ];
 
 function collection<Name extends ProfileCollection>(name: Name, initial: FieldArray<ProfileLocaleForm, Name>,
@@ -25,12 +28,13 @@ export const collections = [
   collection("experiences", { company: "", position: "", highlights: [], technologies: [] }, [
     { name: "company", required: true }, { name: "position", required: true }, { name: "location" },
     { name: "status", kind: "status" }, { name: "start_month", kind: "month" }, { name: "end_month", kind: "month" },
-    { name: "highlights", kind: "lines" }, { name: "technologies", kind: "lines" },
+    { name: "highlights", kind: "lines" }, { name: "technologies", kind: "lines", inclusion: "include_technologies" },
   ]),
   collection("projects", { name: "", contributions: [], technologies: [] }, [
     { name: "name", required: true }, { name: "role" }, { name: "status", kind: "status" }, { name: "url", kind: "url" },
     { name: "start_month", kind: "month" }, { name: "end_month", kind: "month" },
-    { name: "validation_context", kind: "area" }, { name: "contributions", kind: "lines" }, { name: "technologies", kind: "lines" },
+    { name: "validation_context", kind: "area" }, { name: "contributions", kind: "lines" },
+    { name: "technologies", kind: "lines", inclusion: "include_technologies" },
   ]),
   collection("skill_areas", { name: "", skills: [] }, [
     { name: "name", required: true }, { name: "skills", kind: "lines" },

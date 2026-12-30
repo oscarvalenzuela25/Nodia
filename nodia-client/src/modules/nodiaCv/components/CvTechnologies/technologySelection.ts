@@ -17,7 +17,7 @@ export function technologyRows(
   const names = new Set(options.map(({ name }) => name));
   return [
     ...options,
-    ...additions.filter(({ name }) => !names.has(name)).map(({ name }) => ({
+    ...additions.filter(({ name, status }) => status === "confirmed" && !names.has(name)).map(({ name }) => ({
       name,
       kind: "outside" as const,
       in_profile: false,
@@ -39,6 +39,20 @@ export function initialCvTechnologies(receipt: CvGeneration): CvTechnologyReview
   return { included: options.filter(({ name, in_profile }) => in_profile && names.has(name.toLowerCase())).map(({ name }) => name), additions: [] };
 }
 
+export function chooseCvTechnology(
+  review: CvTechnologyReview,
+  name: string,
+  destinationId: string | null,
+): CvTechnologyReview {
+  const included = review.included.filter((item) => item !== name);
+  const placements = (review.placements ?? []).filter((item) => item.name !== name);
+  if (destinationId !== null) {
+    included.push(name);
+    placements.push({ name, destination_id: destinationId });
+  }
+  return { included, additions: review.additions, ...(placements.length ? { placements } : {}) };
+}
+
 export function rebaseCvTechnologies(
   baseline: CvTechnologyReview,
   edited: CvTechnologyReview,
@@ -55,5 +69,18 @@ export function rebaseCvTechnologies(
     const previous = baseline.additions.find(({ name }) => name === item.name);
     if (JSON.stringify(previous) !== JSON.stringify(item)) additions.set(item.name, item);
   }
-  return { included: [...included], additions: [...additions.values()] };
+  const baselinePlacements = new Map(baseline.placements?.map(({ name, destination_id }) => [name, destination_id]));
+  const editedPlacements = new Map(edited.placements?.map(({ name, destination_id }) => [name, destination_id]));
+  const latestPlacements = new Map(latest.placements?.map(({ name, destination_id }) => [name, destination_id]));
+  for (const name of baselinePlacements.keys()) if (!editedPlacements.has(name)) latestPlacements.delete(name);
+  for (const [name, destinationId] of editedPlacements) {
+    if (destinationId === baselinePlacements.get(name)) continue;
+    included.add(name);
+    latestPlacements.set(name, destinationId);
+  }
+  const placements = [...latestPlacements].flatMap(([name, destinationId]) =>
+    included.has(name) ? [{ name, destination_id: destinationId }] : []);
+  return {
+    included: [...included], additions: [...additions.values()], ...(placements.length ? { placements } : {}),
+  };
 }

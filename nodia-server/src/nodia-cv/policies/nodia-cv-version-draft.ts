@@ -56,10 +56,14 @@ export function prepareCvVersionDraft(version: CvSavedDraftSource) {
     selectedFacts: snapshot.facts,
     remainingFacts: analysis?.facts.filter(({ id }) => !included.has(id)) ?? [],
     ...(analysis?.technology_options ? { technologyOptions: analysis.technology_options } : {}),
+    ...(analysis?.technology_destinations ? { technologyDestinations: analysis.technology_destinations } : {}),
   };
   const review: CvDraftReviewContent = {
     included_fact_ids: [...included],
     evidence: snapshot.evidence,
+    ...(analysis?.confirmed_requirement_ids
+      ? { confirmed_requirement_ids: analysis.confirmed_requirement_ids }
+      : {}),
     ...((analysis?.technologies ?? snapshot.technologies)
       ? { technologies: analysis?.technologies ?? snapshot.technologies }
       : {}),

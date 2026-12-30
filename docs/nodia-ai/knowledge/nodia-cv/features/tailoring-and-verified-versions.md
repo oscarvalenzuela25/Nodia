@@ -4,7 +4,7 @@
   "document_id": "nodia-cv.tailoring-and-verified-versions",
   "product_id": "nodia-cv",
   "kind": "feature",
-  "revision": 25,
+  "revision": 27,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -69,13 +69,16 @@ la [guía UI](../../../../features/nodia-cv/ui-design.md) y el
 [ADR119 propuesto](../../../../architecture/decisions/ADR-119-nodia-cv-owned-generation-and-verified-pdf.md)
 describen el flujo implementado y los pendientes de aceptación.
 
-Los requisitos enlazan su evidencia con la vista previa. En
-**Tecnologías** la persona elige qué conocimientos incluye en el CV,
-confirma fuente y uso para un aporte nuevo o marca un recordatorio de
-estudio. El PDF incorpora las tecnologías incluidas como
-**Habilidades técnicas**. En el orden inicial aparecen justo después
-del **Resumen profesional**. Una edición con orden explícito conserva
-ese orden al aplicarse.
+Los requisitos enlazan su evidencia con la vista previa. **Confirmada por
+ti** identifica una evidencia del perfil seleccionada y confirmada durante
+la revisión, o un aporte con fuente y detalle guardados. En **Tecnologías**
+la persona marca las tecnologías que conoce, elige el **Stack principal**
+activo o un área de competencias y aplica el destino al borrador. El PDF
+presenta las tecnologías del stack en **Habilidades técnicas** y las de
+un área bajo su nombre en **Competencias**. Si faltan destinos, se pueden
+retirar selecciones existentes. Para añadir una tecnología fuera de la lista
+se aporta fuente y uso además del destino. Una edición con orden explícito
+conserva ese orden al aplicarse.
 
 La vista y los PDF nuevos titulan la sección de evidencia incluida
 **Conocimientos adicionales** en español y **Additional knowledge** en inglés.
@@ -143,7 +146,9 @@ En el visor se elige el idioma para leer o descargar la variante.
 registro para editar Markdown. En ofertas también admite una propuesta
 de IA sobre la evidencia archivada, con confirmación para aplicarla.
 La cabecera adaptable reúne el idioma, la acción de IA y el regreso a
-la biblioteca. Su impacto se limita a la presentación de controles existentes.
+la biblioteca. La acción abre el selector debajo de la cabecera, antes del
+Markdown y de la vista previa. La ubicación y el foco son ajustes de
+presentación del selector existente.
 
 **Sincronizar perfil** incorpora los idiomas actuales y el contenido del
 perfil en un CV general. Confirma el reemplazo del contenido editado
@@ -359,6 +364,8 @@ requeriría contrato, registro y verificación según el
 
 | Revisión | Cambio y fuentes | Herramientas/contexto afectados | Compatibilidad/propuestas pendientes |
 | --- | --- | --- | --- |
+| 27 | Las tecnologías se sitúan en el área elegida o en el stack activo. [Plan113 §35](../../../../mvp/113-nodia-cv-implementation-plan.md#35-campos-opcionales-del-perfil-y-destino-de-tecnologías). | Generación, edición y sincronización según el perfil del idioma elegido. | Candidato local. Los CV guardados conservan sus asignaciones y la identidad de su PDF. |
+| 26 | Selección de tecnologías de la oferta, confirmación de evidencia y posición del selector al editar con IA. [Plan113 §25](../../../../mvp/113-nodia-cv-implementation-plan.md#25-requisitos-tecnologías-y-documentos-de-postulación--2026-11-27) · [Diseño](../../../../features/nodia-cv/ui-design.md#8-idiomas-edición-y-cv-público). | Revisión nativa de ofertas y edición de un CV guardado. | Candidato local. Las revisiones históricas sin confirmación conservan su estado de análisis. |
 | 25 | Acceso al CV publicado desde las acciones de su fila. [Diseño](../../../../features/nodia-cv/ui-design.md#8-idiomas-edición-y-cv-público). | Acceso desde el listado a la lectura pública existente. | Candidato local. |
 | 20 | Nombre al guardar, renombrado y selección de plantilla desde el mismo CV. | [Plan113 §32](../../../../mvp/113-nodia-cv-implementation-plan.md#32-nombres-y-plantillas-en-cv-guardados--2026-12-09) | Candidato local. |
 | 19 | Formato compacto de las cinco plantillas y períodos mensuales. | [Plan113 §30](../../../../mvp/113-nodia-cv-implementation-plan.md#30-formato-compacto-para-las-cinco-plantillas--2026-12-07) | Las versiones archivadas conservan sus bytes. |

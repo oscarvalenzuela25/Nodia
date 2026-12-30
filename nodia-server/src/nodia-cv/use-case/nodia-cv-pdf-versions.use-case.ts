@@ -52,6 +52,7 @@ import {
   type CvVersionLocale,
 } from '../policies/nodia-cv-version-draft.js';
 import type { CvGenerationRow } from '../types/nodia-cv-generation.types.js';
+import { cvTechnologyDestinations } from '../engine/technologies.js';
 
 type RenderedPdf = Awaited<ReturnType<NodiaCvPdfRenderer['render']>>;
 type CurrentDraft = Omit<CvGenerationRow, 'offer_text'> & {
@@ -114,7 +115,11 @@ function archivedLocale(
       requirements,
       facts: [...selectedFacts, ...remainingFacts].filter(({ id }) => evidenceIds.has(id)),
       evidence: draft.review.evidence.filter(({ requirement_id }) => requirementIds.has(requirement_id)),
+      ...(draft.review.confirmed_requirement_ids
+        ? { confirmed_requirement_ids: draft.review.confirmed_requirement_ids }
+        : {}),
       ...(technologyOptions ? { technology_options: technologyOptions } : {}),
+      technology_destinations: cvTechnologyDestinations(draft.draft, draft.profile_snapshot.include_main_stack !== false),
       ...(draft.review.technologies ? { technologies: draft.review.technologies } : {}),
     },
     snapshot: {

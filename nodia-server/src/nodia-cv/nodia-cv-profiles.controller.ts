@@ -41,6 +41,7 @@ import {
   ReplaceNodiaCvLinkedInContentDto,
 } from './dto/nodia-cv-linkedin-content.dto.js';
 import type { ReplaceNodiaCvLinkedInContent } from './types/nodia-cv-linkedin-content.types.js';
+import type { NodiaCvProfileDetail } from './types/nodia-cv-profile.types.js';
 import { NodiaCvProfilesUseCase } from './use-case/nodia-cv-profiles.use-case.js';
 
 class NodiaCvProfileSummaryDto {
@@ -68,6 +69,11 @@ const detailSchema = {
     { $ref: getSchemaPath(NodiaCvProfileInputDto) },
     {
       type: 'object',
+      properties: {
+        translated_include_main_stack: {
+          type: 'boolean', description: 'Stack visibility for the secondary locale in translations.',
+        },
+      },
       required: [
         'contact',
         'main_stack',
@@ -85,6 +91,19 @@ const detailSchema = {
 
 const privateResponse = 'private, no-store';
 const profileUuid = new ParseUUIDPipe({ version: '4' });
+
+function profileResponse(profile: NodiaCvProfileDetail) {
+  const secondary = profile.content_language === 'en' ? 'es' : 'en';
+  const locale = profile.translations?.[secondary];
+  if (locale?.include_main_stack === undefined) return profile;
+  const { include_main_stack, ...translated } = locale;
+  // Existing Clients validate translations with a closed schema.
+  return {
+    ...profile,
+    translations: { [secondary]: translated },
+    translated_include_main_stack: include_main_stack,
+  };
+}
 
 @ApiTags('Nodia CV')
 @ApiExtraModels(NodiaCvProfileSummaryDto, NodiaCvProfileInputDto)
@@ -107,7 +126,7 @@ export class NodiaCvProfilesController {
   @ApiOkResponse({ schema: detailSchema })
   @ApiNotFoundResponse()
   detail(@Req() request: AuthRequest, @Param('id', profileUuid) id: string) {
-    return this.profiles.detail(actorReference(request.auth), id);
+    return this.profiles.detail(actorReference(request.auth), id).then(profileResponse);
   }
 
   @Post('profiles')
@@ -117,7 +136,7 @@ export class NodiaCvProfilesController {
     description: 'The request key belongs to a different creation.',
   })
   create(@Req() request: AuthRequest, @Body() body: CreateNodiaCvProfileDto) {
-    return this.profiles.create(actorReference(request.auth), body);
+    return this.profiles.create(actorReference(request.auth), body).then(profileResponse);
   }
 
   @Put('profiles/:id')
@@ -130,7 +149,7 @@ export class NodiaCvProfilesController {
     @Param('id', profileUuid) id: string,
     @Body() body: UpdateNodiaCvProfileDto,
   ) {
-    return this.profiles.update(actorReference(request.auth), id, body);
+    return this.profiles.update(actorReference(request.auth), id, body).then(profileResponse);
   }
 
   @Get('profiles/:id/linkedin-content')

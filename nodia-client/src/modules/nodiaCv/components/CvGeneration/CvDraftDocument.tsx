@@ -3,6 +3,7 @@ import { Box, Paper } from "@mui/material";
 import { useTranslation } from "react-i18next";
 import { cvDefaultPdfTemplate, type CvRequirement } from "../../infrastructure/generationSchema";
 import type { CvPdfTemplate } from "../../infrastructure/pdfVersions";
+import { cvIncludedContactLinks } from "../../infrastructure/profileLocales";
 import type { CvGenerationView } from "../../infrastructure/useCvGenerationWorkflow";
 import type { CvPreviewPart, CvPreviewPresentation } from "./previewPresentation";
 import { cvDraftDocumentStyle, cvEvidenceHighlight } from "./styles";
@@ -14,12 +15,17 @@ type Props = {
   template?: CvPdfTemplate;
 };
 
-function TextParts({ parts, highlighted }: { parts: CvPreviewPart[]; highlighted: ReadonlySet<string> }) {
-  return parts.map(({ id, before, text, factIds, emphasis }) => (
+function TextParts({ parts, highlighted, requirement }: {
+  parts: CvPreviewPart[];
+  highlighted: ReadonlySet<string>;
+  requirement?: string;
+}) {
+  return parts.map(({ id, before, text, factIds, requirementIds, emphasis }) => (
     <Fragment key={id}>
       {before}
       <Box component={emphasis ? "strong" : "span"}
-        data-cv-evidence-highlighted={factIds.some((factId) => highlighted.has(factId)) || undefined}
+        data-cv-evidence-highlighted={factIds.some((factId) => highlighted.has(factId)) ||
+          (requirement !== undefined && requirementIds?.includes(requirement)) || undefined}
         sx={cvEvidenceHighlight}>
         {text}
       </Box>
@@ -34,9 +40,9 @@ export default function CvDraftDocument({ view, presentation, activeRequirement,
   const highlightedRequirementId = activeRequirement?.id;
   const requirementHighlight = (ids: readonly string[]) =>
     (highlightedRequirementId !== undefined && ids.includes(highlightedRequirementId)) || undefined;
-  const { location, email, phone, linkedin_url, github_url, portfolio_url } = profile.contact;
+  const { location, email, phone } = profile.contact;
   const contact = [location, email, phone].filter(Boolean);
-  const links = [linkedin_url, github_url, portfolio_url].filter(Boolean);
+  const links = cvIncludedContactLinks(profile.contact);
   const workReferences = receipt.kind === "profile"
     ? (profile.work_references ?? []).filter(reference => reference.include_in_general_cv)
     : [];
@@ -97,7 +103,7 @@ export default function CvDraftDocument({ view, presentation, activeRequirement,
               {details.map((detail) => detail.kind === "text" ? (
                 <Box component="p" key={detail.line.id} className="CvDraftDocument-detail">
                   {detail.line.prefix}
-                  <TextParts parts={detail.line.parts} highlighted={highlightedFacts} />
+                  <TextParts parts={detail.line.parts} highlighted={highlightedFacts} requirement={highlightedRequirementId} />
                 </Box>
               ) : (
                 <Box component="ul" key={detail.id} className="CvDraftDocument-bullets">

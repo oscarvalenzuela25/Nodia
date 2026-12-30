@@ -699,6 +699,7 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
               requirements: draft.requirements,
               facts: [...draft.selectedFacts, ...draft.remainingFacts],
               evidence: review?.evidence ?? [],
+              confirmed_requirement_ids: review?.confirmed_requirement_ids,
             }}
             interaction={{
               previewId: id + "-preview-panel",

@@ -1,6 +1,6 @@
 import type { CvDraftReviewContent } from '../types/nodia-cv-generation.types.js';
 import type { NodiaCvProfileDetail } from '../types/nodia-cv-profile.types.js';
-import { cvPresentationSectionOrder, minimizeCvText } from './evidence.js';
+import { cvConfirmedRequirementIds, cvPresentationSectionOrder, minimizeCvText } from './evidence.js';
 import {
   CV_EDIT_MAX_INSTRUCTIONS_BYTES,
   CV_EDIT_PROMPT_VERSION,
@@ -76,6 +76,7 @@ export function prepareCvEdit(input: {
     evidence,
     editRequirements: draft.requirements,
     ...(draft.technologyOptions ? { editTechnologyOptions: draft.technologyOptions } : {}),
+    ...(draft.technologyDestinations ? { editTechnologyDestinations: draft.technologyDestinations } : {}),
   };
 }
 
@@ -87,9 +88,13 @@ export function cvEditedReview(
   const section_order = [
     ...new Set(draft.selectedFacts.map(presentationSection)),
   ];
+  const confirmedRequirementIds = cvConfirmedRequirementIds(
+    draft.requirements, new Set(included_fact_ids), new Set(base.confirmed_requirement_ids),
+  );
   return {
     included_fact_ids,
     evidence: base.evidence,
+    ...(confirmedRequirementIds.length ? { confirmed_requirement_ids: confirmedRequirementIds } : {}),
     section_order,
     ...(base.technologies ? { technologies: base.technologies } : {}),
   };

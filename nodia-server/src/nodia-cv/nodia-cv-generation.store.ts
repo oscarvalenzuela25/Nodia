@@ -814,7 +814,7 @@ export class NodiaCvGenerationStore {
     );
     const newTechnologies = !row.qualification && options.length
       ? {
-          included: options.filter(({ kind, in_profile }) =>
+          included: row.profile_snapshot?.include_main_stack === false ? [] : options.filter(({ kind, in_profile }) =>
             in_profile && (kind === 'required' || kind === 'preferred')).map(({ name }) => name),
           additions: [],
         }

@@ -28,10 +28,11 @@ type Props = {
   onLanguage: (language: CvVersionLanguage) => void;
   onBack: () => void;
   aiAction?: (disabled: boolean) => ReactNode;
+  aiPanel?: ReactNode;
 };
 
 export default function CvMarkdownEditor({
-  ref, title, language, languages, markdown, pendingContent, revision, busy, onSave, onLanguage, onBack, aiAction,
+  ref, title, language, languages, markdown, pendingContent, revision, busy, onSave, onLanguage, onBack, aiAction, aiPanel,
 }: Props) {
   const { t } = useTranslation("nodiaCv");
   const staleNotice = useId();
@@ -111,6 +112,7 @@ export default function CvMarkdownEditor({
             disabled={disabled} onClick={() => leave(onBack)}>{t("versions_open_history")}</Button>
         </Box>
       </Box>
+      {aiPanel}
       <Box sx={cvWorkspaceGrid}>
         <Stack spacing={2} sx={cvWorkspaceSection}>
           <TextInput label={t("version_actions.markdown")} multiline minRows={12}

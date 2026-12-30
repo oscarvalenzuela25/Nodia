@@ -146,15 +146,38 @@ const technologyAddition = z.discriminatedUnion("status", [
   }),
   z.object({ name: cvTechnologyName, status: z.literal("study") }),
 ]);
+const technologyGroupId = z.string().regex(/^g[1-9][0-9]{0,5}$/);
+const technologyDestinationId = z.union([z.literal("main_stack"), technologyGroupId]);
+const technologyDestination = z.union([
+  z.object({ id: z.literal("main_stack"), name: z.string().min(1).max(160).optional() }),
+  z.object({ id: technologyGroupId, name: z.string().min(1).max(160) }),
+]);
+const technologyDestinations = z.array(technologyDestination).max(26)
+  .refine((destinations) => unique(destinations.map(({ id }) => id))).optional();
 const technologyReview = z.object({
   included: z.array(cvTechnologyName).max(64).refine(unique),
   additions: z.array(technologyAddition).max(64),
-});
+  placements: z.array(z.object({ name: cvTechnologyName, destination_id: technologyDestinationId })).max(64).optional(),
+}).refine(({ included, placements }) => !placements || (
+  unique(placements.map(({ name }) => name)) && placements.every(({ name }) => included.includes(name))
+));
+
+function validTechnologyPlacementDestinations(
+  review: z.output<typeof technologyReview> | undefined,
+  destinations: z.output<typeof technologyDestinations>,
+) {
+  return review?.placements?.every(({ destination_id }) =>
+    destinations?.some(({ id }) => id === destination_id),
+  ) ?? true;
+}
+
+const confirmedRequirements = z.array(requirementId).max(128).refine(unique).optional();
 
 const review = z.object({
   revision: z.int().positive(),
   included_fact_ids: z.array(factId),
   evidence: z.array(declaredEvidence),
+  confirmed_requirement_ids: confirmedRequirements,
   section_order: z.array(evidenceSection).max(evidenceSection.options.length).refine(unique).optional(),
   technologies: technologyReview.optional(),
 });
@@ -167,15 +190,19 @@ export const cvSavedAnalysisSchema = z.object({
   requirements: z.array(requirement),
   facts: z.array(fact),
   evidence: z.array(declaredEvidence),
+  confirmed_requirement_ids: confirmedRequirements,
   technology_options: z.array(technologyOption).max(64).optional(),
+  technology_destinations: technologyDestinations,
   technologies: technologyReview.optional(),
-}).refine(({ requirements, facts, evidence }) => {
+}).refine(({ requirements, facts, evidence, confirmed_requirement_ids, technologies, technology_destinations }) => {
   const factIds = new Set(facts.map((item) => item.id));
   const requirementIds = new Set(requirements.map((item) => item.id));
   return factIds.size === facts.length && requirementIds.size === requirements.length &&
     requirements.every((item) => item.evidenceIds.every((id) => factIds.has(id))) &&
     unique(evidence.map((item) => item.requirement_id)) &&
-    evidence.every((item) => requirementIds.has(item.requirement_id));
+    evidence.every((item) => requirementIds.has(item.requirement_id)) &&
+    validTechnologyPlacementDestinations(technologies, technology_destinations) &&
+    (confirmed_requirement_ids?.every((id) => requirementIds.has(id)) ?? true);
 });
 
 export const cvDraftKindSchema = z.enum(["profile", "offer"]);
@@ -199,6 +226,7 @@ export const cvGenerationSchema = z
       .nullable(),
     draft: draft.nullable(),
     technology_options: z.array(technologyOption).max(64).optional(),
+    technology_destinations: technologyDestinations,
     review: review.nullable().optional(),
     edit: z.object({
       base_generation_id: z.uuidv4(),
@@ -226,6 +254,8 @@ export const cvGenerationSchema = z
         (unique(result.review.included_fact_ids) &&
           unique(result.review.evidence.map((item) => item.requirement_id)) &&
           result.review.included_fact_ids.every((id) => knownFacts.has(id)) &&
+          validTechnologyPlacementDestinations(result.review.technologies, result.technology_destinations) &&
+          (result.review.confirmed_requirement_ids?.every((id) => knownRequirements.has(id)) ?? true) &&
           (archivedWithoutRequirements || result.review.evidence.every((item) => knownRequirements.has(item.requirement_id)))))
     );
   });
@@ -249,8 +279,11 @@ export type CvOffer = z.output<typeof cvOfferSchema>;
 export type CvDraft = z.output<typeof draft>;
 export type CvDraftFact = z.output<typeof fact>;
 export type CvRequirement = z.output<typeof requirement>;
-export type CvReviewSave = Omit<z.output<typeof review>, "section_order">;
+export type CvReviewSave = Omit<z.output<typeof review>, "section_order" | "confirmed_requirement_ids"> & {
+  confirm_requirement_id?: string;
+};
 export type CvTechnologyOption = z.output<typeof technologyOption>;
+export type CvTechnologyDestination = z.output<typeof technologyDestination>;
 export type CvTechnologyReview = z.output<typeof technologyReview>;
 export type CvTechnologyAddition = z.output<typeof technologyAddition>;
 export type CvSavedAnalysis = z.output<typeof cvSavedAnalysisSchema>;

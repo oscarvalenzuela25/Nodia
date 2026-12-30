@@ -86,6 +86,22 @@ const evidenceId = (prepared: PreparedCvTailoring, expected: string) => {
 const answer = (selectedEvidenceIds: string[], requirements: unknown[] = []) =>
   JSON.stringify({ selectedEvidenceIds, requirements });
 
+it('leaves disabled profile technologies outside the evidence sent to offer generation', () => {
+  const withHiddenFields: NodiaCvProfileDetail = {
+    ...profile,
+    include_main_stack: false,
+    experiences: [{ ...profile.experiences[0], include_technologies: false }],
+    projects: [{ ...profile.projects[0], include_technologies: false }],
+  };
+  const evidence = prepareCvTailoring({ profile: withHiddenFields, offer, locale: 'es' }).evidence;
+
+  expect(evidence.map(({ field }) => field)).not.toContain('main_stack');
+  expect(evidence.map(({ field }) => field)).not.toContain('technologies');
+  expect(evidence.map(({ text }) => text)).toEqual(expect.arrayContaining([
+    'Analista', 'Redujo 15% el tiempo de compilación.', 'Proyecto de ejemplo', 'Añadió pruebas unitarias.',
+  ]));
+});
+
 describe('Nodia CV AI edit', () => {
   it('changes presentation using source IDs and preserves requirements, facts and confirmed evidence', () => {
     const initial = prepare();
