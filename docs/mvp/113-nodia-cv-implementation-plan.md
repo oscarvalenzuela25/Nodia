@@ -1511,7 +1511,9 @@ conserva el formato seleccionado.
 El modo JSON admite pegar el objeto, seleccionar o arrastrar un solo archivo
 `.json`. **Copiar formato** entrega la plantilla vacía. El panel de archivo
 identifica el adjunto, indica si está listo o requiere corrección y permite
-cambiarlo o quitarlo. El texto con caracteres distintos de espacios tiene
+cambiarlo o quitarlo. Un reemplazo inválido conserva el adjunto válido, con
+un aviso junto al selector. Durante la lectura de un reemplazo se pausa la
+generación desde archivo. El texto con caracteres distintos de espacios tiene
 prioridad, incluso si falla la validación. Bloquea la carga por selector y
 arrastre. Al vaciar el campo, el adjunto vuelve a ser la fuente activa.
 
@@ -1531,6 +1533,10 @@ los espacios de los extremos retirados de cada cadena. El orden de las
 propiedades y los espacios de formato del JSON de origen carecen de efecto
 sobre el envío. Los dos valores informativos y las propiedades adicionales quedan
 fuera del envío. El archivo se lee localmente en el navegador.
+La lectura rechaza archivos con bytes UTF-8 inválidos. Los campos que se
+envían deben contener Unicode válido y se rechaza NUL antes de generar.
+El análisis de Tecnologías incorpora los nombres explícitos de la lista que
+cumplen la política de revisión y conserva su relación con los requisitos.
 
 **Generar borrador** usa el POST vigente con perfil, revisión, idioma,
 selección aplicada y clave de solicitud. La admisión, los recibos y la

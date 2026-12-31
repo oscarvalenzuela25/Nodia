@@ -94,9 +94,38 @@ function offerListNames(offer: string) {
   return result;
 }
 
+function jsonOfferListNames(offer: string, minimize: (text: string) => string) {
+  if (!offer.trimStart().startsWith('{')) return;
+  let value: unknown;
+  try {
+    value = JSON.parse(offer);
+  } catch {
+    return;
+  }
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      Object.keys(value).length !== 3 ||
+      !('title' in value) || typeof value.title !== 'string' || !value.title.trim() ||
+      !('company' in value) || typeof value.company !== 'string' || !value.company.trim() ||
+      !('technologies' in value) || !Array.isArray(value.technologies)) return;
+  const technologies: unknown[] = value.technologies;
+  if (!technologies.length || !technologies.every((name): name is string =>
+    typeof name === 'string' && Boolean(name.trim()))) return;
+
+  const result = new Map<string, { name: string; kind: 'uncertain' }>();
+  for (const raw of technologies) {
+    const name = normalizeCvText(minimize(raw));
+    if (!CV_TECHNOLOGY_NAME.test(name)) continue;
+    const key = normalizeCvTechnologyName(name);
+    if (!result.has(key)) result.set(key, { name, kind: 'uncertain' });
+    if (result.size === CV_MAX_TECHNOLOGIES) break;
+  }
+  return result;
+}
+
 export function analyzeCvTechnologies(
   draft: CvTailoringDraft,
   offer: string,
+  minimize: (text: string) => string = (text) => text,
 ): CvTechnologyOption[] {
   const candidates = new Map<string, { name: string; inProfile: boolean }>();
   const insert = (name: string, inProfile: boolean) => {
@@ -110,10 +139,14 @@ export function analyzeCvTechnologies(
     if (fact.field !== 'main_stack' && fact.field !== 'technologies') continue;
     for (const name of fact.text.split(/[,;|•\n]/u)) insert(name, true);
   }
-  const explicit = new Map(
-    [...offerListNames(offer)].map(([name, kind]) => [normalizeCvTechnologyName(name), { name, kind }]),
+  const minimizedOffer = minimize(offer);
+  const structured = jsonOfferListNames(offer, minimize);
+  const explicit = structured ?? new Map(
+    [...offerListNames(minimizedOffer)].map(([name, kind]) => [normalizeCvTechnologyName(name), { name, kind }]),
   );
-  for (const name of [...offerSuggestions, ...[...explicit.values()].map((item) => item.name)]) insert(name, false);
+  const explicitNames = [...explicit.values()].map(({ name }) => name);
+  const offerNames = structured ? [...explicitNames, ...offerSuggestions] : [...offerSuggestions, ...explicitNames];
+  for (const name of offerNames) insert(name, false);
   for (const fact of facts) {
     if (fact.field === 'skills' && candidates.has(normalizeCvTechnologyName(fact.text))) {
       const key = normalizeCvTechnologyName(fact.text);
@@ -128,7 +161,7 @@ export function analyzeCvTechnologies(
     const matching = draft.requirements.filter(({ quote }) => matches(quote));
     const rank = matching.reduce<CvTechnologyOption['kind']>(
       (current, next) => requirementRank(next.kind) < requirementRank(current) ? next.kind : current,
-      explicit.get(key)?.kind ?? (matching.length || matches(offer) ? 'uncertain' : 'outside'),
+      explicit.get(key)?.kind ?? (matching.length || matches(minimizedOffer) ? 'uncertain' : 'outside'),
     );
     if (rank === 'outside' && !candidate.inProfile) continue;
     result.push({

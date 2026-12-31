@@ -33,14 +33,25 @@ describe("CV offer JSON", () => {
     { input: "[]", error: "invalid_object" },
     { input: cvOfferJsonFormat, error: "title" },
     { input: JSON.stringify({ ...job, title: "T".repeat(161) }), error: "title" },
+    { input: JSON.stringify({ ...job, title: "Dev\0Ops" }), error: "title" },
     { input: JSON.stringify({ ...job, company: " " }), error: "company" },
+    { input: JSON.stringify({ ...job, company: "Company\uD800" }), error: "company" },
     { input: JSON.stringify({ ...job, technologies: [" "] }), error: "technologies" },
+    { input: JSON.stringify({ ...job, technologies: ["Dev\uDC00Ops"] }), error: "technologies" },
     { input: JSON.stringify({ ...job, technologies: [] }), error: "technologies" },
     { input: JSON.stringify({ ...job, technologies: "TypeScript" }), error: "technologies" },
     { input: JSON.stringify({ ...job, english_level: 2 }), error: "english_level" },
     { input: JSON.stringify({ ...job, salary: { amount: 42 } }), error: "salary" },
   ])("rejects incorrect $error", ({ input, error }) => {
     expect(parseCvOfferJson(input)).toEqual({ success: false, error });
+  });
+
+  it("preserves valid Unicode outside the basic multilingual plane", () => {
+    const title = "Developer 🧑‍💻";
+    expect(parseCvOfferJson(JSON.stringify({ ...job, title }))).toMatchObject({
+      success: true,
+      offer: { vacancy_title: title },
+    });
   });
 
   it("limits both the source and the offer sent to Server in UTF-8 bytes", () => {

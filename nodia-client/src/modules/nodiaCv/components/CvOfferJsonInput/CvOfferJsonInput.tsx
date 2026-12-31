@@ -34,17 +34,15 @@ export default function CvOfferJsonInput({ id, disabled, input }: Props) {
   const [manualCopy, setManualCopy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const touch = useMediaQuery("(pointer: coarse)");
-  const { attachment, fileRejection, hasPastedText, ready, textError } = input;
+  const { attachment, pendingName, fileReading, fileRejection, hasPastedText, ready, textError } = input;
+  const fileName = attachment?.name ?? pendingName;
   const fileBlocked = disabled || hasPastedText;
-  const fileError = attachment?.state === "unreadable" ? "unreadable"
-    : attachment?.state === "parsed" && !attachment.result.success ? attachment.result.error : null;
-  const fileStatus = hasPastedText ? t(attachment ? "file_waiting" : "file_disabled")
-    : fileError ? t(`error.${fileError}`)
-    : attachment?.state === "reading" ? t("file_reading")
-    : attachment ? t("file_ready") : t("file_priority");
+  const fileStatus = hasPastedText ? t(fileName ? "file_waiting" : "file_disabled")
+    : fileReading ? t(attachment ? "file_reading_replacement" : "file_reading")
+    : t(attachment ? "file_ready" : "file_priority");
   const rejection = !hasPastedText && fileRejection ? t(`error.${fileRejection}`) : null;
-  const invalidFile = !hasPastedText && Boolean(fileError || rejection);
   const statusId = `${id}-file-status`;
+  const rejectionId = `${id}-file-rejection`;
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
 
@@ -97,8 +95,8 @@ export default function CvOfferJsonInput({ id, disabled, input }: Props) {
       </Box>
       <Box>
         <Box
-          role="group" aria-label={t("file_label")} aria-busy={attachment?.state === "reading" || undefined}
-          data-attached={attachment ? "" : undefined} data-invalid={invalidFile ? "" : undefined}
+          role="group" aria-label={t("file_label")}
+          data-attached={fileName ? "" : undefined} data-invalid={rejection && !attachment ? "" : undefined}
           data-dragging={dragging && !fileBlocked ? "" : undefined} sx={fileDropZone}
           onDragOver={(event) => {
             if (!event.dataTransfer.types.includes("Files")) return;
@@ -123,21 +121,21 @@ export default function CvOfferJsonInput({ id, disabled, input }: Props) {
             <Box sx={fileIcon}><CodeOutlined fontSize="small" /></Box>
             <Box sx={{ minWidth: 0 }}>
               <Typography variant="body2" sx={{ fontWeight: 600 }}>
-                {attachment?.name ?? t(touch || hasPastedText ? "file_label" : "file_drop")}
+                {fileName ?? t(touch || hasPastedText ? "file_label" : "file_drop")}
               </Typography>
-              <Typography id={statusId} role="status" variant="caption"
-                color={!hasPastedText && fileError ? "error" : "text.secondary"}>
+              <Typography id={statusId} role="status" variant="caption" color="text.secondary">
                 {fileStatus}
               </Typography>
             </Box>
           </Box>
           <Box sx={fileActions}>
             <Button ref={chooseRef} type="button" size="small" variant="outlined"
-              aria-describedby={statusId} disabled={fileBlocked} startIcon={<UploadFileOutlined />}
+              aria-describedby={rejection ? `${statusId} ${rejectionId}` : statusId}
+              disabled={fileBlocked} startIcon={<UploadFileOutlined />}
               sx={fileButton} onClick={() => fileRef.current?.click()}>
-              {t(attachment ? "file_replace" : "file_choose")}
+              {t(fileName ? "file_replace" : "file_choose")}
             </Button>
-            {attachment && (
+            {fileName && (
               <Button type="button" size="small" disabled={disabled} sx={fileButton} onClick={() => {
                 input.removeFile();
                 if (hasPastedText) textRef.current?.focus();
@@ -154,7 +152,7 @@ export default function CvOfferJsonInput({ id, disabled, input }: Props) {
               if (!fileBlocked) void input.selectFiles(files);
             }} />
         </Box>
-        <Typography component="p" variant="caption" color="error" aria-live="polite">
+        <Typography id={rejectionId} component="p" variant="caption" color="error" aria-live="polite">
           {rejection}
         </Typography>
       </Box>

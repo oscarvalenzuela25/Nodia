@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { minimizeCvText } from './evidence.js';
 import { analyzeCvTechnologies, cvTechnologyDestinations, prepareCvTechnologyReview } from './technologies.js';
 import type { CvTailoringDraft } from './types.js';
 
@@ -33,6 +34,50 @@ describe('revisión de tecnologías del CV', () => {
       { name: 'Temporal', kind: 'preferred', in_profile: false, requirement_ids: [] },
     ]));
     expect(result.some(({ name }) => ['SQL', 'Java', 'equivalentes'].includes(name))).toBe(false);
+  });
+
+  it('revisa tecnologías explícitas en JSON y conserva la importancia de las citas', () => {
+    const offer = JSON.stringify({
+      title: 'Ingeniería de plataforma',
+      company: 'Empresa Ejemplo',
+      technologies: ['Dagger', 'dagger', 'CSS', 'Integración de APIs', 'Postgres', '<texto>'],
+    });
+    const withRequirement: CvTailoringDraft = {
+      ...draft,
+      requirements: [...draft.requirements, {
+        id: 'r3', quote: 'Dagger', kind: 'required', coverage: 'gap', evidenceIds: [],
+      }],
+    };
+
+    const result = analyzeCvTechnologies(withRequirement, offer);
+    expect(result).toEqual(expect.arrayContaining([
+      { name: 'Dagger', kind: 'required', in_profile: false, requirement_ids: ['r3'] },
+      { name: 'CSS', kind: 'uncertain', in_profile: false, requirement_ids: [] },
+      { name: 'Integración de APIs', kind: 'uncertain', in_profile: false, requirement_ids: [] },
+      { name: 'PostgreSQL', kind: 'preferred', in_profile: true, requirement_ids: ['r2'] },
+    ]));
+    expect(result.filter(({ name }) => name.toLowerCase() === 'dagger')).toHaveLength(1);
+    expect(result.some(({ name }) => name === '<texto>')).toBe(false);
+    expect(analyzeCvTechnologies(draft, '{"technologies":["Dagger"]}')
+      .some(({ name }) => name === 'Dagger')).toBe(false);
+  });
+
+  it('conserva la lista JSON al minimizar los valores y omite nombres privados', () => {
+    const offer = JSON.stringify({
+      title: 'Ingeniería con token: valor-ficticio',
+      company: 'Empresa Ejemplo',
+      technologies: ['Dagger', 'Alma Ejemplo'],
+    });
+    const minimize = minimizeCvText({
+      id: '11111111-1111-4111-8111-111111111111', revision: 1, schema_version: 1,
+      created_at: new Date(0), updated_at: new Date(0), profile_name: 'Perfil de prueba',
+      full_name: 'Alma Ejemplo', contact: {}, main_stack: [], experiences: [], projects: [],
+      skill_areas: [], education: [], certifications: [], languages: [], additional_sections: [],
+    });
+
+    const result = analyzeCvTechnologies(draft, offer, minimize);
+    expect(result).toContainEqual({ name: 'Dagger', kind: 'uncertain', in_profile: false, requirement_ids: [] });
+    expect(result.some(({ name }) => name === 'Alma Ejemplo')).toBe(false);
   });
 
   it('requiere evidencia para una tecnología ajena a la lista y conserva los recordatorios históricos', () => {

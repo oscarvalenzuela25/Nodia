@@ -10,10 +10,12 @@ export const cvOfferJsonFormat = JSON.stringify({
   salary: "",
 }, null, 2);
 
+const wellFormed = (value: string) => !value.includes("\0") && !/[\uD800-\uDFFF]/u.test(value);
+
 const schema = z.object({
-  title: cvOfferSchema.shape.vacancy_title.min(1),
-  company: cvOfferSchema.shape.vacancy_company.min(1),
-  technologies: z.array(z.string().trim().min(1)).min(1),
+  title: cvOfferSchema.shape.vacancy_title.min(1).refine(wellFormed),
+  company: cvOfferSchema.shape.vacancy_company.min(1).refine(wellFormed),
+  technologies: z.array(z.string().trim().min(1).refine(wellFormed)).min(1),
   english_level: z.string().trim().nullish(),
   salary: z.union([z.string().trim(), z.number()]).nullish(),
 });

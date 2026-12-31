@@ -23,7 +23,9 @@ export function visibleGeneration(row: CvGenerationRow) {
   const profileOnly = isCvProfileDraft(row);
   const technologyOptions = !profileOnly && row.draft && row.state === 'ready'
     ? row.draft.technologyOptions ?? analyzeCvTechnologies(
-      row.draft, row.profile_snapshot ? minimizeCvText(row.profile_snapshot)(row.offer_text ?? '') : '',
+      row.draft,
+      row.profile_snapshot ? row.offer_text ?? '' : '',
+      row.profile_snapshot ? minimizeCvText(row.profile_snapshot) : undefined,
     )
     : undefined;
   const technologyDestinations = !profileOnly && row.draft && row.state === 'ready'

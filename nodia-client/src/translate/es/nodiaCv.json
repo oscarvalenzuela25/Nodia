@@ -519,6 +519,7 @@
     "file_disabled": "Borra el texto pegado para adjuntar un archivo.",
     "file_waiting": "En espera. Se usará el texto pegado.",
     "file_reading": "Revisando archivo…",
+    "file_reading_replacement": "Revisando el archivo de reemplazo…",
     "file_ready": "Archivo válido. Listo para usar.",
     "english_level": "Nivel de inglés",
     "salary": "Salario",
@@ -532,6 +533,7 @@
       "salary": "Escribe salary como texto o número, o deja el campo vacío.",
       "too_large": "El JSON supera el tamaño permitido. Reduce el contenido y vuelve a intentarlo.",
       "file_type": "Selecciona un solo archivo con extensión .json.",
+      "invalid_encoding": "El archivo no es UTF-8 válido. Guárdalo en UTF-8 o pega su contenido.",
       "unreadable": "No se pudo leer el archivo. Elígelo de nuevo o pega su contenido."
     }
   },

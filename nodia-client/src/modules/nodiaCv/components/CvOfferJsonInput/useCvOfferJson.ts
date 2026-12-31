@@ -2,24 +2,43 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { cvOfferJsonMaxBytes, parseCvOfferJson } from "../../infrastructure/offerJson";
 
 type ParseResult = ReturnType<typeof parseCvOfferJson>;
-type Attachment = { name: string } & (
-  | { state: "reading" | "unreadable" }
-  | { state: "parsed"; result: ParseResult }
-);
-type FileRejection = "file_type" | "too_large";
+type FileReadResult = ParseResult | { success: false; error: "unreadable" | "invalid_encoding" };
+type FileRejection = Extract<FileReadResult, { success: false }>["error"] | "file_type";
+type FileSelection = {
+  attachment: { name: string; result: Extract<ParseResult, { success: true }> } | null;
+  pendingName: string | null;
+  fileRejection: FileRejection | null;
+};
+
+const emptyFileSelection: FileSelection = { attachment: null, pendingName: null, fileRejection: null };
+
+async function readOfferFile(file: File): Promise<FileReadResult> {
+  let bytes: ArrayBuffer;
+  try {
+    bytes = await file.arrayBuffer();
+  } catch {
+    return { success: false, error: "unreadable" };
+  }
+
+  let source: string;
+  try {
+    source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return { success: false, error: "invalid_encoding" };
+  }
+  return parseCvOfferJson(source);
+}
 
 export function useCvOfferJson() {
   const [text, setText] = useState("");
   const [textTouched, setTextTouched] = useState(false);
-  const [attachment, setAttachment] = useState<Attachment | null>(null);
-  const [fileRejection, setFileRejection] = useState<FileRejection | null>(null);
+  const [{ attachment, pendingName, fileRejection }, setFileSelection] = useState(emptyFileSelection);
   const readVersion = useRef(0);
   useEffect(() => () => { readVersion.current += 1; }, []);
 
   const hasPastedText = Boolean(text.trim());
   const parsedText = useMemo(() => hasPastedText ? parseCvOfferJson(text) : null, [hasPastedText, text]);
-  const parsedFile = attachment?.state === "parsed" ? attachment.result : null;
-  const preferred = hasPastedText ? parsedText : parsedFile;
+  const preferred = hasPastedText ? parsedText : attachment?.result;
   const ready = preferred?.success ? preferred : null;
 
   const changeText = (value: string) => {
@@ -27,34 +46,36 @@ export function useCvOfferJson() {
     if (!value.trim()) setTextTouched(false);
   };
 
+  const rejectFile = (error: FileRejection) => {
+    setFileSelection((current) => ({ ...current, pendingName: null, fileRejection: error }));
+  };
+
   const selectFiles = async (files: File[]) => {
     if (hasPastedText || !files.length) return;
+    const version = ++readVersion.current;
     const [file] = files;
     if (files.length !== 1 || !file.name.toLowerCase().endsWith(".json")) {
-      setFileRejection("file_type");
+      rejectFile("file_type");
       return;
     }
     if (file.size > cvOfferJsonMaxBytes) {
-      setFileRejection("too_large");
+      rejectFile("too_large");
       return;
     }
 
-    const version = ++readVersion.current;
-    setFileRejection(null);
-    setAttachment({ name: file.name, state: "reading" });
-    try {
-      const source = await file.text();
-      if (version !== readVersion.current) return;
-      setAttachment({ name: file.name, state: "parsed", result: parseCvOfferJson(source) });
-    } catch {
-      if (version === readVersion.current) setAttachment({ name: file.name, state: "unreadable" });
+    setFileSelection((current) => ({ ...current, pendingName: file.name, fileRejection: null }));
+    const result = await readOfferFile(file);
+    if (version !== readVersion.current) return;
+    if (!result.success) {
+      rejectFile(result.error);
+      return;
     }
+    setFileSelection({ attachment: { name: file.name, result }, pendingName: null, fileRejection: null });
   };
 
   const removeFile = () => {
     readVersion.current += 1;
-    setAttachment(null);
-    setFileRejection(null);
+    setFileSelection(emptyFileSelection);
   };
 
   const clear = () => {
@@ -65,8 +86,9 @@ export function useCvOfferJson() {
   return {
     text, hasPastedText, changeText, touchText: () => setTextTouched(hasPastedText),
     textError: textTouched && parsedText?.success === false ? parsedText.error : null,
-    attachment, fileRejection, selectFiles, removeFile,
+    attachment, pendingName, fileRejection, selectFiles, removeFile,
+    fileReading: !hasPastedText && pendingName !== null,
     ready, offer: ready?.offer ?? null,
-    hasInput: Boolean(text || attachment || fileRejection), clear,
+    hasInput: Boolean(text || attachment || pendingName || fileRejection), clear,
   };
 }

@@ -288,6 +288,7 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
   const blocked =
     !offerActive ||
     !draftInput ||
+    (offerSource === "json" && jsonOffer.fileReading) ||
     !profileOption ||
     profileDetail.isFetching ||
     profiles.isError ||

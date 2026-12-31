@@ -807,10 +807,10 @@ export class NodiaCvGenerationStore {
     responseHash: string,
     editedReview?: CvDraftReviewContent,
   ) {
-    const offer = row.offer_text ?? '';
     const options = draft.technologyOptions ?? analyzeCvTechnologies(
       draft,
-      row.profile_snapshot ? minimizeCvText(row.profile_snapshot)(offer) : '',
+      row.profile_snapshot ? row.offer_text ?? '' : '',
+      row.profile_snapshot ? minimizeCvText(row.profile_snapshot) : undefined,
     );
     const newTechnologies = !row.qualification && options.length
       ? {
