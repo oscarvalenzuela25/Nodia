@@ -66,6 +66,18 @@ usar la única cuenta de QA de la ronda en ese entorno.
 
 Una comprobación externa de ATS, cuando esté incluida y autorizada, usa sólo el PDF sintético exacto de CV-07. Registrar el importador, plantilla, idioma y qué campos leyó. La extracción interna y la importación en un ATS tienen resultados propios. [Contrato de PDF y ATS](../mvp/113-nodia-cv-implementation-plan.md#6-pdf-ats-y-reutilización).
 
+### Entrada JSON de ofertas
+
+Usar una oferta sintética con `title` igual a `Desarrolladora full stack`,
+`company` igual a `Laboratorio QA` y `technologies` igual a
+`["TypeScript", "PostgreSQL"]`. Preparar un segundo archivo con valores
+distintos para reconocer qué fuente está activa. [Contrato](../mvp/113-nodia-cv-implementation-plan.md#36-entrada-manual-o-json-para-ofertas).
+
+| Caso | Tipo | Preparación y pasos | Resultado y evidencia |
+| --- | --- | --- | --- |
+| CV-25 · Selección y validación de fuente | Manual | En **CV para oferta**, escribir datos manuales y alternar con **JSON**. Copiar la plantilla. Elegir un `.json`, repetir por arrastre y probar el cambio y la retirada con teclado. Probar una extensión ajena, varios archivos, JSON mal formado, un adjunto con UTF-8 inválido, un NUL escapado en el cargo, una lista inválida y un archivo sobre 96 KiB. Conservar un adjunto válido al intentar reemplazarlo por uno inválido. Con archivo válido, pegar JSON válido, corregirlo a inválido y borrar el texto. Revisar a 320 px y en escritorio. | Manual es el formato inicial. Al volver a un formato conserva la entrada. El panel identifica el archivo y explica los errores. Cualquier texto con contenido bloquea la carga y tiene prioridad, incluido un JSON inválido. En ese estado **Generar borrador** queda deshabilitado. Al borrar el texto, el archivo válido vuelve a estar disponible. Quitar el archivo devuelve el foco a una acción disponible. |
+| CV-25.1 · Contrato de generación con JSON | Laboratorio | Con perfil guardado, seleccionar una combinación de IA habilitada en el entorno sintético e interceptar el POST. Adjuntar la primera oferta, pegar una segunda con `english_level`, `salary` y una propiedad adicional, y pulsar **Generar borrador** una vez. Repetir con sólo el archivo y con la misma oferta reformateada. Cotejar contra el formulario Manual. | El POST usa el endpoint, perfil, revisión, idioma y selección aplicados. El cargo y empresa corresponden a la fuente activa. `offer_text` contiene exclusivamente `title`, `company` y `technologies`, con la misma representación para variaciones de formato. Los campos informativos se ven en la interfaz. Incluir una tecnología válida que no figure en el perfil ni en las sugerencias incorporadas y comprobar su presencia en el análisis. Registrar las solicitudes interceptadas y cero despachos a proveedores. |
+
 ## Contenido de LinkedIn
 
 Casos del [Plan123](../mvp/123-nodia-cv-linkedin-content-plan.md). CV-LI-01 a

@@ -10,11 +10,15 @@ export const cvWorkspaceGrid = {
   "@container (min-width: 54rem)": { gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)" },
 } as const;
 
-export const cvWorkspaceSection = {
+export const cvWorkspaceColumn = {
   minWidth: 0,
+  pt: 2,
+} as const;
+
+export const cvWorkspaceSection = {
+  ...cvWorkspaceColumn,
   borderBlockStart: "1px solid",
   borderColor: "divider",
-  pt: 2,
 } as const;
 
 export const cvWorkspaceHeading = ({ editorial }: Theme) => ({
@@ -31,6 +35,13 @@ export const cvModeChoice = {
   minWidth: 0,
   overflowWrap: "anywhere",
   textTransform: "none",
+} as const;
+
+export const cvOfferSourceChoice = {
+  minHeight: 44,
+  px: 1.25,
+  textTransform: "none",
+  whiteSpace: "nowrap",
 } as const;
 
 export const cvFieldsGrid = {

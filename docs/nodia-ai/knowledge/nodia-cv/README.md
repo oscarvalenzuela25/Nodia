@@ -4,7 +4,7 @@
   "document_id": "nodia-cv",
   "product_id": "nodia-cv",
   "kind": "product",
-  "revision": 18,
+  "revision": 19,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -80,7 +80,7 @@ IA requieren sesión. La cuenta conserva su propia biblioteca.
 | --- | --- | --- |
 | Perfil profesional | Datos base reutilizables para elaborar CV, con experiencias, proyectos, competencias y contactos de referencia | Puede haber varios perfiles. [Perfiles](features/profiles.md) |
 | Copia de perfil | Formulario de un perfil nuevo con los datos de otro perfil autorizado | Existe como recurso independiente al guardar. [Guía UI](../../../features/nodia-cv/ui-design.md#21-duplicar-y-eliminar) |
-| Oferta | Texto pegado por el usuario que orienta el contenido y la revisión | Se procesa como datos externos. [Preparación y versiones](features/tailoring-and-verified-versions.md) |
+| Oferta | Información de la vacante ingresada manualmente o en JSON para orientar el contenido y la revisión | Se procesa como datos externos. [Entrada JSON de ofertas](features/tailoring-and-verified-versions.md#entrada-json-de-ofertas) |
 | Borrador de CV | Documento temporal preparado desde el perfil o adaptado a la oferta | La preparación se inicia en Nodia CV y la versión se guarda con una acción posterior. [Guía UI](../../../features/nodia-cv/ui-design.md#31-preparación-y-requisitos) |
 | Plantilla | Presentación del mismo contenido con estructura de documento definida | Profesional es el formato inicial de los CV nuevos. Una copia abre con la plantilla del original. [Plan113 §27](../../../mvp/113-nodia-cv-implementation-plan.md#27-plantilla-profesional-predeterminada--2026-11-28) |
 | Versión guardada | CV de una revisión concreta con su propio contenido y PDF | Se puede reabrir, renombrar y descargar con otra plantilla en el candidato. El borrado del perfil y el de la versión son operaciones independientes. [Guía UI](../../../features/nodia-cv/ui-design.md#5-cv-guardados-y-confirmaciones) |
@@ -142,9 +142,9 @@ para intentar reproducir el flujo en el chat.
 - Producción verificó Agentic con GPT-6.1 Sol, GPT-6 Luna y Gemini 4 Neon,
   y API key con GPT-6.1 Terra.
   [QA de producción](../../../evidence/nodia-cv-first-use-production-20261126.md).
-- El alcance inicial propone usar texto pegado en la interfaz. La búsqueda
-  de ofertas, el envío a terceros y la operación del producto desde el chat
-  quedan fuera de esta revisión.
+- La entrada manual y la carga local de un JSON pertenecen a **Generar CV**.
+  La búsqueda de ofertas, el envío a terceros y la operación del producto
+  desde el chat quedan fuera de esta revisión.
 - El [contrato de publicación](../../../mvp/52-nodia-ai-ai06-knowledge-publication-contract.md)
   mantiene estas fichas en borrador fuera del contexto publicado hasta
   completar los procedimientos aplicables.
@@ -158,6 +158,7 @@ publicación conservan los contratos descritos en estas fichas.
 
 | Revisión | Cambio funcional | Fuentes/evidencia | Impacto en fichas y catálogo |
 | --- | --- | --- | --- |
+| 19 | Entrada Manual o JSON para adaptar un CV a una oferta. | [Plan113 §36](../../../mvp/113-nodia-cv-implementation-plan.md#36-entrada-manual-o-json-para-ofertas) · [QA](../../../QA/nodiaCV.md#entrada-json-de-ofertas). | La [ficha de generación](features/tailoring-and-verified-versions.md#entrada-json-de-ofertas) describe la fuente activa y sus campos. El flujo pertenece a la interfaz de Nodia CV. |
 | 13 | Formato compacto de las cinco plantillas, dos cargos en cabecera y períodos por mes. | [Plan113 §30](../../../mvp/113-nodia-cv-implementation-plan.md#30-formato-compacto-para-las-cinco-plantillas--2026-12-07) | Presentación y lectura del resultado en la [ficha de generación](features/tailoring-and-verified-versions.md). |
 | 12 | Se reúnen CV general y CV para oferta en una entrada del índice. | [Ficha de generación](features/tailoring-and-verified-versions.md) | Ajuste documental. |
 | 8 | Enlaces del PDF a DOI y páginas de verificación de certificaciones | [Plan113 §28](../../../mvp/113-nodia-cv-implementation-plan.md#28-enlaces-a-publicaciones-y-certificaciones--2026-11-28) | [Ficha de generación](features/tailoring-and-verified-versions.md), sin registro de herramientas |

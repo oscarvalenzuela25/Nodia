@@ -6,6 +6,13 @@ Anotar después la corrección, la prueba que demuestra el resultado y
 la regla que evita repetirlo. Enlazar recibos o ejecuciones concretas.
 Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
 
+## CLIENT-UI-44 · La oferta JSON perdía datos durante la revisión o el reemplazo
+
+- **Detectado antes de fusionar [PR 340](https://github.com/oscarvalenzuela25/Nodia/pull/340), en `7ca06deda`.** Una tecnología explícita como `Dagger` queda fuera de Tecnologías si no figura en el perfil ni en las sugerencias incorporadas. Reemplazar un adjunto válido con `{` retira el adjunto activo. Un archivo mal codificado puede entrar con `�`. Un cargo con `\u0000` pasa el formulario y recibe `generation_input_too_large` en Server. `CV-24` también quedó asignado a dos casos.
+- **Causas verificadas.** El análisis de Tecnologías busca encabezados en texto libre. La interfaz reemplaza el adjunto antes de terminar la lectura y `File.text()` sustituye los bytes mal codificados. El validador JSON comprueba longitud pero no el texto Unicode que Server recibe en campos separados. La rama integrada ya usaba `CV-24` para campos opcionales.
+- **Corrección.** Server reconoce la lista JSON y minimiza sus nombres antes de incorporarlos a la revisión. Client conserva el adjunto válido hasta confirmar el reemplazo, decodifica UTF-8 en modo estricto y valida NUL y Unicode antes del envío. Los casos de entrada JSON usan `CV-25` y `CV-25.1`.
+- **Prevención.** ESLint rechaza las lecturas con `File.text()` en el lector JSON de CV. Las pruebas cubren tecnologías explícitas, privacidad, rechazo de bytes inválidos, conservación del adjunto y validación de los campos transmitidos. [Caso de QA](docs/QA/nodiaCV.md#entrada-json-de-ofertas).
+
 ## DB-UI-01 · La etiqueta del campo se cruza con el anillo de foco
 
 - **Detectado en QA local del 2026-12-24, base `3b7092682`.** Al enfocar

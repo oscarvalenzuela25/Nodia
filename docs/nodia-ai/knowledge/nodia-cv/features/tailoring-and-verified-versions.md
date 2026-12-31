@@ -4,11 +4,11 @@
   "document_id": "nodia-cv.tailoring-and-verified-versions",
   "product_id": "nodia-cv",
   "kind": "feature",
-  "revision": 27,
+  "revision": 28,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
-    "notes": "El candidato local habilita guardar ambos idiomas en un CV, editar la versión vigente, sincronizar desde el perfil, duplicar y publicar por enlace. Las verificaciones previas de generación real se conservan por selección y entorno."
+    "notes": "El candidato local abarca las entradas Manual y JSON de la oferta, el guardado bilingüe, la edición, la sincronización desde el perfil, el duplicado y la publicación por enlace. Las verificaciones previas de generación real corresponden a la selección y el entorno acreditados."
   },
   "integration_status": "unregistered",
   "maintainer": "Nodia",
@@ -51,7 +51,7 @@
 prepara las variantes de idioma de un [perfil guardado](profiles.md)
 sin inferencia. El texto, los encabezados y las fechas corresponden al
 idioma del perfil. CV para oferta puede usar Español, Inglés o Ambos
-idiomas con el texto de la vacante y una selección de IA. Muestra qué
+idiomas con la entrada manual o JSON de la vacante y una selección de IA. Muestra qué
 requisitos encuentran respaldo y cuáles requieren revisión. En ambos
 modos, **Guardar versión** fija el documento y el PDF revisados.
 
@@ -112,6 +112,23 @@ presentación se puede editar a partir de la oferta y hechos seleccionados.
 La de recomendación puede provenir de un PDF recibido o de un
 borrador para revisión y firma. El usuario descarga cada documento
 desde el borrador activo. [Plan113 §25](../../../../mvp/113-nodia-cv-implementation-plan.md#25-requisitos-tecnologías-y-documentos-de-postulación--2026-11-27).
+
+## Entrada JSON de ofertas
+
+En **Generar CV → CV para oferta**, una persona con sesión elige **Manual**
+o **JSON**. Puede pegar JSON, elegir un `.json` o arrastrarlo al panel de
+archivo. **Copiar formato** entrega la plantilla para completarla. Se exigen
+`title`, `company` y una lista `technologies` con al menos una tecnología.
+`english_level` y `salary` son opcionales y se muestran como datos
+informativos en el navegador. El texto con contenido tiene prioridad sobre
+el archivo incluso si es inválido. Al borrar el texto se recupera el adjunto.
+
+Client extrae cargo, empresa y tecnologías para el contrato vigente de
+generación. El archivo y sus valores informativos se utilizan en el navegador.
+La persona sigue aplicando la selección de IA y pulsando **Generar borrador**.
+Esta entrada pertenece a la interfaz autenticada de Nodia CV.
+[Plan113 §36](../../../../mvp/113-nodia-cv-implementation-plan.md#36-entrada-manual-o-json-para-ofertas) ·
+[Casos de QA](../../../../QA/nodiaCV.md#entrada-json-de-ofertas).
 
 ## CV general en modo demo
 
@@ -204,7 +221,7 @@ mediante la inferencia y el cierre del transporte.
 | Solicitud ilustrativa | Intención | Datos faltantes/ambigüedad | Aclaración esperada |
 | --- | --- | --- | --- |
 | «Quiero mi currículum con lo que guardé en el perfil» | Preparar un CV general | Perfil guardado e idioma del documento | Remitir a **Generar CV → CV general** y a la vista previa para elegir plantilla |
-| «Adapta un CV a esta oferta» | Preparar un borrador | Perfil guardado, oferta, idioma y selección válida | Remitir a **Generar CV**. Allí se eligen y revisan los insumos |
+| «Adapta un CV a esta oferta» | Preparar un borrador | Perfil guardado, oferta, idioma y selección válida | Remitir a **Generar CV** y orientar al formato Manual o JSON según cómo tiene la oferta |
 | «Haz clicable la referencia de mi publicación» | Vincular la referencia en el PDF | DOI aportado por la persona y referencia incluida en la revisión | Añadir el DOI a esa línea de **Secciones adicionales** en Perfiles, incluir el contenido y preparar el PDF |
 | «Incluye esta habilidad que olvidé» | Revisar un requisito | Habilidad y respaldo que la persona confirma | Usar **Revisar** o actualizar el perfil conforme al flujo. Mantener el requisito pendiente si falta respaldo |
 | «¿El CV pasa los filtros ATS?» | Consultar comprobaciones de lectura o importación | Versión exacta y qué importador interesa | Dirigir a las comprobaciones. Explicar el alcance concreto de la evidencia disponible |
@@ -239,7 +256,7 @@ la sesión y el acceso al módulo.
 | Dato/concepto | Obligatorio, condicional u opcional | Significado y fuente contractual | Resolución/aclaración |
 | --- | --- | --- | --- |
 | Perfil guardado | Obligatorio para generar | Fuente revisada de la experiencia. La identidad y revisión proceden de Server | Crear o seleccionar el perfil desde Nodia CV. Con cero perfiles, la generación permanece deshabilitada |
-| Oferta e idioma | La oferta corresponde al CV adaptado. Ambos modos requieren idioma | Texto de la vacante y lengua de presentación del CV. El idioma de interfaz se configura aparte | Conservar el texto del usuario y revisar los campos que falten |
+| Oferta e idioma | La oferta corresponde al CV adaptado. Ambos modos requieren idioma | Entrada manual o JSON de la vacante y lengua de presentación del CV. El idioma de interfaz se configura aparte | Revisar los campos de la fuente activa. Ver [entrada JSON de ofertas](#entrada-json-de-ofertas) |
 | Selección de IA aplicada | Obligatoria para adaptar a una oferta | Conexión, modo, modelo e intensidad cuando corresponda | Aplicar una selección válida para CV. Distinguir configuración y disponibilidad comprobada |
 | Requisito y evidencia | Dependen de la oferta y de los datos confirmados | El respaldo puede proceder de experiencia, proyectos y competencias | Remitir a revisión cuando un requisito quede sin respaldo |
 | Plantilla, PDF e identidad de verificación | Según la revisión u operación solicitada | Presentación, bytes y prueba de lectura de un mismo documento | Usar la vista y estado de la identidad exacta |
@@ -364,6 +381,7 @@ requeriría contrato, registro y verificación según el
 
 | Revisión | Cambio y fuentes | Herramientas/contexto afectados | Compatibilidad/propuestas pendientes |
 | --- | --- | --- | --- |
+| 28 | Entrada manual o JSON para ofertas. [Plan113 §36](../../../../mvp/113-nodia-cv-implementation-plan.md#36-entrada-manual-o-json-para-ofertas). | Preparación de ofertas en la interfaz autenticada. | El contrato de generación conserva sus campos vigentes y los valores informativos se muestran en el navegador. |
 | 27 | Las tecnologías se sitúan en el área elegida o en el stack activo. [Plan113 §35](../../../../mvp/113-nodia-cv-implementation-plan.md#35-campos-opcionales-del-perfil-y-destino-de-tecnologías). | Generación, edición y sincronización según el perfil del idioma elegido. | Candidato local. Los CV guardados conservan sus asignaciones y la identidad de su PDF. |
 | 26 | Selección de tecnologías de la oferta, confirmación de evidencia y posición del selector al editar con IA. [Plan113 §25](../../../../mvp/113-nodia-cv-implementation-plan.md#25-requisitos-tecnologías-y-documentos-de-postulación--2026-11-27) · [Diseño](../../../../features/nodia-cv/ui-design.md#8-idiomas-edición-y-cv-público). | Revisión nativa de ofertas y edición de un CV guardado. | Candidato local. Las revisiones históricas sin confirmación conservan su estado de análisis. |
 | 25 | Acceso al CV publicado desde las acciones de su fila. [Diseño](../../../../features/nodia-cv/ui-design.md#8-idiomas-edición-y-cv-público). | Acceso desde el listado a la lectura pública existente. | Candidato local. |
