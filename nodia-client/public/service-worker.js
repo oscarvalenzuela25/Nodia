@@ -218,7 +218,7 @@ async function readAsset(event, path) {
   } catch {
     // Fetch the public asset from the origin if the cache is unavailable.
   }
-  const response = await fetch(event.request);
+  const response = await fetch(event.request).catch(() => Response.error());
   if (publicAssets.has(path) && isPublicAssetResponse(response, path)) {
     const copy = response.clone();
     event.waitUntil(caches.open(assetCache).then((cache) => cache.put(event.request, copy)).catch(() => {}));

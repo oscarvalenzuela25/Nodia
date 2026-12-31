@@ -6,6 +6,33 @@ Anotar después la corrección, la prueba que demuestra el resultado y
 la regla que evita repetirlo. Enlazar recibos o ejecuciones concretas.
 Usar datos sintéticos y omitir credenciales, sesiones y datos de clientes.
 
+## CLIENT-PWA-01 · Rechazo de red sin capturar al cargar recursos
+
+- **Resultado observado.** Al abrir Inicio, la consola repite `Uncaught
+  (in promise) TypeError: Failed to fetch` en `readAsset`
+  (`service-worker.js:222:26`). El worker publicado con la versión
+  `ad33a8f838b20f8d0b298788` ejecuta `fetch(event.request)` en esa línea.
+  Los cuatro recursos enlazados por el HTML de Inicio respondieron HTTP 200
+  en la comprobación. La causa del fallo de transporte en el navegador
+  del reporte sigue sin determinarse.
+- **Causa verificada.** En la base local `0d06c929a`, con caché vacía y
+  `fetch` rechazado con `TypeError: Failed to fetch`, la promesa que
+  `readAsset` pasa a `respondWith` rechaza con ese error. Los rechazos de
+  red escapan del worker para scripts, estilos y fuentes versionados.
+- **Corrección.** Convertir el rechazo del transporte en `Response.error()`.
+  El navegador conserva la señal de fallo del recurso y las respuestas HTTP
+  del origen se entregan tal como llegan.
+- **Prueba y prevención.** La regresión falló en la base para JavaScript, CSS
+  y WOFF2. Pasó con la corrección y comprobó que el worker entrega un 404
+  posterior sin modificarlo. En Chromium, un corte controlado al solicitar
+  un script fuera de caché reprodujo `TypeError: Failed to fetch` como
+  rechazo sin capturar en la base. Con la corrección sólo se registró el
+  fallo de carga del recurso (`net::ERR_FAILED`). El script cargó y se
+  ejecutó al recuperar la conexión. El build local `31f74db940baf6d8f035a72d`
+  abrió y recargó Inicio con el worker activo, sin fallos de recursos ni
+  excepciones de página.
+  [Prueba del worker](nodia-client/src/test/pwa/pushWorker.test.ts).
+
 ## CLIENT-UI-44 · La oferta JSON perdía datos durante la revisión o el reemplazo
 
 - **Detectado antes de fusionar [PR 340](https://github.com/oscarvalenzuela25/Nodia/pull/340), en `7ca06deda`.** Una tecnología explícita como `Dagger` queda fuera de Tecnologías si no figura en el perfil ni en las sugerencias incorporadas. Reemplazar un adjunto válido con `{` retira el adjunto activo. Un archivo mal codificado puede entrar con `�`. Un cargo con `\u0000` pasa el formulario y recibe `generation_input_too_large` en Server. `CV-24` también quedó asignado a dos casos.
