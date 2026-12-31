@@ -227,6 +227,28 @@ describe("offline startup in the versioned worker", () => {
   });
 });
 
+describe("versioned static resources", () => {
+  it.each([
+    ["script", "js"],
+    ["style", "css"],
+    ["font", "woff2"],
+  ])("reports a transport failure for an uncached %s without rejecting the worker response", async (destination, extension) => {
+    const worker = startWorker({ version: "111111111111111111111111" });
+    const request = {
+      method: "GET", destination, url: `${origin}/assets/entry-12345678.${extension}`, headers: new Headers(),
+    };
+    worker.networkFetch.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+
+    await expect(worker.request(request)).resolves.toMatchObject({ type: "error", status: 0 });
+    expect(worker.networkFetch).toHaveBeenCalledExactlyOnceWith(request);
+    expect(worker.cacheOpen).not.toHaveBeenCalled();
+
+    const notFound = new Response(null, { status: 404 });
+    worker.networkFetch.mockResolvedValueOnce(notFound);
+    await expect(worker.request(request)).resolves.toBe(notFound);
+  });
+});
+
 describe("Teacher offline reader shell", () => {
   const version = "111111111111111111111111";
   const path = "/nodia-teacher/downloads";
