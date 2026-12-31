@@ -1,6 +1,6 @@
 import { webcrypto } from "node:crypto";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { AxiosError, AxiosHeaders, type AxiosAdapter } from "axios";
 import { createMemoryRouter, RouterProvider } from "react-router";
@@ -43,10 +43,12 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
+afterEach(async () => {
+  cleanup();
+  await client.cancelQueries();
+  client.clear();
   vi.unstubAllGlobals();
   mainInstance.defaults.adapter = defaultAdapter;
-  client.clear();
   useAuthStore.setState({ user: null, token: null, sessionStatus: "anonymous" });
 });
 
@@ -153,7 +155,7 @@ describe("CV from a saved profile", () => {
 });
 
 describe("Bilingual offer admission", () => {
-  it("recovers a late Spanish receipt from the English preview and sends only the remaining language", async () => {
+  it.each(["manual", "json"] as const)("recovers a late Spanish receipt and sends only the remaining language (%s)", async (source) => {
     const form = profileEditorValues(profileRecordSchema.parse(profile));
     const bilingual = profileRecordSchema.parse({ ...profile, ...cvAddProfileLanguage(form, "en") });
     const selection = { connection_id: "53", mode: "api_key", model_id: "fixture-model", effort_id: "medium" } as const;
@@ -228,7 +230,24 @@ describe("Bilingual offer admission", () => {
     await user.click(await screen.findByRole("option", { name: profile.profile_name }));
     await user.click(await screen.findByRole("button", { name: t("generation_language") }));
     await user.click(await screen.findByRole("option", { name: t("generation_both_languages") }));
-    await user.type(screen.getByRole("textbox", { name: new RegExp(t("generation_offer")) }), "Synthetic job posting");
+    const manualField = () => screen.getByRole("textbox", { name: new RegExp(t("generation_offer")) });
+    const manualOffer = "Synthetic job posting";
+    const jsonData = { title: "Platform Developer", company: "Example Co", technologies: ["TypeScript"] };
+    const selectSource = (format: "manual" | "json") => user.click(within(
+      screen.getByRole("group", { name: t("generation_offer_source.label") }),
+    ).getByRole("button", { name: t(`generation_offer_source.${format}`) }));
+    const jsonField = () => screen.getByRole("textbox", { name: t("generation_offer_json.paste") });
+    await user.type(manualField(), manualOffer);
+    if (source === "json") {
+      await selectSource("json");
+      expect(screen.queryByRole("textbox", { name: new RegExp(t("generation_offer")) })).toBeNull();
+      await user.click(jsonField());
+      await user.paste(JSON.stringify({ ...jsonData, technologies: [] }));
+      await selectSource("manual");
+      expect(manualField()).toHaveValue(manualOffer);
+      await selectSource("json");
+      expect(jsonField()).toHaveValue(JSON.stringify({ ...jsonData, technologies: [] }));
+    }
 
     const selector = screen.getByRole("button", { name: t("model_selector.title") });
     await waitFor(() => expect(selector).toBeEnabled());
@@ -240,6 +259,12 @@ describe("Bilingual offer admission", () => {
     await user.click(apply);
 
     const generate = screen.getByRole("button", { name: t("generation_start") });
+    if (source === "json") {
+      expect(generate).toBeDisabled();
+      expect(attempts).toEqual([]);
+      await user.clear(jsonField());
+      await user.paste(JSON.stringify({ ...jsonData, english_level: "B2", salary: 0 }, null, 2));
+    }
     await waitFor(() => expect(generate).toBeEnabled());
     await user.click(generate);
     expect(await screen.findByText(t("generation_admission_uncertain"))).toBeVisible();
@@ -261,10 +286,12 @@ describe("Bilingual offer admission", () => {
     const preview = screen.getByRole("region", { name: t("generation_preview") });
     await waitFor(() => expect(preview).toHaveAttribute("data-cv-preview-draft", receiptIds.en));
     expect(screen.queryByText(t("generation_waiting_for_languages"))).not.toBeInTheDocument();
-    expect(attempts).toEqual([
-      expect.objectContaining({ language: "es", selection }),
-      expect.objectContaining({ language: "en", selection }),
-    ]);
+    const transmitted = source === "json"
+      ? { vacancy_title: jsonData.title, vacancy_company: jsonData.company, offer_text: JSON.stringify(jsonData) }
+      : { vacancy_title: "", vacancy_company: "", offer_text: manualOffer };
+    expect(attempts).toEqual((["es", "en"] as const).map(language => ({
+      ...transmitted, language, selection, request_key: expect.any(String), profile_id: profile.id, profile_revision: profile.revision,
+    })));
     expect(attempts[0].request_key).not.toBe(attempts[1].request_key);
   });
 });

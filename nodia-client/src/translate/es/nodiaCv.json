@@ -498,6 +498,43 @@
   "generation_vacancy_title": "Cargo de la oferta",
   "generation_vacancy_company": "Empresa",
   "generation_offer": "Oferta de trabajo",
+  "generation_offer_source": {
+    "label": "Formato de la oferta",
+    "manual": "Manual",
+    "json": "JSON"
+  },
+  "generation_offer_json": {
+    "paste": "Pegar JSON",
+    "copy": "Copiar formato",
+    "copied": "Formato copiado",
+    "copy_fallback": "Selecciona y copia el formato JSON",
+    "rules": "title, company y technologies son obligatorios. english_level y salary son opcionales e informativos.",
+    "file_label": "Archivo JSON",
+    "file_native_label": "Seleccionar archivo JSON",
+    "file_drop": "Arrastra un archivo .json",
+    "file_choose": "Elegir archivo",
+    "file_replace": "Cambiar archivo",
+    "file_remove": "Quitar archivo",
+    "file_priority": "El texto pegado tiene prioridad.",
+    "file_disabled": "Borra el texto pegado para adjuntar un archivo.",
+    "file_waiting": "En espera. Se usará el texto pegado.",
+    "file_reading": "Revisando archivo…",
+    "file_ready": "Archivo válido. Listo para usar.",
+    "english_level": "Nivel de inglés",
+    "salary": "Salario",
+    "error": {
+      "invalid_json": "Revisa la sintaxis del JSON.",
+      "invalid_object": "Usa un objeto JSON con los campos del formato.",
+      "title": "Escribe en title un cargo de hasta 160 caracteres.",
+      "company": "Escribe en company una empresa de hasta 160 caracteres.",
+      "technologies": "Usa en technologies una lista de nombres de tecnología sin elementos vacíos.",
+      "english_level": "Escribe english_level como texto o deja el campo vacío.",
+      "salary": "Escribe salary como texto o número, o deja el campo vacío.",
+      "too_large": "El JSON supera el tamaño permitido. Reduce el contenido y vuelve a intentarlo.",
+      "file_type": "Selecciona un solo archivo con extensión .json.",
+      "unreadable": "No se pudo leer el archivo. Elígelo de nuevo o pega su contenido."
+    }
+  },
   "generation_preview": "Vista previa del contenido",
   "generation_preview_empty": "El borrador aparecerá aquí cuando la generación termine.",
   "ai_edit": {

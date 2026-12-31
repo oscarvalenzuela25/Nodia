@@ -39,6 +39,7 @@ import {
   type CvGenerationView,
 } from "../../infrastructure/useCvGenerationWorkflow";
 import CvModelSelector from "../CvModelSelector";
+import CvOfferJsonInput, { useCvOfferJson } from "../CvOfferJsonInput";
 import { CvAiEditDialog } from "../CvAiEditDialog/CvAiEditDialog";
 import CvDraftPdf, { type CvDraftPdfHandle } from "../CvDraftPdf/CvDraftPdf";
 import CvOfferAnalysis from "../CvRequirements/CvOfferAnalysis";
@@ -48,7 +49,7 @@ import CvDraftDocument from "./CvDraftDocument";
 import ReviewEvidenceDialog from "./ReviewEvidenceDialog";
 import { cvPreviewCoverage, cvPreviewPresentation } from "./previewPresentation";
 import { useCvEvidenceHighlight } from "./useCvEvidenceHighlight";
-import { cvFieldsGrid, cvModeChoice, cvPrimaryHover, cvWorkspaceGrid, cvWorkspaceHeading, cvWorkspaceSection } from "./styles";
+import { cvFieldsGrid, cvModeChoice, cvOfferSourceChoice, cvPrimaryHover, cvWorkspaceColumn, cvWorkspaceGrid, cvWorkspaceHeading } from "./styles";
 
 const primaryAction = { minHeight: 44, width: { xs: "100%", sm: "auto" }, flexShrink: 0 };
 const wrap = { overflowWrap: "anywhere" } as const;
@@ -64,6 +65,7 @@ type Props = {
 type ReviewTarget = { view: CvGenerationView; requirement: CvRequirement };
 type EditTarget = { view: CvGenerationView; selection: NodiaAiSelection };
 type DraftMode = "profile" | "offer";
+type OfferSource = "manual" | "json";
 type OfferLanguageChoice = CvVersionLanguage | "both";
 type TemplateChoice = { draftId: string; template: CvPdfTemplate };
 
@@ -74,6 +76,8 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
   const currentMode = mode;
   const general = currentMode === "profile";
   const offerActive = active && !general;
+  const [offerSource, setOfferSource] = useState<OfferSource>("manual");
+  const jsonOffer = useCvOfferJson();
   const [profileId, setProfileId] = useState<string | null>(null);
   const [offerLanguage, setOfferLanguage] = useState<OfferLanguageChoice>("es");
   const [previewLanguage, setPreviewLanguage] = useState<CvVersionLanguage | null>(null);
@@ -122,7 +126,8 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
     defaultValues: emptyOffer,
   });
   const watched = useWatch({ control });
-  const validated = general ? null : cvOfferSchema.safeParse(watched);
+  const validated = !general && offerSource === "manual" ? cvOfferSchema.safeParse(watched) : null;
+  const offer = general ? null : offerSource === "json" ? jsonOffer.offer : validated?.data;
   const profile =
     profileDetail.data?.id === profileId && !profileDetail.isError ? profileDetail.data : undefined;
   const profileLanguages = profile ? cvProfileLanguages(profile) : [];
@@ -159,8 +164,8 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
       listedModel.efforts.some((effort) => effort.effort_id === selection?.effort_id)),
   );
   const draftInput =
-    profile && profileRevisionCurrent && selection && validated?.success
-      ? { ...validated.data, language: documentLanguage, profile_id: profile.id, profile_revision: profile.revision, selection }
+    profile && profileRevisionCurrent && selection && offer
+      ? { ...offer, language: documentLanguage, profile_id: profile.id, profile_revision: profile.revision, selection }
       : null;
   const identity = draftInput ? cvInputIdentity(draftInput) : null;
   const otherWorkflow = alternateWorkflowVisible ? firstWorkflow : secondWorkflow;
@@ -217,6 +222,7 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
     spanishDraft.clear();
     englishDraft.clear();
     reset(emptyOffer);
+    jsonOffer.clear();
     setProfileId(null);
     setOfferLanguage("es");
     setPreviewLanguage(null);
@@ -237,7 +243,7 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
   const hasFields = Boolean(profileId || (!general && (
     selection || selectionDirty || workflow.receipt ||
     admissionWorkflow.uncertain || admissionWorkflow.priorRequest || admissionWorkflow.admissionError ||
-    watched.offer_text || watched.vacancy_title || watched.vacancy_company
+    watched.offer_text || watched.vacancy_title || watched.vacancy_company || jsonOffer.hasInput
   )));
   const offerBusy = firstWorkflow.busy || (bothForOffer && secondWorkflow.busy);
   const offerWorking = firstWorkflow.working || (bothForOffer && secondWorkflow.working);
@@ -303,34 +309,33 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
       ? "generation_state." + status
       : null;
 
-  const submit = handleSubmit(
-    (values) => {
-      if (blocked || !profile || !selection) return;
-      const firstLanguage = bothForOffer ? "es" : primaryOfferLanguage;
-      const input = { ...values, language: firstLanguage, profile_id: profile.id, profile_revision: profile.revision, selection } as const;
-      const secondaryInput = { ...input, language: "en" } as const;
-      const needsFirst = !bothForOffer || !firstWorkflow.visible ||
-        cvInputIdentity(firstWorkflow.visible.intent) !== cvInputIdentity(input);
-      const needsSecond = bothForOffer && (!secondWorkflow.visible ||
-        cvInputIdentity(secondWorkflow.visible.intent) !== cvInputIdentity(secondaryInput));
-      const begin = async () => {
-        if (needsFirst || !needsSecond) {
-          const primary = cvProfileForLanguage(profile, firstLanguage);
-          if (!primary || !await firstWorkflow.generate(input, primary)) return;
-        }
-        if (needsSecond || !needsFirst) {
-          const secondary = cvProfileForLanguage(profile, "en");
-          if (secondary) await secondWorkflow.generate(secondaryInput, secondary);
-        }
-      };
-      if (bothForOffer && needsFirst !== needsSecond) {
-        void begin();
-        return;
+  const submitOffer = (values: Omit<CvOffer, "language">) => {
+    if (blocked || !profile || !selection) return;
+    const firstLanguage = bothForOffer ? "es" : primaryOfferLanguage;
+    const input = { ...values, language: firstLanguage, profile_id: profile.id, profile_revision: profile.revision, selection } as const;
+    const secondaryInput = { ...input, language: "en" } as const;
+    const needsFirst = !bothForOffer || !firstWorkflow.visible ||
+      cvInputIdentity(firstWorkflow.visible.intent) !== cvInputIdentity(input);
+    const needsSecond = bothForOffer && (!secondWorkflow.visible ||
+      cvInputIdentity(secondWorkflow.visible.intent) !== cvInputIdentity(secondaryInput));
+    const begin = async () => {
+      if (needsFirst || !needsSecond) {
+        const primary = cvProfileForLanguage(profile, firstLanguage);
+        if (!primary || !await firstWorkflow.generate(input, primary)) return;
       }
-      exit.request(() => {
-        void begin();
-      });
-    },
+      if (needsSecond || !needsFirst) {
+        const secondary = cvProfileForLanguage(profile, "en");
+        if (secondary) await secondWorkflow.generate(secondaryInput, secondary);
+      }
+    };
+    if (bothForOffer && needsFirst !== needsSecond) {
+      void begin();
+      return;
+    }
+    exit.request(() => { void begin(); });
+  };
+  const submitManual = handleSubmit(
+    submitOffer,
     (errors) => {
       if (errors.offer_text) requestAnimationFrame(() => document.getElementById(id + "-offer")?.focus());
       else if (errors.vacancy_title)
@@ -366,7 +371,7 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
           <Stack
             component="section"
             spacing={2.25}
-            sx={cvWorkspaceSection}
+            sx={cvWorkspaceColumn}
             aria-labelledby={id + "-prepare"}
           >
             <Stack direction="row" useFlexGap
@@ -415,8 +420,12 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
               spacing={2}
               noValidate
               onSubmit={(event) => {
-                if (general) event.preventDefault();
-                else void submit(event);
+                if (!general && offerSource === "manual") {
+                  void submitManual(event);
+                  return;
+                }
+                event.preventDefault();
+                if (!general && jsonOffer.offer) submitOffer(jsonOffer.offer);
               }}
             >
               <SelectSingleInput
@@ -437,6 +446,18 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
                   if (!profiles.isFetching) void profiles.fetchNextPage();
                 }}
               />
+              {!general && (
+                <ToggleButtonGroup
+                  exclusive value={offerSource} color="primary" size="small" disabled={modeLocked}
+                  aria-label={t("generation_offer_source.label")} sx={{ alignSelf: "flex-end" }}
+                  onChange={(_event, next: OfferSource | null) => {
+                    if (next && !modeLocked) exit.request(() => setOfferSource(next));
+                  }}
+                >
+                  <ToggleButton value="manual" sx={cvOfferSourceChoice}>{t("generation_offer_source.manual")}</ToggleButton>
+                  <ToggleButton value="json" sx={cvOfferSourceChoice}>{t("generation_offer_source.json")}</ToggleButton>
+                </ToggleButtonGroup>
+              )}
               {!general && profileLanguages.length === 2 && (
                 <SelectSingleInput
                   id={id + "-language"}
@@ -462,7 +483,10 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
               {general && !profileId && !profiles.isFetching && !noProfiles && !profiles.isError && (
                 <Typography variant="body2" color="text.secondary">{t("generation_profile_hint")}</Typography>
               )}
-              {!general && <>
+              {!general && offerSource === "json" && (
+                <CvOfferJsonInput id={id + "-offer-json"} disabled={modeLocked} input={jsonOffer} />
+              )}
+              {!general && offerSource === "manual" && <>
               <Box sx={cvFieldsGrid}>
                 {(["vacancy_title", "vacancy_company"] as const).map((name) => (
                   <Controller
@@ -717,7 +741,7 @@ export default function CvGeneration({ active, onCreateProfile, onDenial, onOpen
           />
         )}
         </Stack>
-        <Stack component="section" spacing={2} sx={cvWorkspaceSection} ref={previewRef}
+        <Stack component="section" spacing={2} sx={cvWorkspaceColumn} ref={previewRef}
           id={id + "-preview-panel"} aria-labelledby={id + "-preview"} data-cv-preview-draft={draftId ?? undefined}
           data-cv-scroll-requirement={highlight.scrollRequirementId}>
           <Stack spacing={0.75}>

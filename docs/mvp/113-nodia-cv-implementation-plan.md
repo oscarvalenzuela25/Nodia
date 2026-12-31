@@ -11,13 +11,13 @@ describen el flujo histórico.
 
 ## 1. Resultado y alcance
 
-Una persona con acceso a **Nodia CV** en **Herramientas** guarda perfiles profesionales. Pega una oferta, elige idioma y una selección exacta de IA y revisa un borrador adaptado. Puede aportar evidencia que olvidó registrar, comparar plantillas y revisar el texto extraído del PDF final. **Guardar versión** crea un CV recuperable con los mismos bytes del PDF revisado. La persona descarga el documento y realiza la postulación.
+Una persona con acceso a **Nodia CV** en **Herramientas** guarda perfiles profesionales. Ingresa una oferta [manualmente o en JSON](#36-entrada-manual-o-json-para-ofertas), elige idioma y una selección exacta de IA y revisa un borrador adaptado. Puede aportar evidencia que olvidó registrar, comparar plantillas y revisar el texto extraído del PDF final. **Guardar versión** crea un CV recuperable con los mismos bytes del PDF revisado. La persona descarga el documento y realiza la postulación.
 
 | Solicitud | Resultado esperado |
 | --- | --- |
 | Acceso asignable | Ruta canónica /nodia-cv registrada en router, selector de rutas de Módulos y política HTTP. Configurar el grupo Herramientas y asignar el acceso desde los flujos existentes. |
 | Perfiles completos | Alta, edición, duplicación precargada y borrado confirmado. Experiencias y proyectos repetibles, competencias por área, formación, certificaciones, idiomas y secciones adicionales. |
-| Adaptación a una oferta | Pegar la descripción completa. Mostrar los requisitos detectados, su importancia y su evidencia o brecha. Añadir evidencia confirmada en revisión. |
+| Adaptación a una oferta | Pegar la descripción completa o ingresar la oferta en JSON. Mostrar los requisitos detectados, su importancia y su evidencia o brecha. Añadir evidencia confirmada en revisión. |
 | Selección de IA | Modelo y modo en dos líneas. Popover anclado arriba con conexión, Agentic/API key, modelo e intensidad. Catálogo y elegibilidad reales. |
 | Generar y revisar | Bloqueo sin perfil guardado. Vista previa de contenido, PDF y texto extraído. El resumen profesional se administra en Perfiles. Guardado y borrado de versiones con identidad propia. |
 | Lectura ATS | Clásica y Compacta de una columna, ES/EN, diagnóstico sobre el PDF exacto y pruebas de importación autorizadas por ATS objetivo. |
@@ -1497,3 +1497,63 @@ ya existentes. El guardado de esa revisión se resuelve en Nodia Server.
 [QA](../QA/nodiaCV.md#casos) ·
 [Perfiles](../nodia-ai/knowledge/nodia-cv/features/profiles.md) ·
 [Generación](../nodia-ai/knowledge/nodia-cv/features/tailoring-and-verified-versions.md).
+
+## 36. Entrada manual o JSON para ofertas
+
+El compositor de Codex Desktop permite pegar texto y adjuntar archivos. En
+**CV para oferta**, Nodia añade una entrada estructurada con campos validados
+y una regla explícita para decidir qué fuente usar. El selector **Manual /
+JSON** está debajo de **Perfil** en la sesión autenticada. Abre en **Manual** y
+conserva la entrada de cada formato al alternar. Si hay un CV generado pendiente
+de guardado, alternar pasa por la confirmación del borrador. Limpiar campos
+conserva el formato seleccionado.
+
+El modo JSON admite pegar el objeto, seleccionar o arrastrar un solo archivo
+`.json`. **Copiar formato** entrega la plantilla vacía. El panel de archivo
+identifica el adjunto, indica si está listo o requiere corrección y permite
+cambiarlo o quitarlo. El texto con caracteres distintos de espacios tiene
+prioridad, incluso si falla la validación. Bloquea la carga por selector y
+arrastre. Al vaciar el campo, el adjunto vuelve a ser la fuente activa.
+
+| Campo | Regla de entrada |
+| --- | --- |
+| `title` | Obligatorio. Texto de 1 a 160 caracteres tras quitar espacios de los extremos. |
+| `company` | Obligatorio. Texto de 1 a 160 caracteres tras quitar espacios de los extremos. |
+| `technologies` | Obligatorio. Lista con al menos una cadena. Cada elemento debe tener contenido tras quitar espacios de los extremos. |
+| `english_level` | Opcional. Texto o `null`. Se muestra como información local. |
+| `salary` | Opcional. Texto, número o `null`. Se muestra como información local. |
+
+El límite de la entrada JSON es de 96 KiB en UTF-8. El texto normalizado
+conserva el límite de 24 KiB del contrato de generación. Client mapea `title`
+y `company` a `vacancy_title` y `vacancy_company`. `offer_text` recibe un JSON
+compacto que serializa `title`, `company` y `technologies` en ese orden, con
+los espacios de los extremos retirados de cada cadena. El orden de las
+propiedades y los espacios de formato del JSON de origen carecen de efecto
+sobre el envío. Los dos valores informativos y las propiedades adicionales quedan
+fuera del envío. El archivo se lee localmente en el navegador.
+
+**Generar borrador** usa el POST vigente con perfil, revisión, idioma,
+selección aplicada y clave de solicitud. La admisión, los recibos y la
+recuperación conservan el contrato de [CV-03](#12-motor-de-generación-cv-03--2026-11-24).
+La verificación del formulario y del transporte interceptado se documenta
+en [QA de Nodia CV](../QA/nodiaCV.md#entrada-json-de-ofertas). La inferencia por
+selección y la publicación conservan sus evidencias propias.
+
+En la primera pasada de Chromium a 320 px, **Manual** se partió en dos líneas.
+El selector compacto heredaba el reparto flexible y los saltos de palabra
+de los botones del tipo de CV, pensados para ocupar toda la fila en móvil.
+El selector de formato usa botones de 44 px de alto con etiquetas de una línea.
+La repetición midió una sola línea por etiqueta a 320 y 1440 px.
+
+La comprobación del build local sobre `0d06c929abd7` recorrió `/nodia-cv` con
+una cuenta sintética `super_admin` y peticiones interceptadas en Chromium. En escritorio
+oscuro en español se usó texto pegado con Agentic y esfuerzo Medio. En móvil
+claro en inglés se usó un archivo con API key y esfuerzo Medio. Cada recorrido
+produjo un POST controlado con el cargo, empresa y tecnologías de la fuente
+activa. Se comprobó el objetivo de una línea en ambos anchos, la copia de la
+plantilla, la selección por teclado, el arrastre, el bloqueo con texto inválido
+y la aparición del borrador sintético tras el envío. Hubo cero despachos a
+proveedores. Pasaron las 207 pruebas de Client para Nodia CV y la compilación.
+
+[Interfaz](../features/nodia-cv/ui-design.md#31-preparación-y-requisitos) ·
+[Ficha de generación](../nodia-ai/knowledge/nodia-cv/features/tailoring-and-verified-versions.md#entrada-json-de-ofertas).
