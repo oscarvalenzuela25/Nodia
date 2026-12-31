@@ -2,9 +2,10 @@ import type {
   CvEvidenceFact,
   CvEvidenceSection,
   CvTailoringDraft,
+  CvTechnologyDestination,
 } from '../engine/index.js';
 import { cvPresentationSectionOrder } from '../engine/evidence.js';
-import { normalizeCvTechnologyName } from '../engine/technologies.js';
+import { cvTechnologyDestinations, normalizeCvTechnologyName } from '../engine/technologies.js';
 import type {
   CvDraftReviewContent,
   CvDraftReviewEvidence,
@@ -44,6 +45,7 @@ export interface CvPdfSourceSnapshot {
   evidence: CvDraftReviewEvidence[];
   section_order?: CvEvidenceSection[];
   technologies?: NonNullable<CvDraftReviewContent['technologies']>;
+  technology_destinations?: CvTechnologyDestination[];
 }
 
 const headings = {
@@ -156,6 +158,9 @@ function snapshotTechnologies(
           included.has(normalizeCvTechnologyName(name)),
       )
       .map((entry) => ({ ...entry })),
+    ...(technologies.placements?.length
+      ? { placements: technologies.placements.map((placement) => ({ ...placement })) }
+      : {}),
   };
 }
 
@@ -192,10 +197,17 @@ export function snapshotCvPdfSource(
       whatsapp_enabled,
       linkedin_url,
       github_url,
+      include_github_url,
       portfolio_url,
+      include_portfolio_url,
     },
   } = profile;
   const technologies = snapshotTechnologies(review.technologies);
+  const placedAreas = new Set(technologies?.placements?.map(({ destination_id }) => destination_id));
+  const technologyDestinations = placedAreas.size
+    ? cvTechnologyDestinations(draft, profile.include_main_stack !== false)
+      .filter(({ id }) => id !== 'main_stack' && placedAreas.has(id))
+    : [];
   const links = includeLinks ? cvPdfLinksForFacts(profile, facts, source.profileOnly) : {};
   const workReferences = source.profileOnly
     ? profile.work_references?.filter(
@@ -218,8 +230,8 @@ export function snapshotCvPdfSource(
         phone,
         ...(whatsapp_enabled === true ? { whatsapp_enabled } : {}),
         linkedin_url,
-        github_url,
-        portfolio_url,
+        github_url: include_github_url === false ? undefined : github_url,
+        portfolio_url: include_portfolio_url === false ? undefined : portfolio_url,
       },
     },
     facts,
@@ -233,6 +245,7 @@ export function snapshotCvPdfSource(
       ? { section_order: [...review.section_order] }
       : {}),
     ...(technologies ? { technologies } : {}),
+    ...(technologyDestinations.length ? { technology_destinations: technologyDestinations } : {}),
   };
 }
 
@@ -294,6 +307,7 @@ function entryBlocks(
   section: CvEvidenceSection,
   language: CvPdfLanguage,
   links?: CvPdfFactLinks,
+  placedSkills?: { name?: string; terms: string[] },
 ): CvPdfBlock[] {
   const fields = new Map(group.map((fact) => [fact.field, fact]));
   const spec = entryFields[section];
@@ -301,14 +315,16 @@ function entryBlocks(
     const fact = fields.get(field);
     return fact ? [fact] : [];
   });
-  const name = identity.map(({ text }) => text).join(' - ');
+  const name = identity.map(({ text }) => text).join(' - ') || placedSkills?.name;
   const date = entryDate(section, fields, language);
   const details = group.filter(
     ({ field }) =>
       !spec?.identity.includes(field) && !spec?.date?.includes(field),
   );
   const termFacts = details.filter(({ field }) => field === spec?.terms);
-  const terms = termFacts.map(({ text }) => text).join(', ');
+  const termTexts = termFacts.map(({ text }) => text);
+  const knownTerms = new Set(termTexts.map((term) => term.toLowerCase()));
+  const terms = [...termTexts, ...(placedSkills?.terms ?? []).filter((term) => !knownTerms.has(term.toLowerCase()))].join(', ');
   const metadata = details.filter(({ field }) => spec?.metadata?.includes(field));
   const content = details.filter(({ field }) => !spec?.metadata?.includes(field));
 
@@ -323,7 +339,7 @@ function entryBlocks(
           text: name,
           keepWithNext: !!date || details.length > 0,
         },
-        links?.[identity[0].id],
+        identity[0] ? links?.[identity[0].id] : undefined,
       ),
     );
   }
@@ -415,7 +431,14 @@ export function composeCvPdfDocument(
       blocks.push({ kind: 'contact', text, url: presentationUrl(text) });
   }
   for (const block of blocks.slice(0, -1)) block.keepWithNext = true;
-  const technicalSkills = technologies ? [...technologies.included] : [];
+  const placementIds = new Map(technologies?.placements?.map(({ name, destination_id }) => [name, destination_id]));
+  const skillAreas = new Map(snapshot.technology_destinations?.map(({ id, name }) => [id, { name, terms: [] as string[] }]));
+  const technicalSkills: string[] = [];
+  for (const name of technologies?.included ?? []) {
+    const placement = placementIds.get(name);
+    if (!placement || placement === 'main_stack') technicalSkills.push(name);
+    else skillAreas.get(placement)?.terms.push(name);
+  }
 
   const bySection = new Map<CvEvidenceSection, Map<string, CvEvidenceFact[]>>();
   for (const fact of facts) {
@@ -434,6 +457,11 @@ export function composeCvPdfDocument(
     groups.set(fact.groupId, group);
     bySection.set(section, groups);
   }
+  const skillGroups = bySection.get('skills') ?? new Map<string, CvEvidenceFact[]>();
+  for (const [id, area] of skillAreas) {
+    if (area.terms.length && !skillGroups.has(id)) skillGroups.set(id, []);
+  }
+  if (skillGroups.size) bySection.set('skills', skillGroups);
 
   const order = section_order?.length
     ? cvPresentationSectionOrder(section_order).flatMap(
@@ -453,8 +481,8 @@ export function composeCvPdfDocument(
     }
     const groups = bySection.get(section);
     if (!groups) continue;
-    const content = [...groups.values()].flatMap((group) =>
-      entryBlocks(group, section, language, links),
+    const content = [...groups].flatMap(([id, group]) =>
+      entryBlocks(group, section, language, links, section === 'skills' ? skillAreas.get(id) : undefined),
     );
     if (!content.length) continue;
     blocks.push(heading(labels[section]));

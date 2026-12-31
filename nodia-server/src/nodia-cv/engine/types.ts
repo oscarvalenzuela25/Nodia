@@ -43,6 +43,7 @@ export interface PreparedCvTailoring {
   readonly evidence: readonly CvEvidenceFact[];
   readonly editRequirements?: readonly CvDraftRequirement[];
   readonly editTechnologyOptions?: CvTechnologyOption[];
+  readonly editTechnologyDestinations?: CvTechnologyDestination[];
 }
 
 export type CvRequirementKind = 'required' | 'preferred' | 'uncertain';
@@ -63,6 +64,11 @@ export interface CvTechnologyOption {
   requirement_ids: string[];
 }
 
+export interface CvTechnologyDestination {
+  id: string;
+  name?: string;
+}
+
 export interface CvTailoringDraft {
   schemaVersion: typeof CV_TAILORING_SCHEMA_VERSION;
   locale: CvTailoringLocale;
@@ -70,6 +76,7 @@ export interface CvTailoringDraft {
   selectedFacts: CvEvidenceFact[];
   remainingFacts: CvEvidenceFact[];
   technologyOptions?: CvTechnologyOption[];
+  technologyDestinations?: CvTechnologyDestination[];
 }
 
 export type CvTailoringErrorCode =

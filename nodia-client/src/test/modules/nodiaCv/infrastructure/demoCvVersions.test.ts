@@ -213,6 +213,35 @@ it("keeps a historical save request idempotent after synchronizing to a differen
     .rejects.toMatchObject({ key: "nodiaCv:request_key_conflict" });
 });
 
+it("removes disabled items when synchronizing a demo CV and keeps their values in the saved profile", async () => {
+  const contact = { github_url: "https://example.invalid/github", portfolio_url: "https://example.invalid/portfolio" };
+  const experience = { id: newProfileId, company: "Equipo editorial", position: "Diseño", status: undefined,
+    highlights: [], technologies: ["Figma"] };
+  const project = { id: newProfileId, name: "Catálogo", contributions: [], technologies: ["Penpot"] };
+  const included = { main_stack: ["Storybook"], contact, experiences: [experience], projects: [project] };
+  replaceProfile(included);
+  const saved = await saveDemoCvVersion(candidate());
+  await syncDemoCvVersion(await readDemoCvVersion(saved.id));
+  const visible = await readDemoCvVersion(saved.id);
+  const optionalContent = ["Storybook", contact.github_url, contact.portfolio_url, "Figma", "Penpot"];
+  for (const text of optionalContent) expect(visible.extracted_text).toContain(text);
+
+  const excluded = {
+    ...included, revision: 2, include_main_stack: false,
+    contact: { ...contact, include_github_url: false, include_portfolio_url: false },
+    experiences: [{ ...experience, include_technologies: false }],
+    projects: [{ ...project, include_technologies: false }],
+  };
+  replaceProfile(excluded);
+  await syncDemoCvVersion(visible);
+  const synced = await readDemoCvVersion(saved.id);
+  expect(synced).toMatchObject({ id: saved.id, missing_contact: true });
+  for (const text of optionalContent) expect(synced.extracted_text).not.toContain(text);
+  expect(synced.extracted_text).toContain("Equipo editorial");
+  expect(synced.extracted_text).toContain("Catálogo");
+  expect(synced.profile).toMatchObject(excluded);
+});
+
 it("duplicates both exact variants and rejects a stale sync after a manual edit", async () => {
   const locale = {
     professional_title: "Frontend engineer", main_stack: [], contact: {},

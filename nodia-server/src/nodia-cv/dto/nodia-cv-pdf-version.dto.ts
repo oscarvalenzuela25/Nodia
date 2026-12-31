@@ -30,6 +30,7 @@ import {
 import type {
   CvDraftRequirement,
   CvEvidenceFact,
+  CvTechnologyDestination,
   CvTechnologyOption,
 } from '../engine/index.js';
 import type { CvDraftReviewEvidence, CvTechnologyReview } from '../types/nodia-cv-generation.types.js';
@@ -289,14 +290,23 @@ class NodiaCvSavedTechnologyOptionDto implements CvTechnologyOption {
   @ApiProperty({ type: [String] }) requirement_ids!: string[];
 }
 
+class NodiaCvSavedTechnologyDestinationDto implements CvTechnologyDestination {
+  @ApiProperty({ type: String }) id!: string;
+  @ApiPropertyOptional({ type: String }) name?: string;
+}
+
 export class NodiaCvVersionAnalysisDto {
   @ApiProperty({ type: [NodiaCvSavedRequirementDto] })
   requirements!: CvDraftRequirement[];
   @ApiProperty({ type: [NodiaCvSavedFactDto] }) facts!: CvEvidenceFact[];
   @ApiProperty({ type: [NodiaCvSavedEvidenceDto] })
   evidence!: CvDraftReviewEvidence[];
+  @ApiPropertyOptional({ type: [String], maxItems: 128 })
+  confirmed_requirement_ids?: string[];
   @ApiPropertyOptional({ type: [NodiaCvSavedTechnologyOptionDto] })
   technology_options?: CvTechnologyOption[];
+  @ApiPropertyOptional({ type: [NodiaCvSavedTechnologyDestinationDto] })
+  technology_destinations?: CvTechnologyDestination[];
   @ApiPropertyOptional({ type: NodiaCvTechnologyReviewDto })
   technologies?: CvTechnologyReview;
 }

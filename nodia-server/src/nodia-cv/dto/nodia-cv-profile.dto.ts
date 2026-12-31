@@ -129,6 +129,14 @@ function collection(model: () => new () => object) {
   );
 }
 
+function includeInCv() {
+  return applyDecorators(
+    ApiPropertyOptional({ type: Boolean, default: true }),
+    present,
+    IsBoolean(),
+  );
+}
+
 class CvProfileEntryDto {
   @ApiPropertyOptional({
     type: String,
@@ -160,7 +168,9 @@ export class CvContactDto {
 
   @presentationUrl() linkedin_url?: string;
   @presentationUrl() github_url?: string;
+  @includeInCv() include_github_url?: boolean;
   @presentationUrl() portfolio_url?: string;
+  @includeInCv() include_portfolio_url?: boolean;
 }
 
 export class CvExperienceDto extends CvProfileEntryDto {
@@ -177,6 +187,7 @@ export class CvExperienceDto extends CvProfileEntryDto {
   @precision(month, '2026-11') end_month?: string;
   @lines() highlights?: string[];
   @lines(100) technologies?: string[];
+  @includeInCv() include_technologies?: boolean;
 }
 
 export class CvProjectDto extends CvProfileEntryDto {
@@ -188,6 +199,7 @@ export class CvProjectDto extends CvProfileEntryDto {
   @precision(month, '2026-11') end_month?: string;
   @lines() contributions?: string[];
   @lines(100) technologies?: string[];
+  @includeInCv() include_technologies?: boolean;
   @presentationUrl() url?: string;
 }
 
@@ -242,6 +254,7 @@ class NodiaCvProfileLocaleDto {
   @optionalText() second_title?: string;
   @optionalText(4000) summary?: string;
   @lines(100) main_stack?: string[];
+  @includeInCv() include_main_stack?: boolean;
 
   @ApiPropertyOptional({ type: CvContactDto })
   @present

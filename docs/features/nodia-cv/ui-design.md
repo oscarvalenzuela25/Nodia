@@ -89,6 +89,14 @@ de ancho. Seguir [DESIGN §9–10](../../../nodia-client/DESIGN.md#9-lineamiento
    requiere su nombre y teléfono y admite un cargo o relación opcional.
    **Incluir en el CV general** empieza desmarcado. Al activarlo, los datos
    de ese contacto aparecen en la vista previa y en el PDF del CV general.
+8. Conservar el separador entre ítems de una misma sección. El último ítem
+   cede la separación a la regla superior de la siguiente sección.
+9. Junto a la etiqueta de **Stack principal**, **GitHub**, **Portafolio**
+   y **Tecnologías** de cada experiencia o proyecto, mostrar un interruptor
+   activo al inicio y un botón de ayuda. Al desactivar un campo, su valor
+   queda visible y el input se bloquea. Al reactivar, se permite editar
+   el mismo valor. Revisar alineación con las etiquetas vecinas en móvil
+   y escritorio.
 
 ### 2.1 Duplicar y eliminar
 
@@ -167,18 +175,21 @@ abre la pestaña traducida para revisarla y guardar.
 - Tras generar, presentar los requisitos obligatorios y deseables con
   evidencia vinculada o revisión pendiente. Identificar el trabajo,
   proyecto o habilidad que respalda el requisito. **Revisar** permite
-  proponer o confirmar evidencia conforme al plan. Mantener las revisiones
-  pendientes cuando el usuario corrija otros campos.
+  proponer o confirmar evidencia conforme al plan. Tras guardar un aporte
+  o confirmar evidencia seleccionada, mostrar **Confirmada por ti** como
+  estado del requisito. Confirmar sin evidencia conserva el estado del análisis.
 - Agrupar por importancia y mantener Requisitos y Tecnologías junto a la
   vista previa. Puntero, foco y selección enlazan una fila con los ítems
   correspondientes del CV. Un toque permite localizar la vista previa en
   pantalla estrecha. Cuando falta evidencia, indicar la brecha junto al
   documento.
 - Tecnologías distingue coincidencias, otras del perfil y sugeridas por
-  confirmar. El checkbox controla qué tecnologías se muestran en la sección
-  del CV. **Añadir experiencia** pide fuente y uso para nuevas tecnologías.
-  **Marcar para estudiar** las deja como recordatorio de preparación.
-  **Aplicar al borrador** actualiza la revisión y la vista previa.
+  confirmar. Al marcar una casilla se abre **Elegir destino**. Se puede
+  elegir el **Stack principal** activo o un área de competencias del perfil.
+  Confirmar prepara la selección. **Aplicar al borrador** la muestra en
+  **Habilidades técnicas** o en el área elegida. Cuando faltan destinos,
+  se deshabilitan las nuevas selecciones y se permite desmarcar las previas.
+  **Añadir tecnología** pide fuente, uso y destino para un nombre nuevo.
 - Ocultar la vista previa, los requisitos y las acciones de versión cuando
   cambien el perfil, su revisión, la oferta, el idioma o la selección.
   Usar IDs de perfil y trabajo más la identidad exacta de la solicitud
@@ -517,7 +528,10 @@ Editar lleva a Generar CV. Una cabecera agrupa el nombre de la versión, el
 selector compacto de idioma, la acción de IA cuando corresponde y el regreso
 a CV guardados. Los controles pasan a otra fila si el espacio es estrecho
 y ocupan todo el ancho en móvil. El modo edición muestra Markdown y una vista
-previa en dos columnas donde caben, y en una en móvil. Cambiar de idioma
+previa en dos columnas donde caben, y en una en móvil. **Editar con IA**
+abre la configuración debajo de la cabecera y antes de ambas columnas.
+El foco pasa al título del panel y al cancelar vuelve al disparador.
+Cambiar de idioma
 con modificaciones pendientes ofrece guardar o descartar. Si una
 sincronización concurrente retira el idioma abierto, se conserva el texto
 sin guardar y se ofrece cargar la revisión vigente. El PDF registrado

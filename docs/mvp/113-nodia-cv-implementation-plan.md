@@ -1092,17 +1092,24 @@ eligiendo una selección compatible desde el primer intento.
 El panel agrupa los requisitos por importancia y enlaza el puntero, el
 foco y la selección con la evidencia visible en la vista previa.
 **Revisar evidencia** sigue usando la revisión vigente del borrador.
+Al guardar un aporte escrito o confirmar evidencia seleccionada del perfil,
+el requisito muestra **Confirmada por ti**. La revisión conserva la
+confirmación de hechos del perfil mientras mantenga evidencia vinculada.
 
 **Tecnologías** contrasta el stack, las tecnologías de proyectos y
 experiencias y las competencias explícitas con la oferta y sus citas.
 Las coincidencias obligatorias y deseables se incluyen al preparar
 un borrador nuevo. Las demás se pueden marcar manualmente. La
 detección usa nombres del perfil, términos habituales y listas
-explícitas de la oferta. Se puede añadir una tecnología aunque la
-detección la omita. Para incluir una tecnología nueva, la persona
-confirma fuente y uso. **Para estudiar** conserva un recordatorio
-en la revisión. El documento incluye las tecnologías marcadas y presenta
-la evidencia incluida en **Conocimientos adicionales** en español o
+explícitas de la oferta. Al marcar una tecnología, **Elegir destino**
+ofrece el **Stack principal** activo y las áreas de competencias del
+perfil del borrador. **Aplicar al borrador** guarda la selección en
+**Habilidades técnicas** o en el área elegida. Sin destinos, se pueden
+quitar selecciones existentes. Para añadir un nombre fuera de la lista
+se aporta fuente, uso y destino.
+Los recordatorios históricos se conservan en la revisión. Un recordatorio
+por sí solo queda fuera del documento. El documento presenta la evidencia
+incluida en **Conocimientos adicionales** en español o
 **Additional knowledge** en inglés. Los PDF ya archivados conservan los
 bytes y la huella de su revisión. La selección se guarda en la misma
 revisión que la evidencia y se conserva al editar con IA o abrir una
@@ -1124,7 +1131,8 @@ El servidor comprueba los permisos y la revisión antes de preparar el
 PDF de la carta y antes de entregarlo.
 
 En Codex, la persona revisa y elige los hechos antes de exportar un
-documento. Nodia usa esa decisión en la revisión del CV. Las cartas
+documento. Nodia ofrece casillas para elegir habilidades y guarda esa
+selección en la revisión del CV. Las cartas
 aprovechan los hechos ya elegidos y componen un borrador editable
 dentro del producto. Esta composición y la detección de tecnologías
 usan el contenido de la revisión y la oferta disponibles.
@@ -1384,7 +1392,11 @@ marca `1794550000000`. [ADR-131](../architecture/decisions/ADR-131-localized-and
   edición del mismo registro. Se puede editar el Markdown de cada
   idioma. Una oferta ofrece también edición con IA, que parte de la
   evidencia archivada y reemplaza el idioma elegido tras confirmar su
-  propuesta. En demo sólo se guarda Markdown en IndexedDB. Si una
+  propuesta. **Editar con IA** abre el selector justo debajo de las acciones
+  superiores y antes del editor Markdown y su vista previa. En Codex el
+  modelo se elige junto al compositor antes del envío. Nodia conserva su
+  paso explícito de aplicar conexión, modo y modelo antes de elegir
+  instrucciones. En demo sólo se guarda Markdown en IndexedDB. Si una
   edición concurrente retira el idioma abierto, el texto sin guardar
   queda disponible para copiarlo. Guardar queda inhabilitado hasta
   cargar la revisión vigente.
@@ -1458,3 +1470,30 @@ distingue ejecución controlada de una inferencia real.
 [QA](../QA/nodiaCV.md) ·
 [Perfiles](../nodia-ai/knowledge/nodia-cv/features/profiles.md) ·
 [Versiones](../nodia-ai/knowledge/nodia-cv/features/tailoring-and-verified-versions.md).
+
+## 35. Campos opcionales del perfil y destino de tecnologías
+
+- En cada idioma del perfil se puede desactivar el **Stack principal**,
+  **GitHub**, **Portafolio** y, por ítem, las **Tecnologías** de experiencia
+  y proyectos. Los interruptores parten activados y así se interpretan
+  los perfiles históricos. El input desactivado conserva visible el
+  valor guardado. Cada campo incorpora ayuda sobre la exclusión del CV.
+- La vista previa y el PDF generales o para oferta se preparan a partir
+  de los campos activados. Para un CV general ya guardado,
+  **Sincronizar perfil** aplica los cambios y conserva la URL si está
+  publicado. El lector público y sus descargas toman la versión
+  sincronizada. En demo, la sincronización actualiza el CV general local.
+- En la revisión de oferta, elegir un destino y aplicar al borrador
+  conserva la asignación en esa revisión, en su PDF y al reabrir una copia
+  guardada. La asignación pertenece al CV en revisión. El perfil mantiene
+  sus propios campos editables.
+
+En Codex, la persona elige los datos y el lugar donde los incorpora al
+documento antes de exportar. Nodia ofrece destinos del perfil y valida la
+asignación al guardar la revisión. El paso usa el borrador y la selección
+ya existentes. El guardado de esa revisión se resuelve en Nodia Server.
+
+[Interfaz](../features/nodia-cv/ui-design.md#2-perfiles) ·
+[QA](../QA/nodiaCV.md#casos) ·
+[Perfiles](../nodia-ai/knowledge/nodia-cv/features/profiles.md) ·
+[Generación](../nodia-ai/knowledge/nodia-cv/features/tailoring-and-verified-versions.md).

@@ -8,6 +8,7 @@ export type CvPreviewPart = {
   id: string;
   text: string;
   factIds: string[];
+  requirementIds?: string[];
   before?: string;
   emphasis?: boolean;
 };
@@ -15,6 +16,7 @@ export type CvPreviewPart = {
 export type CvPreviewLine = { id: string; parts: CvPreviewPart[]; prefix?: string };
 type FactGroup = { section: CvDraftFact["section"]; facts: CvDraftFact[] };
 type Technology = { key: string; name: string; factIds: string[]; requirementIds: string[] };
+type SkillPlacement = { name?: string; technologies: Technology[] };
 type Detail = { kind: "text"; line: CvPreviewLine } | { kind: "bullets"; id: string; lines: CvPreviewLine[] };
 
 const defaultSectionOrder: readonly CvDraftFact["section"][] = [
@@ -85,15 +87,27 @@ function groupDetails(section: CvDraftFact["section"], facts: CvDraftFact[], t: 
   return details;
 }
 
-function groupPresentation(group: FactGroup, t: TFunction<"nodiaCv">) {
+function groupPresentation(group: FactGroup, t: TFunction<"nodiaCv">, placement?: SkillPlacement) {
   const { section, facts } = group;
   if (section === "skills") {
     const name = facts.find((fact) => fact.field === "name");
     const items = facts.filter((fact) => fact !== name);
-    const skills = factLine(items, ", ");
-    if (name && skills) {
+    const parts = items.map(factPart);
+    const byName = new Map(parts.map(part => [part.text.toLowerCase(), part]));
+    for (const technology of placement?.technologies ?? []) {
+      const existing = byName.get(technology.name.toLowerCase());
+      if (existing) existing.requirementIds = technology.requirementIds;
+      else parts.push({ id: `technology:${technology.key}`, text: technology.name, factIds: [], requirementIds: technology.requirementIds });
+    }
+    const skills = parts.length
+      ? { id: parts[0].id, parts: parts.map((part, index) => ({ ...part, before: index ? ", " : undefined })) }
+      : undefined;
+    const area = name ? factPart(name) : placement?.name
+      ? { id: "area-name", text: placement.name, factIds: [] }
+      : undefined;
+    if (skills && area) {
       skills.parts[0].before = ": ";
-      skills.parts.unshift({ ...factPart(name), emphasis: true });
+      skills.parts.unshift({ ...area, emphasis: true, before: undefined });
     }
     const details: Detail[] = skills ? [{ kind: "text", line: skills }] : [];
     return { heading: !skills && name ? factLine([name], "") : undefined, period: undefined, details };
@@ -118,7 +132,7 @@ function groupPresentation(group: FactGroup, t: TFunction<"nodiaCv">) {
 }
 
 export function cvPreviewPresentation(view: CvGenerationView, t: TFunction<"nodiaCv">) {
-  const { draft, review, technology_options: options } = view.receipt;
+  const { draft, review, technology_options: options, technology_destinations: destinations } = view.receipt;
   if (!draft) return null;
 
   const indexed = new Map([...draft.selectedFacts, ...draft.remainingFacts].map((fact) => [fact.id, fact]));
@@ -144,9 +158,17 @@ export function cvPreviewPresentation(view: CvGenerationView, t: TFunction<"nodi
 
   const renderedFactIds = new Set(titles.flatMap(({ factIds }) => factIds));
   const technologyLinks = new Map(options?.map(({ name, requirement_ids }) => [name, requirement_ids]));
-  const technologies: Technology[] = review?.technologies?.included.map((name) => ({
+  const allTechnologies: Technology[] = review?.technologies?.included.map((name) => ({
     key: name, name, factIds: [], requirementIds: technologyLinks.get(name) ?? [],
   })) ?? [];
+  const placementIds = new Map(review?.technologies?.placements?.map(({ name, destination_id }) => [name, destination_id]));
+  const technologies: Technology[] = [];
+  const skillAreas = new Map<string, SkillPlacement>(destinations?.map(({ id, name }) => [id, { name, technologies: [] }]));
+  for (const technology of allTechnologies) {
+    const location = placementIds.get(technology.name);
+    if (!location || location === "main_stack") technologies.push(technology);
+    else skillAreas.get(location)?.technologies.push(technology);
+  }
   const groups = new Map<string, FactGroup>();
   for (const fact of includedFacts) {
     if (fact.section === "profile" && titleFields.has(fact.field)) continue;
@@ -163,13 +185,18 @@ export function cvPreviewPresentation(view: CvGenerationView, t: TFunction<"nodi
     group.facts.push(fact);
     groups.set(key, group);
   }
+  for (const [id, placement] of skillAreas) {
+    const key = `skills:${id}`;
+    if (placement.technologies.length && !groups.has(key)) groups.set(key, { section: "skills", facts: [] });
+  }
 
   const explicitOrder = review?.section_order?.length ? review.section_order : undefined;
   const sectionOrder = explicitOrder ? cvDocumentSectionOrder(explicitOrder) : defaultSectionOrder;
   const technicalSkills = { section: "technical-skills", groups: [] } as const;
   const bySection = sectionOrder.flatMap((section) => {
     const presentedGroups = [...groups].filter(([, group]) => group.section === section).map(([id, group]) => {
-      const { heading, period, details } = groupPresentation(group, t);
+      const placement = section === "skills" ? skillAreas.get(id.slice("skills:".length)) : undefined;
+      const { heading, period, details } = groupPresentation(group, t, placement);
       const lines = details.flatMap((detail) => detail.kind === "text" ? [detail.line] : detail.lines);
       if (heading) lines.push(heading);
       for (const line of lines) {
@@ -185,7 +212,7 @@ export function cvPreviewPresentation(view: CvGenerationView, t: TFunction<"nodi
     return result;
   });
 
-  const includedTechnologyNames = new Set(technologies.map(({ name }) => name));
+  const includedTechnologyNames = new Set(allTechnologies.map(({ name }) => name));
   const confirmed = [
     ...(review?.evidence ?? []).map((item) => ({
       key: item.requirement_id, source: item.source, detail: item.detail, requirementIds: [item.requirement_id],
@@ -198,7 +225,7 @@ export function cvPreviewPresentation(view: CvGenerationView, t: TFunction<"nodi
     ),
   ];
   const confirmedRequirements = new Set(confirmed.flatMap(({ requirementIds }) => requirementIds));
-  const linkedRequirements = new Set([...confirmedRequirements, ...technologies.flatMap(({ requirementIds }) => requirementIds)]);
+  const linkedRequirements = new Set([...confirmedRequirements, ...allTechnologies.flatMap(({ requirementIds }) => requirementIds)]);
   for (const requirement of draft.requirements) {
     if (requirement.evidenceIds.some((id) => renderedFactIds.has(id))) linkedRequirements.add(requirement.id);
   }

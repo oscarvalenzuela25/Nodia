@@ -43,11 +43,18 @@ export interface CvTechnologyAddition {
 export interface CvTechnologyReview {
   included: string[];
   additions: CvTechnologyAddition[];
+  placements?: CvTechnologyPlacement[];
+}
+
+export interface CvTechnologyPlacement {
+  name: string;
+  destination_id: string;
 }
 
 export interface CvDraftReviewContent {
   included_fact_ids: string[];
   evidence: CvDraftReviewEvidence[];
+  confirmed_requirement_ids?: string[];
   section_order?: CvEvidenceSection[];
   technologies?: CvTechnologyReview;
 }

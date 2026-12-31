@@ -124,6 +124,25 @@ describe("offer requirements and their evidence", () => {
     expect(linked).not.toHaveAttribute("data-cv-evidence-highlighted");
   });
 
+  it("replaces inferred coverage with one confirmation when the review records evidence", () => {
+    const base = { requirements, facts, evidence: [] };
+    const row = (quote: string) => within(screen.getByText(quote).closest("li")!);
+    const { rerender } = render(<CvOfferAnalysis analysis={base} onChangeTab={() => {}} technologies={null} />);
+    expect(row(requirements[2].quote).getByText(t("requirement_coverage.confirm"))).toBeVisible();
+    expect(row(requirements[0].quote).getByText(t("requirement_coverage.gap"))).toBeVisible();
+
+    rerender(<CvOfferAnalysis analysis={{
+      ...base,
+      confirmed_requirement_ids: ["r2"],
+      evidence: [{ requirement_id: "r3", source: "Synthetic project", detail: "Built a container." }],
+    }} onChangeTab={() => {}} technologies={null} />);
+    expect(row(requirements[2].quote).getByText(t("review_declared"))).toBeVisible();
+    expect(row(requirements[2].quote).queryByText(t("requirement_coverage.confirm"))).not.toBeInTheDocument();
+    expect(row(requirements[0].quote).getByText(t("review_declared"))).toBeVisible();
+    expect(row(requirements[0].quote).queryByText(t("requirement_coverage.gap"))).not.toBeInTheDocument();
+    expect(row(requirements[0].quote).getByText("Synthetic project · Built a container.")).toBeVisible();
+  });
+
   it("keeps inferred evidence unconfirmed, maps combined dates and includes only applied technologies", () => {
     const updated: CvGenerationView = { ...view, receipt: {
       ...view.receipt,

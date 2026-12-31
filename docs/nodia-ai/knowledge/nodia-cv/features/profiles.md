@@ -4,7 +4,7 @@
   "document_id": "nodia-cv.profiles",
   "product_id": "nodia-cv",
   "kind": "feature",
-  "revision": 7,
+  "revision": 8,
   "document_status": "draft",
   "implementation": {
     "status": "partial",
@@ -66,6 +66,13 @@ interfaz copia el contenido editable para traducirlo o ajustarlo. Se puede
 quitar cualquiera mientras quede al menos uno. En demo, las variantes
 residen en el navegador. **Sincronizar perfil** aplica los idiomas
 actuales a un CV general guardado. [Plan113 §33](../../../../mvp/113-nodia-cv-implementation-plan.md#33-idiomas-edición-y-enlace-público--2026-12-10).
+
+Cada idioma puede excluir del CV el **Stack principal**, **GitHub**,
+**Portafolio** y las **Tecnologías** de cada experiencia o proyecto.
+La exclusión bloquea la edición del campo y conserva el valor en el perfil.
+Al reactivarlo recupera el valor. **Sincronizar perfil** incorpora los campos
+activados al CV general guardado y actualiza su lectura pública si está
+publicado. [Plan113 §35](../../../../mvp/113-nodia-cv-implementation-plan.md#35-campos-opcionales-del-perfil-y-destino-de-tecnologías).
 
 **Referencias laborales** guarda nombres y teléfonos de contactos, con
 un cargo o relación opcional. La casilla **Incluir en el CV general**

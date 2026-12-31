@@ -20,6 +20,7 @@ interface NodiaCvProfileContent {
   second_title?: string;
   summary?: string;
   main_stack: string[];
+  include_main_stack?: boolean;
   contact: CvContactDto;
   experiences: (CvExperienceDto & {
     id: string;

@@ -223,5 +223,8 @@ export function buildCvDraft(
     ...(prepared.editTechnologyOptions
       ? { technologyOptions: prepared.editTechnologyOptions }
       : {}),
+    ...(prepared.editTechnologyDestinations
+      ? { technologyDestinations: prepared.editTechnologyDestinations }
+      : {}),
   };
 }

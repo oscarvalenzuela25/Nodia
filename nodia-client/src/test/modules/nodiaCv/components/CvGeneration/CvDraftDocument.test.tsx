@@ -1,7 +1,9 @@
-import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
 import CvDraftDocument from "../../../../../modules/nodiaCv/components/CvGeneration/CvDraftDocument";
 import { cvPreviewPresentation } from "../../../../../modules/nodiaCv/components/CvGeneration/previewPresentation";
+import CvTechnologies from "../../../../../modules/nodiaCv/components/CvTechnologies";
 import i18n from "../../../../../translate";
 import { emptyProfile, profileRecordSchema } from "../../../../../modules/nodiaCv/infrastructure/profileSchema";
 import type { CvGenerationView } from "../../../../../modules/nodiaCv/infrastructure/useCvGenerationWorkflow";
@@ -223,5 +225,57 @@ describe("CV draft document", () => {
     expect(headings()).toEqual(["Resumen profesional", "Habilidades técnicas", "Formación", "Experiencia profesional"]);
     expect(screen.queryByText("TypeScript")).not.toBeInTheDocument();
     expect(screen.getByText("PostgreSQL")).toHaveAttribute("data-cv-evidence-highlighted", "true");
+  });
+
+  it("shows the assigned offer technology only in its skill area after applying the review", async () => {
+    const user = userEvent.setup();
+    const initialReview = {
+      ...review, technologies: { included: ["TypeScript"], additions: [] },
+    };
+    const offerView: CvGenerationView = {
+      ...view,
+      receipt: {
+        ...view.receipt, review: initialReview,
+        technology_options: [
+          { name: "TypeScript", kind: "required", in_profile: true, requirement_ids: [] },
+          { name: "Docker", kind: "preferred", in_profile: false, requirement_ids: [] },
+          { name: "Redis", kind: "preferred", in_profile: false, requirement_ids: [] },
+        ],
+        technology_destinations: [{ id: "main_stack" }, { id: "g8", name: "Infrastructure" }],
+      },
+    };
+    const onSave = vi.fn().mockResolvedValue(undefined);
+    const onReload = async () => initialReview;
+    const workspace = (current: CvGenerationView) => <>
+      <CvTechnologies view={current} disabled={false} onSave={onSave} onReload={onReload} />
+      {documentFor(current)}
+    </>;
+    const { rerender } = render(workspace(offerView));
+    const docker = screen.getByRole("checkbox", { name: /Docker/u });
+    const document = within(screen.getByRole("article"));
+    expect(docker).toBeEnabled();
+    docker.focus();
+    await user.keyboard(" ");
+    const dialog = within(screen.getByRole("dialog", { name: i18n.t("nodiaCv:technologies.choose_destination") }));
+    await user.click(dialog.getByRole("button", { name: i18n.t("nodiaCv:technologies.destination") }));
+    await user.click(screen.getByRole("option", { name: "Infrastructure" }));
+    await user.click(dialog.getByRole("button", { name: i18n.t("nodiaCv:technologies.destination_confirm") }));
+    expect(docker).toBeChecked();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(document.queryByText("Docker")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: i18n.t("nodiaCv:technologies.save") }));
+    const saved = {
+      ...initialReview, technologies: {
+        included: ["TypeScript", "Docker"], additions: [], placements: [{ name: "Docker", destination_id: "g8" }],
+      },
+    };
+    expect(onSave).toHaveBeenCalledExactlyOnceWith(saved);
+
+    rerender(workspace({ ...offerView, receipt: { ...offerView.receipt, review: { ...saved, revision: 2 } } }));
+    const skillsSection = document.getByRole("heading", { name: "Technical skills" }).closest("section");
+    expect(skillsSection).toHaveTextContent("TypeScript");
+    expect(skillsSection).not.toHaveTextContent("Docker");
+    expect(document.getByRole("heading", { name: "Skills" }).closest("section")).toHaveTextContent("Infrastructure: Docker");
+    expect(document.queryByText("Redis")).not.toBeInTheDocument();
   });
 });
