@@ -152,6 +152,15 @@ abre la pestaña traducida para revisarla y guardar.
 
 ## 3. Generar CV
 
+**Generar CV** con sesión usa el divisor de las pestañas como separación del
+contenido. **Preparar borrador** y **Vista previa del contenido** se abren con
+su título y el espaciado de columna. La captura anterior mostraba una segunda
+línea bajo las pestañas porque ambas columnas tenían el borde superior de
+`cvWorkspaceSection`. En Chromium local, con sesión de prueba y a 1440 px en
+oscuro y 390 px en claro, se verificó el paso de 1 px a 0 px en ambas columnas
+y la edición de la oferta. El divisor de pestañas de escritorio mide 1 px.
+El ajuste visual carece de impacto en capacidades y contratos de NodiaAI.
+
 ### 3.1 Preparación y requisitos
 
 - Debajo de **Preparar borrador** y encima de **Perfil**, elegir el tipo de
@@ -163,11 +172,23 @@ abre la pestaña traducida para revisarla y guardar.
   secciones vacías y localiza los encabezados y el formato de fecha.
   La preparación funciona sin una conexión de IA. La vista previa, las
   plantillas, el PDF verificado, la descarga y el guardado usan el flujo de CV.
-- **CV para oferta** muestra **Cargo de la oferta**, **Oferta de trabajo**,
-  el selector de IA y **Generar borrador** después de perfil e idioma.
-  Etiquetas persistentes, textos que envuelven y área de pegado con
-  `TextInput` multilínea. El idioma del CV es independiente del idioma de
-  interfaz. El plan define qué campos son requeridos y sus límites.
+- **CV para oferta** muestra **Manual / JSON** debajo de **Perfil**, alineado
+  a la derecha. **Manual** es el formato inicial y muestra **Cargo de la
+  oferta**, **Empresa** y **Oferta de trabajo**. Al alternar el formato se
+  conservan los datos ingresados en cada uno. Con un CV generado pendiente de
+  guardado, el cambio de formato usa la confirmación de salida del borrador.
+  El idioma del CV es independiente del idioma de interfaz.
+- **JSON** muestra un `TextInput` multilínea para pegar el objeto y **Copiar
+  formato** para obtener la plantilla vacía. Un solo `.json` puede adjuntarse
+  por arrastre o con **Elegir archivo**. El panel muestra el nombre, el progreso
+  de lectura y el resultado de validación. Ofrece **Cambiar archivo** y **Quitar
+  archivo**, también disponibles por teclado.
+- El texto que contiene caracteres distintos de espacios tiene prioridad aunque
+  sea inválido. Mientras exista, se bloquean el selector y el arrastre de archivos.
+  El adjunto queda en espera y vuelve a ser la fuente activa al borrar el texto.
+  La ayuda del campo y el panel del adjunto presentan los errores junto a la fuente
+  correspondiente. **Generar borrador** exige una entrada activa válida, un perfil
+  guardado y la selección de IA aplicable. [Contrato de entrada JSON](../../mvp/113-nodia-cv-implementation-plan.md#36-entrada-manual-o-json-para-ofertas).
 - Sin perfil guardado, el selector de perfil y **Generar borrador** quedan
   deshabilitados. Indicar **Crea y guarda un perfil para generar el
   borrador** y dejar **Crear perfil** accesible. La oferta se puede pegar

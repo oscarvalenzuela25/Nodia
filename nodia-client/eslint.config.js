@@ -22,4 +22,13 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  {
+    files: ['src/modules/nodiaCv/components/CvOfferJsonInput/useCvOfferJson.ts'],
+    rules: {
+      'no-restricted-syntax': ['error', {
+        selector: "CallExpression[callee.type='MemberExpression']:matches([callee.property.name='text'],[callee.property.value='text'])",
+        message: 'Decode JSON attachments with TextDecoder in fatal UTF-8 mode. File.text() silently replaces invalid bytes.',
+      }],
+    },
+  },
 ])
